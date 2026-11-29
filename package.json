@@ -1,0 +1,14 @@
+{
+  "name": "golf-with-friends",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Party golf for friends (greybox build)",
+  "scripts": {
+    "start": "node server.js --port 8080"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.23.1"
+  }
+}
