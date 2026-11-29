@@ -1,0 +1,9 @@
+node_modules/
+playtest/node_modules/
+playtest/shots/
+snapshots/
+state.prev.json
+.state-parts/
+PAUSE
+*.log
+.DS_Store
