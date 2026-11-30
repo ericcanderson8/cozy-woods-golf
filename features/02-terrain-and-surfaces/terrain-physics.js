@@ -160,7 +160,7 @@ export function createTerrainSim(terrain, tuning = {}) {
   const start = terrain.start;
   const ball = { position: { x: start[0], y: start[1], z: start[2] }, velocity: { x: 0, y: 0, z: 0 }, atRest: true };
   const st = {
-    ground: null, groundSurface: null, low: 0,
+    ground: null, groundSurface: null, low: 0, lowPeak: 0,
     from: { ...ball.position }, steps: 0, lastHits: [], events: [], lastShot: null,
   };
   const listeners = {};
@@ -339,12 +339,19 @@ export function createTerrainSim(terrain, tuning = {}) {
     if (g && s2 < T.stopSpeed) {
       st.low++;
       const slopeAcc = T.gravity * T.slopeFactor * Math.sqrt(Math.max(0, 1 - g.y * g.y));
-      if ((slopeAcc <= S(st.groundSurface).rollFriction && st.low >= T.restSteps) || st.low >= T.stuckSteps) {
+      // Stuck rule: a slow ball the slope should move rests anyway only when it is not speeding up
+      // (pinned against a wall, or jittering in a crease). A ball still gathering speed down a slope
+      // steeper than its grip keeps rolling; a hard cap still guarantees it settles eventually.
+      const speedingUp = s2 > st.lowPeak * 0.98 + 1e-4;
+      const stuck = st.low >= T.stuckSteps && (!speedingUp || st.low >= T.stuckSteps * 4);
+      if ((slopeAcc <= S(st.groundSurface).rollFriction && st.low >= T.restSteps) || stuck) {
         v.x = 0; v.y = 0; v.z = 0;
         ball.atRest = true;
         st.low = 0;
       }
+      if (s2 > st.lowPeak) st.lowPeak = s2;
     } else st.low = 0;
+    if (st.low === 0) st.lowPeak = 0;
   }
 
   function currentSurface() {
