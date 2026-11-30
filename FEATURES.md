@@ -7,7 +7,7 @@ Statuses: 📝 designed → 🔨 building → ⏳ needs sign-off → ✅ approve
 | # | Feature | Status | Island link | Tests | Depends on | Owner notes |
 |---|---|---|---|---|---|---|
 | 01 | Ball and putt | ✅ approved | `?island=putt` | 10/10 passed | – | Physics approved 2026-11-29. Camera/aim controls get replaced in 04 (always-on mouse look, look = aim, pull mouse back for power). |
-| 02 | Terrain and surfaces | ⏳ needs sign-off | `?island=terrain` | 10/10 passed | 01 | |
+| 02 | Terrain and surfaces | ✅ approved | `?island=terrain` | 10/10 passed | 01 | Approved 2026-11-30. Smooth the blocky surface edges later (backlog #1). |
 | 03 | Hole flow | 📝 designed | `?island=hole` | – | 01, 02 | |
 | 04 | Golfer (on foot) | 📝 designed | `?island=golfer` | – | 01–03 | |
 | 05 | Clubs | 📝 designed | `?island=clubs` | – | 01–04 | |
