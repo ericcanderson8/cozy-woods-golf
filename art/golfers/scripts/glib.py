@@ -177,7 +177,7 @@ def Rx(a): return Matrix.Rotation(math.radians(a), 3, 'X')
 def Ry(a): return Matrix.Rotation(math.radians(a), 3, 'Y')
 def Rz(a): return Matrix.Rotation(math.radians(a), 3, 'Z')
 
-POSES = ('stand', 'address', 'top', 'impact')
+POSES = ('stand', 'address', 'top', 'impact')   # 'finish' (follow-through) is also solved, for the game export
 
 def solve(ch, pose, club, adj=None):
     """World (character-space) matrices for every part of character `ch` in `pose`, holding `club`
@@ -265,11 +265,28 @@ def solve(ch, pose, club, adj=None):
             Rc = Matrix.Rotation(math.radians(sgn * (th + hg)), 4, n)                # club turns with them + wrist hinge
             Cm = Matrix.Translation(Ht) @ Rc @ Matrix.Translation(-H_lead0) @ C0
             feet[0] = (feet[0][0], 16, 12)    # lead heel lifts a little
+        elif pose == 'finish':   # follow-through: the mirror of the top, hands up past the lead shoulder
+            yaw, pyaw = G.get('fin_turn', 95), G.get('fin_turn', 95) * 0.6
+            sh_ = G.get('imp_shift', 0.07)
+            pel = pel0 + Vector((sh_ * 1.2, -0.01, 0.03)); side = side - G.get('fin_side', 10)
+            th, hg = G.get('fin_arc', G.get('top_arc', 100)), G.get('fin_hinge', G.get('hinge', 80) * 0.6)
+            d = H_lead0 - ctr; d_in = d - n * d.dot(n)
+            Ht = ctr + Matrix.Rotation(math.radians(-sgn * th), 3, n) @ d_in
+            lf = lift + G.get('fin_lift', 0.0)
+            if lf:
+                out_ = Ht - pel0; out_.z = 0; out_.normalize()
+                Ht = Ht + out_ * lf + Vector((0, 0, lf * 0.6))
+            Rc = Matrix.Rotation(math.radians(-sgn * (th + hg)), 4, n)
+            Cm = Matrix.Translation(Ht) @ Rc @ Matrix.Translation(-H_lead0) @ C0
+            if G.get('fin_heel', True):
+                feet[1] = (Vector((-st + 0.08, -0.04, K['ankle_h'])), 20, 38)   # trail foot up on its toe
         else:  # impact
-            yaw, pyaw = G.get('imp_turn', 18) + adj.get('open', 0), 42 + adj.get('open', 0) * 0.5
-            pel = pel0 + Vector((0.07, -0.01, 0.02)); side = side - 6
+            yaw, pyaw = G.get('imp_turn', 18) + adj.get('open', 0), G.get('imp_pyaw', 42) + adj.get('open', 0) * 0.5
+            sh_ = G.get('imp_shift', 0.07)
+            pel = pel0 + Vector((sh_, -0.01, 0.02 * sh_ / 0.07)); side = side - 6 * sh_ / 0.07
             Cm = rot_about(n, -sgn * 6, C0 @ club['face']) @ C0   # shaft leans toward the target, head stays on the ball
-            feet[1] = (Vector((-st + 0.07, -0.03, K['ankle_h'])), 10, 26)   # trail heel up, knee kicks in
+            if G.get('imp_heel', True):
+                feet[1] = (Vector((-st + 0.07, -0.03, K['ankle_h'])), 10, 26)   # trail heel up, knee kicks in
         T = torso_m(alpha, side, yaw); P = Rz(pyaw) @ Rx(alpha * 0.35)
         shL, shR = shoulders(pel, T)
         hands = {'L': Cm @ grip_lead, 'R': Cm @ grip_trail}
@@ -285,6 +302,10 @@ def solve(ch, pose, club, adj=None):
         if pv == 1: poles_local = {'L': Vector((1.0, 0.6, -0.3)), 'R': Vector((-1.0, 0.6, -0.3))}     # elbows out
         if pv == 2: poles_local = {'L': Vector((0.8, 0.2, -1.0)), 'R': Vector((-0.8, 0.2, -1.0))}     # elbows down-out
         poles = {k: T @ v for k, v in poles_local.items()}
+        if pose == 'finish':
+            # lead elbow folds and points at the ground; the trail arm reaches across
+            poles['L'] = [Vector((-0.2, 0.4, -1)), Vector((0.4, 0.6, -1)), Vector((-0.5, 0.0, -1))][pv]
+            poles['R'] = T @ [Vector((-0.4, 1.0, -0.2)), Vector((-0.2, -0.3, -1.0)), Vector((-0.8, 0.4, -0.6))][pv]
         if pose == 'top':
             # trail elbow folds and points at the ground; the lead arm stays long across the chest
             poles['R'] = [Vector((0.2, 0.4, -1)), Vector((-0.4, 0.6, -1)), Vector((0.5, 0.0, -1))][pv]
@@ -486,7 +507,7 @@ def solve_clear(ch, pose, club, tol=0.004):
     info['pen_before'] = d0
     if d0 > tol:
         steps = [k * 0.025 for k in range(1, 21)]
-        key = {'top': 'lift', 'stand': 'out'}.get(pose, 'push')
+        key = {'top': 'lift', 'finish': 'lift', 'stand': 'out'}.get(pose, 'push')
         opens = (0, 10, 20) if pose == 'impact' else (0,)
         tries = 0
         for amt in [0.0] + steps:

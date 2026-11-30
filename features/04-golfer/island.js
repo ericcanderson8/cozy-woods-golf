@@ -72,7 +72,8 @@ export default async function mount(app) {
   app.scene.add(ballMesh);
   // the golfer starts just behind the tee, facing the cup
   const startXZ = () => [hole.tee[0] + Math.sin(teeYaw) * 1.6, hole.tee[1] + Math.cos(teeYaw) * 1.6];
-  const golferMesh = buildGolfer();
+  // feature A1: the character from ?character= (the lobby's pick in multiplayer), C cycles them for testing
+  const golferMesh = buildGolfer(undefined, { character: app.params?.get('character'), color: app.params?.get('color') });
   app.scene.add(golferMesh);
 
   // aim line on the ground while addressing (yellow = interactive)
@@ -237,6 +238,10 @@ export default async function mount(app) {
     if (k === 'v') { flyover = !flyover; if (flyover && golfer.state === 'addressing') leaveAddress('flyover'); }
     if (k === 'r') restart();
     if (k === 'n') loadHole(holeIndex + 1);
+    if (k === 'c' && golferMesh.userData.setCharacter) { // feature A1: cycle the four characters (testing)
+      const ids = ['rambler', 'puddle', 'pro', 'brock'];
+      golferMesh.userData.setCharacter(ids[(ids.indexOf(golferMesh.userData.characterId) + 1) % ids.length]);
+    }
     if (MOVE[k]) { if (golfer.state === 'addressing' && !pulling) leaveAddress('walked'); if (flyover) flyover = false; }
   });
   window.addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k === ' ' ? 'space' : k); });
@@ -374,6 +379,7 @@ export default async function mount(app) {
     const sink = flow.status === 'playing' && flow.sim.grounded && sset ? sset.sink : 0;
     ballMesh.position.set(bRender.x, bRender.y - sink - (flow.overCup ? flow.drop : 0), bRender.z);
     ballMesh.visible = flow.status === 'playing' || endT > 1.0;
+    golferMesh.userData.club = gc.current.id; // feature A1: which club the character holds
     golferMesh.userData.update(golfer, gRender, dt);
 
     const near = canAddressNow();

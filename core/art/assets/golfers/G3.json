@@ -1,0 +1,117 @@
+{
+ "id": "G3",
+ "name": "The Pro",
+ "fps": 30,
+ "clubs": {
+  "driver": {
+   "address": 0.0,
+   "ballAddress": [
+    0.01203,
+    0.05,
+    0.98494
+   ],
+   "top": 0.3333333333333333,
+   "impactShift": 0.0735,
+   "impact": 0.6666666666666666,
+   "face": [
+    -0.04197,
+    0.02976,
+    0.98494
+   ],
+   "ball": [
+    0.01173,
+    0.03462,
+    0.98205
+   ],
+   "faceLocal": [
+    0.006,
+    0.034,
+    0.07
+   ],
+   "finish": 1.0,
+   "stance": 0.982
+  },
+  "chipper": {
+   "address": 1.3333333333333333,
+   "ballAddress": [
+    0.01113,
+    0.05,
+    0.77763
+   ],
+   "top": 1.6666666666666667,
+   "impactShift": 0.0424,
+   "impact": 2.0,
+   "face": [
+    -0.04287,
+    0.02081,
+    0.77763
+   ],
+   "ball": [
+    0.01083,
+    0.0258,
+    0.775
+   ],
+   "faceLocal": [
+    0.0051,
+    0.0289,
+    0.0595
+   ],
+   "finish": 2.3333333333333335,
+   "stance": 0.775
+  },
+  "putter": {
+   "address": 2.6666666666666665,
+   "ballAddress": [
+    0.04967,
+    0.05,
+    0.5693
+   ],
+   "top": 3.0,
+   "impactShift": 0.0,
+   "impact": 3.3333333333333335,
+   "face": [
+    -0.00433,
+    0.0092,
+    0.5693
+   ],
+   "ball": [
+    0.04967,
+    0.0092,
+    0.5693
+   ],
+   "faceLocal": [
+    0.002,
+    0.016,
+    0.065
+   ],
+   "finish": 3.6666666666666665,
+   "stance": 0.569
+  }
+ },
+ "clips": {
+  "stand": 4.0,
+  "walk": [
+   4.333333333333333,
+   4.866666666666666
+  ],
+  "run": [
+   5.0,
+   5.533333333333333
+  ]
+ },
+ "penetration": {
+  "driver_address": 0.0001,
+  "driver_top": 0.0026,
+  "driver_impact": 0.0013,
+  "driver_finish": 0.002,
+  "chipper_address": 0.0031,
+  "chipper_top": 0.0028,
+  "chipper_impact": 0.0,
+  "chipper_finish": 0.0035,
+  "putter_address": 0.0008,
+  "putter_top": 0.0027,
+  "putter_impact": 0.0008,
+  "putter_finish": 0.0042
+ },
+ "height": 1.777
+}

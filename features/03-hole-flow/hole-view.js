@@ -1,6 +1,7 @@
 // Greybox view of a hole: feature 02's terrain plus the tee and the cup (DESIGN.md: white = cup and tee).
 import * as THREE from 'three';
 import { buildTerrainScene } from '../02-terrain-and-surfaces/terrain-view.js';
+import { art } from '../../core/art/registry.js';
 
 const WHITE = 0xffffff, CUP_DARK = 0x1d2329;
 
@@ -81,5 +82,6 @@ export function buildHoleScene(hole, flow) {
     m.position.set(x, th(x, z) + 0.09, z); m.castShadow = true; m.name = 'tee-marker';
     group.add(m);
   }
+  art.dressHole(group, hole, flow); // feature A1: the art layer covers the grey shapes (nothing with ?art=0)
   return { group, label, pole, flag, yawToCup: Math.atan2(-fx, -fz) };
 }

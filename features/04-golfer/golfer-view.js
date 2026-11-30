@@ -1,10 +1,14 @@
 // Greybox golfer (three.js): a capsule body, a box head with a nose (which way it faces), two box legs,
 // and arms holding a club that swings. No art: plain shapes.
+// Feature A1: with the art layer on (no ?art=0) buildGolfer(_, { character, color }) draws one of the four
+// characters instead (core/art/characters.js); the greybox shows until the model has loaded.
 import * as THREE from 'three';
+import { art } from '../../core/art/registry.js';
+import { createCharacter, CHARACTER_IDS, DEFAULT_CHARACTER, DEFAULT_COLOR } from '../../core/art/characters.js';
 
 export const GOLFER_COLORS = { body: 0x5b6f86, head: 0xd9dde2, legs: 0x3c4a59, shaft: 0xb9bec4, clubHead: 0x2a3036 };
 
-export function buildGolfer() {
+function buildGreyGolfer() {
   const root = new THREE.Group();
   root.name = 'golfer';
   const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
@@ -66,6 +70,39 @@ export function buildGolfer() {
     }
     // knocked down: lie flat for a moment
     root.rotation.x = g.state === 'knocked down' ? -Math.PI / 2 * 0.9 : 0;
+  };
+  return root;
+}
+
+// buildGolfer() -> the greybox golfer (with ?art=0). buildGolfer(_, { character, color }) -> one of the four
+// characters ('rambler' | 'puddle' | 'pro' | 'brock'; default The Rambler) in the player colour.
+// root.userData: update(g, pos, dt), club ('putter' | 'chipper' | 'driver', set by the island each frame),
+// setCharacter(id), setColor(hex), character (the loaded model, for tests), characterId.
+export function buildGolfer(_opts, { character, color } = {}) {
+  if (!art.on) return buildGreyGolfer();
+  const grey = buildGreyGolfer();
+  const root = new THREE.Group();
+  root.name = 'golfer';
+  root.add(grey);
+  let model = null, wanted = CHARACTER_IDS.includes(character) ? character : DEFAULT_CHARACTER, col = color || DEFAULT_COLOR, loadId = 0;
+  function setCharacter(id) {
+    wanted = CHARACTER_IDS.includes(id) ? id : DEFAULT_CHARACTER;
+    root.userData.characterId = wanted;
+    const my = ++loadId;
+    return createCharacter(wanted, col).then((m) => {
+      if (my !== loadId) return;
+      if (model) root.remove(model.root);
+      model = m; root.userData.character = m;
+      root.add(m.root); grey.visible = false;
+    }).catch((e) => console.error('golfer art failed to load; keeping the greybox', e));
+  }
+  root.userData.setCharacter = setCharacter;
+  root.userData.setColor = (hex) => { col = hex; if (model) model.setColor(hex); };
+  root.userData.club = 'driver';
+  root.userData.ready = setCharacter(wanted);
+  root.userData.update = (g, pos, dt) => {
+    if (model) model.update(g, pos, dt, root.userData.club);
+    else grey.userData.update(g, pos, dt);
   };
   return root;
 }

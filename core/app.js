@@ -4,6 +4,7 @@
 //   app.scene / app.camera / app.renderer / app.canvas / app.hud (DOM overlay)
 //   app.expose(name, obj) puts a debug/test handle on window.game[name]
 import * as THREE from 'three';
+import { art } from './art/registry.js';
 
 export function createApp({ canvas, hud }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -55,6 +56,9 @@ export function createApp({ canvas, hud }) {
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
+  // feature A1: the Cozy Woods art layer, on unless ?art=0 (hole views hand it their holes via core/art/registry.js)
+  art.on = new URLSearchParams(location.search).get('art') !== '0';
+  if (art.on) app.artReady = import('./art/index.js').then((m) => m.enable(app));
   app.start = () => requestAnimationFrame((t) => { last = t; frame(t); });
   app.expose('app', app);
   return app;

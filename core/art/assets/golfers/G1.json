@@ -1,0 +1,117 @@
+{
+ "id": "G1",
+ "name": "The Rambler",
+ "fps": 30,
+ "clubs": {
+  "driver": {
+   "address": 0.0,
+   "ballAddress": [
+    0.01732,
+    0.05,
+    1.02451
+   ],
+   "top": 0.3333333333333333,
+   "impactShift": 0.0385,
+   "impact": 0.6666666666666666,
+   "face": [
+    -0.03668,
+    0.03377,
+    1.02451
+   ],
+   "ball": [
+    0.01703,
+    0.03825,
+    1.02108
+   ],
+   "faceLocal": [
+    0.006,
+    0.034,
+    0.07
+   ],
+   "finish": 1.0,
+   "stance": 1.021
+  },
+  "chipper": {
+   "address": 1.3333333333333333,
+   "ballAddress": [
+    0.01642,
+    0.05,
+    0.85987
+   ],
+   "top": 1.6666666666666667,
+   "impactShift": 0.0644,
+   "impact": 2.0,
+   "face": [
+    -0.03758,
+    0.02516,
+    0.85987
+   ],
+   "ball": [
+    0.01613,
+    0.03003,
+    0.85701
+   ],
+   "faceLocal": [
+    0.0051,
+    0.0289,
+    0.0595
+   ],
+   "finish": 2.3333333333333335,
+   "stance": 0.857
+  },
+  "putter": {
+   "address": 2.6666666666666665,
+   "ballAddress": [
+    0.05122,
+    0.05,
+    0.57023
+   ],
+   "top": 3.0,
+   "impactShift": 0.0,
+   "impact": 3.3333333333333335,
+   "face": [
+    -0.00278,
+    0.0092,
+    0.57023
+   ],
+   "ball": [
+    0.05122,
+    0.0092,
+    0.57023
+   ],
+   "faceLocal": [
+    0.002,
+    0.016,
+    0.065
+   ],
+   "finish": 3.6666666666666665,
+   "stance": 0.57
+  }
+ },
+ "clips": {
+  "stand": 4.0,
+  "walk": [
+   4.333333333333333,
+   4.866666666666666
+  ],
+  "run": [
+   5.0,
+   5.533333333333333
+  ]
+ },
+ "penetration": {
+  "driver_address": 0.0,
+  "driver_top": 0.0012,
+  "driver_impact": 0.0031,
+  "driver_finish": 0.0013,
+  "chipper_address": 0.0,
+  "chipper_top": 0.0003,
+  "chipper_impact": 0.0029,
+  "chipper_finish": 0.0026,
+  "putter_address": 0.0014,
+  "putter_top": 0.0037,
+  "putter_impact": 0.0014,
+  "putter_finish": 0.0032
+ },
+ "height": 1.651
+}

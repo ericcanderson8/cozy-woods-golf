@@ -1,0 +1,117 @@
+{
+ "id": "G4",
+ "name": "Brock",
+ "fps": 30,
+ "clubs": {
+  "driver": {
+   "address": 0.0,
+   "ballAddress": [
+    0.03852,
+    0.05,
+    0.8832
+   ],
+   "top": 0.3333333333333333,
+   "impactShift": 0.0496,
+   "impact": 0.6666666666666666,
+   "face": [
+    -0.01548,
+    0.03454,
+    0.8832
+   ],
+   "ball": [
+    0.03822,
+    0.0385,
+    0.87917
+   ],
+   "faceLocal": [
+    0.0066,
+    0.0374,
+    0.077
+   ],
+   "finish": 1.0,
+   "stance": 0.879
+  },
+  "chipper": {
+   "address": 1.3333333333333333,
+   "ballAddress": [
+    0.03625,
+    0.05,
+    0.74145
+   ],
+   "top": 1.6666666666666667,
+   "impactShift": 0.0542,
+   "impact": 2.0,
+   "face": [
+    -0.01775,
+    0.01841,
+    0.74145
+   ],
+   "ball": [
+    0.03596,
+    0.02272,
+    0.7378
+   ],
+   "faceLocal": [
+    0.00434,
+    0.02457,
+    0.05057
+   ],
+   "finish": 2.3333333333333335,
+   "stance": 0.738
+  },
+  "putter": {
+   "address": 2.6666666666666665,
+   "ballAddress": [
+    0.05352,
+    0.05,
+    0.659
+   ],
+   "top": 3.0,
+   "impactShift": 0.0,
+   "impact": 3.3333333333333335,
+   "face": [
+    -0.00048,
+    0.02107,
+    0.659
+   ],
+   "ball": [
+    0.05352,
+    0.02107,
+    0.659
+   ],
+   "faceLocal": [
+    0.0022,
+    0.0176,
+    0.0715
+   ],
+   "finish": 3.6666666666666665,
+   "stance": 0.659
+  }
+ },
+ "clips": {
+  "stand": 4.0,
+  "walk": [
+   4.333333333333333,
+   4.866666666666666
+  ],
+  "run": [
+   5.0,
+   5.533333333333333
+  ]
+ },
+ "penetration": {
+  "driver_address": 0.0,
+  "driver_top": 0.0,
+  "driver_impact": 0.0,
+  "driver_finish": 0.0038,
+  "chipper_address": 0.0,
+  "chipper_top": 0.003,
+  "chipper_impact": 0.0,
+  "chipper_finish": 0.0069,
+  "putter_address": 0.0038,
+  "putter_top": 0.0026,
+  "putter_impact": 0.0038,
+  "putter_finish": 0.0072
+ },
+ "height": 1.273
+}
