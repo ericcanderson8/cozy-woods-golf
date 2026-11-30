@@ -42,8 +42,10 @@ const r = predictShot(spare, [x, y, z], dir, power, clubs.current, { stopAtLandi
   `surface keep x (1 - 0.7 x sin(landing angle))` (green 0.26, fairway 0.22, rough 0.10, sand 0.02, rock 0.60),
   so steep landings and soft ground stop the ball sooner; the sim's own bounce handles the rest.
   Walls and cliff faces use the sim's wall bounce. Water and chasms are feature 02's out of bounds.
-- Suggest: on the green, or within 30 m (not from sand, and the cup not more than 1.5 m above) = putter;
-  within 95 m = chipper; further = driver.
+- Suggest (each limit is about what that club reaches at full power from that lie, so the suggestion always reaches):
+  on the green = putter; putter also within 20 m on fairway/rock, 4 m in rough, never from sand, and not when the cup
+  is more than 1.5 m above the ball; then chipper within 80 m (60 m from rough, 48 m from sand); further = driver.
+  Limits live in `SUGGEST` in clubs.js.
 
 ## Island handle (`window.game.clubs` on `?island=clubs`)
 `clubs, flow, sim, ball, rig, input, log, current(), suggested(), select(n), shoot(dir, power, club?), preview(),

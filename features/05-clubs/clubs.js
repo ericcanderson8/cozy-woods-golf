@@ -46,8 +46,14 @@ export const LANDING = {
 
 // Which club fits (decision 5: "the game suggests the club that fits the distance when you step up").
 export const SUGGEST = {
-  putterMax: 30,    // up to this far (and not from sand), putt
-  chipperMax: 95,   // up to this far, chip; further, drive
+  // Each limit is about how far that club reaches at full power from that lie (flat ground, measured with
+  // tools/tune-clubs.mjs), so the suggested club can always get there.
+  // Putter: green 30 m, fairway 18.8 m flat (more when it rolls onto the green), rough ~4 m, sand never.
+  putterMax: { green: Infinity, fairway: 20, rock: 20, rough: 4, sand: 0 },
+  putterMaxDefault: 20,
+  // Chipper: ~80 m total on fairway; from rough/sand the lie keeps 75% / 60% of the power.
+  chipperMax: 80,
+  chipperLieKeep: { rough: 0.75, sand: 0.6 },
   chipRise: 1.5,    // a cup this much higher than the ball (a raised green) asks for the chipper, not the putter
 };
 
@@ -62,8 +68,9 @@ export function clubById(id) {
 export function suggestClub(distanceToCup, surface, rise = 0) {
   const d = Number(distanceToCup) || 0;
   if (surface === 'green') return 'putter';
-  if (d <= SUGGEST.putterMax && surface !== 'sand' && !(rise > SUGGEST.chipRise)) return 'putter';
-  if (d <= SUGGEST.chipperMax) return 'chipper';
+  const putMax = SUGGEST.putterMax[surface] ?? SUGGEST.putterMaxDefault;
+  if (d <= putMax && !(rise > SUGGEST.chipRise)) return 'putter';
+  if (d <= SUGGEST.chipperMax * (SUGGEST.chipperLieKeep[surface] ?? 1)) return 'chipper';
   return 'driver';
 }
 
