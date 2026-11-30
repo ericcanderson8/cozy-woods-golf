@@ -28,7 +28,18 @@ const CSS = `
 #pl .note { background: #e0e5e9; border-radius: 4px; padding: 6px 8px; margin: 8px 0; }
 #pl .empty { padding: 8px 0; color: #6b757d; }
 #pl code { font-size: 12px; }
+#pl .chars { display: flex; gap: 4px; align-items: center; margin: 2px 0 4px; }
+#pl button.ch { padding: 1px 3px; width: 34px; height: 46px; background: #f3efe6; border: 2px solid transparent; border-radius: 6px; }
+#pl button.ch img { width: 24px; height: 40px; object-fit: contain; display: block; }
+#pl button.ch.sel { border-color: #1d2329; background: #fff; }
+#pl .chsel { font-size: 12px; font-weight: 600; margin-left: 6px; }
+#pl .chname { font-size: 11px; }
+#pl #pl-members td { white-space: nowrap; padding-top: 3px; padding-bottom: 3px; }
+#pl #pl-members button.pl-kick { padding: 2px 8px; font-size: 12px; }
+#pl img.chicon { width: 10px; height: 18px; object-fit: contain; vertical-align: middle; margin-left: 2px; }
 `;
+
+const CHAR_NAMES = { rambler: 'The Rambler', puddle: 'Puddle', pro: 'The Pro', brock: 'Brock' };
 
 export function mountLobbyUI(hud, net, { onChange, onGameStart } = {}) {
   const S = net.state;
@@ -62,7 +73,7 @@ export function mountLobbyUI(hud, net, { onChange, onGameStart } = {}) {
       const allReady = p.members.every((m) => m.ready || m.host); // the host doesn't need to ready up
       html += `<h2>Party</h2><div class="row"><b id="pl-partyname" style="font-size:17px">${esc(p.name)}</b><span class="muted">${p.members.length}/${p.max}</span></div>
         <table id="pl-members">${p.members.map((m) => `<tr data-id="${esc(m.id)}">
-          <td style="width:18px"><span class="dot" style="background:${esc(m.color)}"></span></td>
+          <td style="width:34px;white-space:nowrap"><span class="dot" style="background:${esc(m.color)}"></span>${m.character ? `<img class="chicon" src="/features/07a-party-lobby/portraits/${esc(m.character)}.png" title="${esc(CHAR_NAMES[m.character] || m.character)}" alt="">` : ''}</td>
           <td><b>${esc(m.name)}</b>${m.id === S.id ? '<span class="tag">you</span>' : ''}${m.host ? '<span class="tag">host</span>' : ''}</td>
           <td class="pl-ready">${m.ready ? '<span class="ok">ready</span>' : '<span class="muted">not ready</span>'}</td>
           <td class="pl-ping muted" style="text-align:right">@@PING@@</td>
@@ -87,7 +98,10 @@ export function mountLobbyUI(hud, net, { onChange, onGameStart } = {}) {
   }
   function youHtml(p) {
     const taken = new Set(p ? p.members.filter((m) => m.id !== S.id).map((m) => m.color) : []);
-    return `<div class="row"><input type="text" id="pl-name" maxlength="16" value="${esc(S.name)}"><button id="pl-rename">Rename</button></div>
+    const chars = (S.characters && S.characters.length ? S.characters : Object.keys(CHAR_NAMES));
+    const mine = S.character || chars[0];
+    return `<div class="chars" id="pl-chars">${chars.map((k) => `<button class="ch ${k === mine ? 'sel' : ''}" data-char="${k}" title="${CHAR_NAMES[k] || k}"><img src="/features/07a-party-lobby/portraits/${k}.png" alt="${CHAR_NAMES[k] || k}"></button>`).join('')}<span class="chsel">${CHAR_NAMES[mine] || mine}</span></div>
+      <div class="row"><input type="text" id="pl-name" maxlength="16" value="${esc(S.name)}"><button id="pl-rename">Rename</button></div>
       <div class="row" id="pl-colors">${(S.colors || []).map((c) => `<button class="sw ${c === S.color ? 'sel' : ''} ${taken.has(c) ? 'taken' : ''}" data-color="${c}" style="background:${c}" ${taken.has(c) ? 'disabled' : ''} title="${taken.has(c) ? 'taken' : c}"></button>`).join('')}</div>`;
   }
   function listHtml() {
@@ -116,6 +130,7 @@ export function mountLobbyUI(hud, net, { onChange, onGameStart } = {}) {
     else if (b.id === 'pl-start') net.startGame();
     else if (b.classList.contains('pl-kick')) net.kick(b.dataset.id);
     else if (b.id === 'pl-rename') { const i = el.querySelector('#pl-name'); net.setName(i.value); i.blur(); }
+    else if (b.dataset.char) net.setCharacter(b.dataset.char);
     else if (b.dataset.color) net.setColor(b.dataset.color);
     else if (b.id === 'pl-lagapply') {
       const lag = +el.querySelector('#pl-lag').value || 0, jit = +el.querySelector('#pl-jit').value || 0;

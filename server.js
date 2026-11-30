@@ -72,6 +72,9 @@ const MAX_PLAYERS = 8;
 const COLORS = ['#e6194b', '#3c78d8', '#f2c12e', '#8e44ad', '#f58231', '#16a085', '#ec6fb5', '#1d2329'];
 
 const wss = new WebSocketServer({ server, path: '/ws' });
+// Playable characters (DESIGN.md decision 23). Several players may pick the same one; colour tells them apart.
+const CHARACTERS = ['rambler', 'puddle', 'pro', 'brock'];
+const cleanChar = (v, old) => (CHARACTERS.includes(v) ? v : old || CHARACTERS[0]);
 const clients = new Map(); // id -> { id, ws, name, color, partyId, ready, rtt, browsing, alive }
 const parties = new Map(); // id -> { id, name, hostId, players: [id], state }
 let nextId = 1;
@@ -97,7 +100,7 @@ function partyView(p) {
   const host = clients.get(p.hostId);
   const members = p.players.map((id) => {
     const c = clients.get(id);
-    return c ? { id, name: c.name, color: c.color, ready: !!c.ready, host: id === p.hostId, ping: c.rtt } : null;
+    return c ? { id, name: c.name, color: c.color, character: c.character, ready: !!c.ready, host: id === p.hostId, ping: c.rtt } : null;
   }).filter(Boolean);
   return { id: p.id, name: p.name, host: host ? host.name : '?', hostId: p.hostId, players: p.players.length, max: MAX_PLAYERS, state: p.state, members };
 }
@@ -158,8 +161,8 @@ function handle(c, msg) {
         for (const o of [...clients.values()]) if (o !== c && o.token === msg.token) { dropClient(o); try { o.ws.terminate(); } catch { /* gone */ } }
         c.token = msg.token.slice(0, 64);
       }
-      c.name = cleanName(msg.name, c.name); if (COLORS.includes(msg.color)) c.wantColor = msg.color;
-      send(c, withRid({ t: 'welcome', id: c.id, name: c.name, lag: LAG, jitter: JITTER, max: MAX_PLAYERS, colors: COLORS, lan: lanAddresses().map((ip) => `http://${ip}:${PORT}`) }, msg.rid));
+      c.name = cleanName(msg.name, c.name); if (COLORS.includes(msg.color)) c.wantColor = msg.color; c.character = cleanChar(msg.character, c.character);
+      send(c, withRid({ t: 'welcome', id: c.id, name: c.name, lag: LAG, jitter: JITTER, max: MAX_PLAYERS, colors: COLORS, characters: CHARACTERS, lan: lanAddresses().map((ip) => `http://${ip}:${PORT}`) }, msg.rid));
       break;
     case 'list': c.browsing = true; send(c, withRid({ t: 'party_list', parties: partyList() }, msg.rid)); break;
     case 'create': {
@@ -198,7 +201,12 @@ function handle(c, msg) {
     case 'setName': {
       const p = myParty(c); const want = cleanName(msg.name, c.name);
       c.name = p ? uniqueName(p, c, want) : want;
-      if (p) { pushParty(p); broadcastList(); } else send(c, { t: 'welcome', id: c.id, name: c.name, lag: LAG, jitter: JITTER, max: MAX_PLAYERS, colors: COLORS, lan: lanAddresses().map((ip) => `http://${ip}:${PORT}`) });
+      if (p) { pushParty(p); broadcastList(); } else send(c, { t: 'welcome', id: c.id, name: c.name, lag: LAG, jitter: JITTER, max: MAX_PLAYERS, colors: COLORS, characters: CHARACTERS, lan: lanAddresses().map((ip) => `http://${ip}:${PORT}`) });
+      break;
+    }
+    case 'setCharacter': {
+      c.character = cleanChar(msg.character, c.character);
+      const p = myParty(c); if (p) pushParty(p);
       break;
     }
     case 'setColor': {
@@ -215,7 +223,7 @@ function handle(c, msg) {
       if (!ms.every((m) => m.ready || m.id === c.id)) { send(c, { t: 'start_error', error: 'not_ready', text: 'Everyone else must be ready first.' }); break; }
       if (ms.length !== p.players.length || !ms.every((m) => m.ws.readyState === 1)) { send(c, { t: 'start_error', error: 'member_unreachable', text: 'A player dropped out, try again.' }); break; }
       p.state = 'ingame';
-      const players = ms.map((m, i) => ({ id: m.id, name: m.name, color: m.color, host: m.id === p.hostId, slot: i }));
+      const players = ms.map((m, i) => ({ id: m.id, name: m.name, color: m.color, character: m.character, host: m.id === p.hostId, slot: i }));
       const at = Date.now();
       for (const m of ms) send(m, { t: 'gameStart', partyId: p.id, partyName: p.name, you: m.id, hostId: p.hostId, players, island: 'hole', serverTime: at });
       pushParty(p); broadcastList();
@@ -234,7 +242,7 @@ function handle(c, msg) {
 
 wss.on('connection', (ws) => {
   const id = 'c' + (nextId++);
-  const c = { id, ws, name: 'Golfer', color: null, wantColor: null, partyId: null, ready: false, rtt: null, browsing: false, alive: true, outDelay: delayer() };
+  const c = { id, ws, name: 'Golfer', color: null, character: CHARACTERS[0], wantColor: null, partyId: null, ready: false, rtt: null, browsing: false, alive: true, outDelay: delayer() };
   const inDelay = delayer();
   clients.set(id, c);
   ws.send(JSON.stringify({ t: 'hello', id })); // greeting kept from the placeholder server

@@ -14,10 +14,10 @@ const SS = (() => { try { return window.sessionStorage; } catch { return null; }
 const ssGet = (k) => { try { return SS ? SS.getItem(k) : null; } catch { return null; } };
 const ssSet = (k, v) => { try { if (SS) { if (v == null) SS.removeItem(k); else SS.setItem(k, v); } } catch { /* blocked */ } };
 
-export function createNet({ name, color } = {}) {
+export function createNet({ name, color, character } = {}) {
   const net = {
     connected: false, id: null, name: name || ssGet('golf.name') || 'Golfer-' + Math.floor(Math.random() * 900 + 100),
-    color: color || ssGet('golf.color') || null, rttMs: null, jitterMs: null, serverLag: 0, serverJitter: 0,
+    color: color || ssGet('golf.color') || null, character: character || ssGet('golf.character') || null, characters: [], rttMs: null, jitterMs: null, serverLag: 0, serverJitter: 0,
     parties: [], party: null, partyId: null, lan: [], colors: [], max: 8,
     fakeLag: +(ssGet('golf.fakeLag') || 0), fakeJitter: +(ssGet('golf.fakeJitter') || 0),
     lastError: null, msgsIn: 0, msgsOut: 0,
@@ -54,7 +54,7 @@ export function createNet({ name, color } = {}) {
     sock.onopen = () => {
       if (ws !== sock) return;
       net.connected = true; lastHeard = performance.now();
-      rawSend({ t: 'hello', name: net.name, color: net.color, token });
+      rawSend({ t: 'hello', name: net.name, color: net.color, character: net.character, token });
       ping();
       const now = performance.now();
       for (const q of outbox.splice(0)) if (now - q.at < 5000) rawSend(q.obj);
@@ -79,13 +79,13 @@ export function createNet({ name, color } = {}) {
       if (rtt <= bestRtt + 1 && typeof m.s === 'number') clockOffset = m.s + rtt / 2 - Date.now();
     } else if (m.t === 'welcome') {
       net.id = m.id; net.name = m.name; net.serverLag = m.lag || 0; net.serverJitter = m.jitter || 0;
-      net.lan = m.lan || []; net.colors = m.colors || []; net.max = m.max || 8; ssSet('golf.name', net.name);
+      net.lan = m.lan || []; net.colors = m.colors || []; net.characters = m.characters || []; net.max = m.max || 8; ssSet('golf.name', net.name);
       // rejoin after a refresh or a dropped link: go back to the party this tab was in, if it still exists
       const back = ssGet('golf.partyId');
       if (back && !net.partyId) joinParty(back).then((r) => { if (r && r.error) ssSet('golf.partyId', null); });
     } else if (m.t === 'party_list') net.parties = m.parties || [];
     else if (m.t === 'party') {
-      if (m.party) { net.party = m.party; net.partyId = m.party.id; ssSet('golf.partyId', m.party.state === 'lobby' ? m.party.id : null); const me = m.party.members.find((x) => x.id === net.id); if (me) { net.name = me.name; net.color = me.color; ssSet('golf.name', me.name); ssSet('golf.color', me.color); } }
+      if (m.party) { net.party = m.party; net.partyId = m.party.id; ssSet('golf.partyId', m.party.state === 'lobby' ? m.party.id : null); const me = m.party.members.find((x) => x.id === net.id); if (me) { net.name = me.name; net.color = me.color; if (me.character) net.character = me.character; ssSet('golf.name', me.name); ssSet('golf.color', me.color); } }
       else if (m.party === null) { net.party = null; net.partyId = null; ssSet('golf.partyId', null); }
       if (m.error) net.lastError = m.text || m.error;
     } else if (m.t === 'kicked') { net.party = null; net.partyId = null; ssSet('golf.partyId', null); net.lastError = `You were removed from "${m.party}".`; }
@@ -157,6 +157,7 @@ export function createNet({ name, color } = {}) {
     kick(id) { sendQ({ t: 'kick', id }); },
     ready(r = true) { sendQ({ t: 'ready', ready: !!r }); },
     setName(n) { net.name = String(n || '').trim().slice(0, 16) || net.name; ssSet('golf.name', net.name); sendQ({ t: 'setName', name: net.name }); },
+    setCharacter(ch) { net.character = ch; ssSet('golf.character', ch); sendQ({ t: 'setCharacter', character: ch }); },
     setColor(c) { net.color = c; ssSet('golf.color', c); sendQ({ t: 'setColor', color: c }); },
     startGame() { sendQ({ t: 'start' }); },
     /** Close the socket for good (tests, or leaving the page on purpose). */
