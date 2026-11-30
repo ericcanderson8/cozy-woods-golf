@@ -19,4 +19,8 @@ Style: **Cozy Woods** (DESIGN.md decision 13), made in Blender, dressing locked 
   - Grass thins out with distance: full density near the player, fewer tufts farther out, none beyond about 40–60 m (the ground colour map already shows the grass colour there, so it still reads as grass).
   - Tufts fade or shrink at the edge of the range so nothing pops in.
   - The hole looks dense from where you stand, at a fraction of the 27k tufts.
-- **Look-dev board feedback:** UI → D1. Other items (B1–B4, C1–C2, kit, tree colours) not critiqued yet.
+- **Look-dev board feedback:**
+  - UI → **D1**.
+  - **B3 green close-up / real cup: approved** ("looks good").
+  - **C1–C2 island green with moat: approved** ("looks amazing"). Use it as a signature hole type when courses are designed: plateau green on a rocky island, water all round, reeds, lily pads, wooden footbridge for golfers to walk across (the ball must carry the water).
+  - Not critiqued yet: B1, B2, B4, the kit sheet, how many autumn trees.
