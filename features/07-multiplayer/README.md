@@ -24,7 +24,11 @@ A grey terrain hole with a wide green and a narrow land bridge over a chasm, so 
 - Everyone plays at once; up to 8 players.
 - Hole ends when everyone has sunk it, or the timer (default 30 s, owner to confirm) runs out after the first player finishes; unfinished players get the penalty score.
 
+## Reconnecting (DESIGN.md decision 22)
+A player who drops out mid-hole keeps their place for **1 minute**: their ball, strokes and golfer stay put (golfer shown as away). If they reconnect in time they continue where they were; after that they rejoin from the lobby.
+
 ## Done when
+- [ ] a disconnected player's place is held for 1 minute and they can resume; after that it's released
 - [ ] create, join and leave a party from the list; up to 8 players; a 9th gets "full"
 - [ ] all players see the same balls in the same places (within a small tolerance) at 0, 50 and 150 ms lag
 - [ ] your own shot starts immediately, even at 150 ms lag

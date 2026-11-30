@@ -7,3 +7,4 @@ state.prev.json
 PAUSE
 *.log
 .DS_Store
+art/golfers/cache/

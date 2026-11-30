@@ -39,6 +39,7 @@ Every overarching decision is recorded here. The owner decides these; agents don
 | 19 | Golf carts | **Free carts on the course:** a few parked at each tee and along the way; anyone can drive, others can ride along or steal it; faster than running, but you must get out to hit | 2026-11-29 |
 | 20 | Scoring | **Points for both:** points for finish order on each hole plus points for fewest strokes (exact points table to decide) | 2026-11-29 |
 | 21 | On-screen display (UI) | **D1 "Trail signs & paper scorecard"** from the look-dev board: wooden plank signs, a hanging banner for messages, a wooden power rod, a handwritten pinned scorecard (mock-up: `art/look-dev/ui/ui-1-trail-signs.html`) | 2026-11-30 |
+| 22 | Party rules | **The host can start without readying up** (everyone else must be ready). **A player who disconnects mid-game keeps their place for 1 minute** (ball, strokes, golfer held); after that they rejoin from the lobby | 2026-11-30 |
 
 ### Still to decide (owner)
 - Working title.
