@@ -10,9 +10,9 @@ Statuses: 📝 designed → 🔨 building → ⏳ needs sign-off → ✅ approve
 | 02 | Terrain and surfaces | ✅ approved | `?island=terrain` | 10/10 passed | 01 | Approved 2026-11-30. Smooth the blocky surface edges later (backlog #1). |
 | 03 | Hole flow | ✅ approved | `?island=hole` | 7/7 passed +4 minor in backlog | 01, 02 | Approved 2026-11-30. Owner has vibe changes to come. |
 | 04 | Golfer (on foot) | ✅ approved | `?island=golfer` (port 8090) | 9/9 passed +6 minor in backlog | 01–03 | Approved 2026-11-30. Golfer model and swing look awful: redo in the art pass (backlog #16). Defaults kept for keys, aim, stance, speeds. |
-| 05 | Clubs | ⏳ needs sign-off | `?island=clubs` (port 8092) | 7/7 passed +4 minor in backlog | 01–04 | |
+| 05 | Clubs | ✅ approved | `?island=clubs` (port 8092) | 7/7 passed +4 minor in backlog | 01–04 | Approved 2026-11-30. Defaults kept: scroll = clubs, Shift+scroll = zoom; putter 30 m on green. |
 | 06 | Golf carts | 📝 designed (details to decide) | `?island=carts` | – | 02–04 | |
-| 07a | Party lobby (network shell) | ⏳ needs sign-off | `?island=party` (port 8091) | 8/8 passed +3 minor in backlog | 01 | |
+| 07a | Party lobby (network shell) | ✅ approved | `?island=party` (port 8091) | 8/8 passed +3 minor in backlog | 01 | Approved 2026-11-30 for function; host starts without ready; character picker added. Look gets redone later (backlog #24). |
 | 07 | Multiplayer | 📝 designed | `?island=play` | – | 01–06, 07a | |
 | 08 | Knock-downs | 📝 designed (details to decide) | `?island=brawl` | – | 04, 06, 07 | |
 | 09 | Power-ups | 📝 designed (details to decide) | `?island=powerups` | – | 07 | |
