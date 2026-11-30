@@ -37,6 +37,7 @@ export const SURFACES = {
 export const TERRAIN_TUNING = {
   ...BALL_TUNING,
   terrainWallBounce: 0.3, // restitution off steep terrain (cliff faces, chasm walls)
+  steepRestRatio: 1.2,    // slope pull over this x grip on open ground: never rested early by the stuck rule
   bounceMin: 0.9,         // m/s: slower landings do not bounce (any surface)
 };
 
@@ -68,7 +69,17 @@ export function createHeightfield(t) {
     const c = cellOf(x, z);
     return c ? legend[map[c[1] * nx + c[0]]] : null;
   }
-  return { nx, nz, s, x0, z0, hv, heightAt, surfaceAt, cellOf, minX: x0, minZ: z0, maxX: x0 + nx * s, maxZ: z0 + nz * s };
+  // up-facing unit normal of the triangle under (x, z)
+  function normalAt(x, z) {
+    const c = cellOf(x, z);
+    if (!c) return null;
+    const [i, j, fx, fz] = c;
+    const h00 = hv(i, j), h10 = hv(i + 1, j), h01 = hv(i, j + 1), h11 = hv(i + 1, j + 1);
+    const dx = (fx >= fz ? h10 - h00 : h11 - h01) / s, dz = (fx >= fz ? h11 - h10 : h01 - h00) / s;
+    const l = Math.sqrt(dx * dx + 1 + dz * dz);
+    return { x: -dx / l, y: 1 / l, z: -dz / l };
+  }
+  return { nx, nz, s, x0, z0, hv, heightAt, surfaceAt, normalAt, cellOf, minX: x0, minZ: z0, maxX: x0 + nx * s, maxZ: z0 + nz * s };
 }
 
 // Closest point on triangle abc to p (Ericson, Real-Time Collision Detection 5.1.5). Writes q into out.
@@ -160,11 +171,11 @@ export function createTerrainSim(terrain, tuning = {}) {
   const start = terrain.start;
   const ball = { position: { x: start[0], y: start[1], z: start[2] }, velocity: { x: 0, y: 0, z: 0 }, atRest: true };
   const st = {
-    ground: null, groundSurface: null, low: 0, lowPeak: 0,
+    ground: null, groundSurface: null, wall: false, rising: 0, lastLow: 0, slopeY: 1, plane: null, low: 0, lowPeak: 0,
     from: { ...ball.position }, steps: 0, lastHits: [], events: [], lastShot: null,
   };
   const listeners = {};
-  const c = { nx: 0, ny: 0, nz: 0, pen: 0 };
+  const c = { nx: 0, ny: 0, nz: 0, pen: 0, px: 0, py: 1, pz: 0 };
   const q = { x: 0, y: 0, z: 0, face: false };
 
   // Contact between the ball and one terrain triangle (vertices given CCW seen from above).
@@ -180,13 +191,15 @@ export function createTerrainSim(terrain, tuning = {}) {
     const nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
     nx /= nl; ny /= nl; nz /= nl;
     if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    out.px = nx; out.py = ny; out.pz = nz; // the triangle's own plane normal (true slope), whatever the contact type
     const sd = ex * nx + ey * ny + ez * nz;
     if (q.face && sd < r + SKIN && sd > -r) {
       // over (or just under) the face: always push out along the face normal (never down through it)
-      out.nx = nx; out.ny = ny; out.nz = nz; out.pen = r - sd;
+      out.nx = nx; out.ny = ny; out.nz = nz; out.pen = r - sd; out.face = true;
       return true;
     }
     if (faceOnly || q.face) return false;
+    out.face = false;
     if (d2 > (r + SKIN) * (r + SKIN)) return false;
     const d = Math.sqrt(d2);
     if (d < 1e-9 || sd < 0) { out.nx = nx; out.ny = ny; out.nz = nz; out.pen = r - sd; return true; }
@@ -221,11 +234,24 @@ export function createTerrainSim(terrain, tuning = {}) {
     }
   }
 
+  // Also returns the steepest ground slope the ball touches, judged by each touched triangle's PLANE
+  // normal. Contact normals alone lie at a grid vertex or edge: they point from the vertex straight to
+  // the ball centre, so a ball dropped on a vertex of a steep incline would look level and stick.
   function settleGround() {
-    let gx = 0, gy = 0, gz = 0, any = false, surf = null;
-    contacts((k, s) => { if (k.ny > T.groundNormalY) { gx += k.nx; gy += k.ny; gz += k.nz; if (!any) surf = s; any = true; } });
-    if (any) { const l = Math.sqrt(gx * gx + gy * gy + gz * gz); st.ground = { x: gx / l, y: gy / l, z: gz / l }; st.groundSurface = surf; }
-    else { st.ground = null; st.groundSurface = null; }
+    let gx = 0, gy = 0, gz = 0, any = false, surf = null, steepY = 1, sx = 0, sy = 0, sz = 0;
+    contacts((k, s, isTerrain) => {
+      if (k.ny > T.groundNormalY) {
+        gx += k.nx; gy += k.ny; gz += k.nz; if (!any) surf = s; any = true;
+        const pn = groundPlane(k, isTerrain);
+        sx += pn.x; sy += pn.y; sz += pn.z;
+        if (pn.y < steepY) steepY = pn.y;
+      }
+    });
+    if (any) {
+      const l = Math.sqrt(gx * gx + gy * gy + gz * gz); st.ground = { x: gx / l, y: gy / l, z: gz / l }; st.groundSurface = surf;
+      const sl = Math.sqrt(sx * sx + sy * sy + sz * sz); st.plane = { x: sx / sl, y: sy / sl, z: sz / sl }; st.slopeY = st.plane.y;
+    } else { st.ground = null; st.groundSurface = null; st.plane = null; st.slopeY = 1; }
+    return steepY;
   }
 
   function gentleAt(x, z) {
@@ -238,6 +264,19 @@ export function createTerrainSim(terrain, tuning = {}) {
 
   const S = (name) => surfaces[name] || surfaces.fairway;
 
+  // The slope a ground contact really stands for (used for the downhill pull and the rest rule; the
+  // contact normal itself still does the collision). A face contact: that face's plane. A grid edge or
+  // vertex contact: its normal points straight from the vertex to the ball centre and reads far too flat
+  // (a ball on a vertex of a steep incline would look level and stick), so use the face under the ball's
+  // centre, the way it is about to roll. A box: its contact normal.
+  function groundPlane(k, isTerrain) {
+    if (!isTerrain) return { x: k.nx, y: k.ny, z: k.nz };
+    if (k.face && k.py > T.groundNormalY) return { x: k.px, y: k.py, z: k.pz };
+    const n = hf.normalAt(ball.position.x, ball.position.z);
+    if (n && n.y > T.groundNormalY) return n;
+    return k.py > T.groundNormalY ? { x: k.px, y: k.py, z: k.pz } : { x: k.nx, y: k.ny, z: k.nz };
+  }
+
   function substep(h) {
     const p = ball.position, v = ball.velocity, G = T.gravity;
     const g = st.ground;
@@ -245,7 +284,11 @@ export function createTerrainSim(terrain, tuning = {}) {
       const sf = S(st.groundSurface);
       const gdn = -G * g.y;
       const gnx = g.x * gdn, gny = g.y * gdn, gnz = g.z * gdn;
-      const gtx = -gnx, gty = -G - gny, gtz = -gnz;
+      // The downhill pull follows the true slope of the touched faces (plane normal), not the contact
+      // normal: over a grid vertex or edge the contact normal points straight up and would leave the
+      // ball balanced on the vertex of an incline that is too steep to hold it.
+      const pn = st.plane || g, pdn = -G * pn.y;
+      const gtx = -pn.x * pdn, gty = -G - pn.y * pdn, gtz = -pn.z * pdn;
       v.x += (gtx * T.slopeFactor + gnx) * h;
       v.y += (gty * T.slopeFactor + gny) * h;
       v.z += (gtz * T.slopeFactor + gnz) * h;
@@ -261,14 +304,19 @@ export function createTerrainSim(terrain, tuning = {}) {
     }
     p.x += v.x * h; p.y += v.y * h; p.z += v.z * h;
 
-    let gx = 0, gy = 0, gz = 0, grounded = false, gsurf = null;
+    let gx = 0, gy = 0, gz = 0, grounded = false, gsurf = null, sx = 0, sy = 0, sz = 0;
     for (let pass = 0; pass < 3; pass++) {
       let touched = false;
       contacts((k, surf, isTerrain, id) => {
         touched = true;
         if (k.pen > 0) { p.x += k.nx * k.pen; p.y += k.ny * k.pen; p.z += k.nz * k.pen; }
         const isGround = k.ny > T.groundNormalY;
-        if (isGround && pass === 0) { gx += k.nx; gy += k.ny; gz += k.nz; if (!grounded) gsurf = surf; grounded = true; }
+        if (!isGround) st.wall = true;
+        if (isGround && pass === 0) {
+          gx += k.nx; gy += k.ny; gz += k.nz; if (!grounded) gsurf = surf; grounded = true;
+          const pn = groundPlane(k, isTerrain);
+          sx += pn.x; sy += pn.y; sz += pn.z;
+        }
         const vn = v.x * k.nx + v.y * k.ny + v.z * k.nz;
         if (vn < 0) {
           let e;
@@ -296,7 +344,10 @@ export function createTerrainSim(terrain, tuning = {}) {
       const l = Math.sqrt(gx * gx + gy * gy + gz * gz);
       st.ground = { x: gx / l, y: gy / l, z: gz / l };
       st.groundSurface = gsurf;
-    } else { st.ground = null; st.groundSurface = null; }
+      const sl = Math.sqrt(sx * sx + sy * sy + sz * sz);
+      st.plane = { x: sx / sl, y: sy / sl, z: sz / sl };
+      st.slopeY = st.plane.y;
+    } else { st.ground = null; st.groundSurface = null; st.slopeY = 1; st.plane = null; }
   }
 
   function emit(ev) {
@@ -331,6 +382,7 @@ export function createTerrainSim(terrain, tuning = {}) {
     const speed = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
     const n = Math.min(64, Math.max(1, Math.ceil((speed * FIXED_DT) / T.maxMovePerSubstep)));
     const h = FIXED_DT / n;
+    st.wall = false;
     for (let i = 0; i < n; i++) substep(h);
     if (checkOutOfBounds()) return;
 
@@ -338,20 +390,31 @@ export function createTerrainSim(terrain, tuning = {}) {
     const g = st.ground;
     if (g && s2 < T.stopSpeed) {
       st.low++;
-      const slopeAcc = T.gravity * T.slopeFactor * Math.sqrt(Math.max(0, 1 - g.y * g.y));
+      // judged by the average PLANE normal of the touched faces (true slope even at a grid vertex,
+      // where contact normals read level; in a valley the opposite faces still cancel out)
+      const slopeAcc = T.gravity * T.slopeFactor * Math.sqrt(Math.max(0, 1 - st.slopeY * st.slopeY));
       // Stuck rule: a slow ball the slope should move rests anyway only when it is not speeding up
       // (pinned against a wall, or jittering in a crease). A ball still gathering speed down a slope
       // steeper than its grip keeps rolling; a hard cap still guarantees it settles eventually.
-      const speedingUp = s2 > st.lowPeak * 0.98 + 1e-4;
-      const stuck = st.low >= T.stuckSteps && (!speedingUp || st.low >= T.stuckSteps * 4);
-      if ((slopeAcc <= S(st.groundSurface).rollFriction && st.low >= T.restSteps) || stuck) {
+      // On open ground that is clearly too steep (no wall touched), "not speeding up yet" is no reason to
+      // rest: the ball may be easing over a grid fold onto the steeper face. Only the hard cap applies there.
+      const fr = S(st.groundSurface).rollFriction;
+      const openSteep = !st.wall && slopeAcc > fr * T.steepRestRatio;
+      // A ball that has sped up on every one of its last stuckSteps steps is rolling away (however
+      // slowly: a slope just past its grip), not stuck; the cap for it is much later.
+      st.rising = s2 > st.lastLow ? st.rising + 1 : 0;
+      st.lastLow = s2;
+      const accelerating = st.rising >= T.stuckSteps;
+      const speedingUp = openSteep || s2 > st.lowPeak * 0.98 + 1e-4;
+      const stuck = st.low >= T.stuckSteps && (!speedingUp || st.low >= T.stuckSteps * (accelerating ? 16 : 4));
+      if ((slopeAcc <= fr && st.low >= T.restSteps) || stuck) {
         v.x = 0; v.y = 0; v.z = 0;
         ball.atRest = true;
         st.low = 0;
       }
       if (s2 > st.lowPeak) st.lowPeak = s2;
     } else st.low = 0;
-    if (st.low === 0) st.lowPeak = 0;
+    if (st.low === 0) { st.lowPeak = 0; st.rising = 0; st.lastLow = 0; }
   }
 
   function currentSurface() {
@@ -392,9 +455,11 @@ export function createTerrainSim(terrain, tuning = {}) {
     ball.velocity.x = 0; ball.velocity.y = 0; ball.velocity.z = 0;
     ball.atRest = true;
     st.low = 0;
-    settleGround();
+    const steepY = settleGround();
     if (!st.ground) ball.atRest = false; // placed in the air: let it drop and settle
-    else if (T.gravity * T.slopeFactor * Math.sqrt(Math.max(0, 1 - st.ground.y * st.ground.y)) > S(st.groundSurface).rollFriction) ball.atRest = false; // too steep to stay put
+    // Touching any face too steep for the grip: let the physics decide (it rolls away, or settles
+    // straight back if it is really wedged in a crease).
+    else if (T.gravity * T.slopeFactor * Math.sqrt(Math.max(0, 1 - steepY * steepY)) > S(st.groundSurface).rollFriction) ball.atRest = false;
   }
 
   function runUntilRest(maxSteps = 120 * 60) {
