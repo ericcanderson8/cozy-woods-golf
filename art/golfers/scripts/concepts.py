@@ -112,8 +112,8 @@ def build_G1(pc):
 def build_G2(pc):
     body, body_dk, belly = pc, shade(pc, 0.8), shade(pc, 1.45)
     knit, knit_dk, mitt = '#F3E6CB', '#E2CFAA', '#FFF4E2'
-    K = dict(ankle_h=0.07, shin=0.12, thigh=0.13, hip_w=0.1, sh_z=0.46, sw=0.2, sh_y=0.05, arm_out=0.04, neck_z=0.6,
-             upper=0.18, fore=0.165, hand=0.09, hand_gap=0.085, foot_len=0.24, stand_tilt=0, club_k=0.8)
+    K = dict(ankle_h=0.07, shin=0.12, thigh=0.13, hip_w=0.1, sh_z=0.46, sw=0.232, sh_y=0.05, arm_out=0.03, neck_z=0.6,
+             upper=0.2, fore=0.19, hand=0.09, hand_gap=0.085, foot_len=0.24, stand_tilt=0, club_k=0.8)
     K['hip_z'] = K['ankle_h'] + K['shin'] + K['thigh']
     P = {'pelvis': None, 'head': None}
     mb = MB('G2_body')
@@ -159,8 +159,8 @@ def build_G2(pc):
             shoe(mb, hmat('#FFF6E8', rough=0.6), K['ankle_h'], 0.27, 0.15, back=0.07, sole=hmat(body_dk), toe_m=hmat(shade(pc, 1.3)), height=0.12)
         return mb.finish()
     P.update(mirror_parts(part))
-    golf = {'driver': dict(stance=1.7, ball_d=0.5, ball_x=0.05, knee=0.18, arm=0.9, side=-4, tilt=14, turn=-75, top_arc=135, hinge=120),
-            'putter': dict(stance=1.6, ball_d=0.38, ball_x=0.02, knee=0.1, arm=0.85, side=-2, tilt=16)}
+    golf = {'driver': dict(stance=1.7, ball_d=0.5, ball_x=0.05, knee=0.18, arm=0.95, side=-4, tilt=22, turn=-75, top_arc=135, hinge=120),
+            'putter': dict(stance=1.6, ball_d=0.38, ball_x=0.02, knee=0.1, arm=0.9, side=-2, tilt=22)}
     clubs = {'driver': L.make_club('driver', 0.74, 47, grip_hex='#5A3A26', scale=1.15, name='G2_driver'),
              'putter': L.make_club('putter', 0.6, 62, grip_hex='#5A3A26', scale=1.15, name='G2_putter')}
     return dict(id='G2', name='Puddle', skel=K, parts=P, golf=golf, clubs=clubs)

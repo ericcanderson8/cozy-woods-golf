@@ -44,7 +44,7 @@ if 'poses' in SHOTS:
         if pose == 'address': print('ALPHA', GID, info.get('alpha'), 'ball_d', info.get('ball_d'), 'lie', info.get('lie'))
         L.label({'stand': 'standing', 'address': 'address', 'top': 'top of backswing', 'impact': 'impact'}[pose], (k * sp, -1.45, 0.03), 0.1, '#8E7A62')
     cx = 1.5 * sp
-    L.camera((cx + 0.5, -9.6, 1.9), (cx + 0.2, 0, 0.8), lens=50)
+    L.camera((cx + 0.3, -9.9, 1.9), (cx + 0.05, 0, 0.8), lens=50)
     L.render(os.path.join(OUT, f'{GID}-b-poses.png'), SAMPLES)
 
 if 'colours' in SHOTS:
@@ -68,7 +68,7 @@ if 'glb' in SHOTS:
     stats['tris_putter'] = L.character_tris(ch, ch['clubs']['putter'])
     stats['tris_body'] = sum(L.tris_of(m) for m in ch['parts'].values() if m is not None)
     for cl in ('driver', 'putter'):
-        stats[f'ball_d_{cl}'] = L.solve(ch, 'address', ch['clubs'][cl])[1]['ball_d']
+        stats[f'ball_d_{cl}'] = L.solve_clear(ch, 'address', ch['clubs'][cl])[1]['ball_d']
     # body footprint in the standing pose (club excluded): widest extent across X and Y
     xs, ys = [], []
     for c in r.children:

@@ -179,10 +179,11 @@ def Rz(a): return Matrix.Rotation(math.radians(a), 3, 'Z')
 
 POSES = ('stand', 'address', 'top', 'impact')
 
-def solve(ch, pose, club):
+def solve(ch, pose, club, adj=None):
     """World (character-space) matrices for every part of character `ch` in `pose`, holding `club`
     (a make_club dict). Returns (mats, info) where info has the ball position (if any) and reach warnings."""
     K = ch['skel']; G = ch['golf'][club['kind']]
+    adj = adj or {}; push, lift, pv = adj.get('push', 0.0), adj.get('lift', 0.0), adj.get('pole', 0)
     out, info = {}, {'warn': []}
     reach = K['upper'] + K['fore']
     def torso_m(alpha, side, yaw): return Rx(alpha) @ Ry(side) @ Rz(yaw)
@@ -198,7 +199,7 @@ def solve(ch, pose, club):
         shL, shR = shoulders(pel, T)
         feet = [(Vector((K['hip_w'] * 1.1, 0.0, K['ankle_h'])), 9, 0), (Vector((-K['hip_w'] * 1.1, 0.0, K['ankle_h'])), -9, 0)]
         # club leans on the ground beside the trail (right) foot, held in the right hand
-        hand_pt = shR + Vector((-0.04, -0.12, -reach * 0.86))
+        hand_pt = shR + Vector((-0.04 - adj.get('out', 0.0), -0.12, -reach * 0.86))
         hand_pt.z = min(hand_pt.z, (Ls - 0.07) * 0.985)
         hosel = Vector((hand_pt.x - 0.16 * K.get('club_k', 1), hand_pt.y - 0.12, 0.0))
         dirw = (hand_pt - hosel).normalized()
@@ -228,8 +229,9 @@ def solve(ch, pose, club):
         # address: the lead arm hangs from the lead shoulder to the middle of the body; the club runs from
         # those hands down to the ground (its lie is tilted to fit), and the ball sits against the face
         sw_ = K['sw']; hang = reach * G.get('arm', 0.93)
-        hz = math.sqrt(max(0.01, hang * hang - (sw_ - 0.03) ** 2 - 0.05 ** 2))
-        Hd = sh0[0] + Vector((-(sw_ - 0.03), -0.05, -hz))
+        fwd = 0.05 + push + G.get('push', 0.0)     # hands hang a little in front of the chest (more for round bodies)
+        hz = math.sqrt(max(0.01, hang * hang - (sw_ - 0.03) ** 2 - fwd ** 2))
+        Hd = sh0[0] + Vector((-(sw_ - 0.03), -fwd, -hz))
         Lg = Ls - 0.05 * K.get('club_k', 1)
         lie_need = math.asin(min(0.97, Hd.z / Lg))
         hosel0 = Vector((Hd.x - 0.02, Hd.y - Lg * math.cos(lie_need), 0.0))
@@ -256,11 +258,15 @@ def solve(ch, pose, club):
             th, hg = G.get('top_arc', 100), G.get('hinge', 80)
             d = H_lead0 - ctr; d_in = d - n * d.dot(n)
             Ht = ctr + Matrix.Rotation(math.radians(sgn * th), 3, n) @ d_in       # hands swing up the plane
+            lf = lift + G.get('lift', 0.0)
+            if lf:   # lift the hands up and out, away from the turned chest
+                out_ = Ht - pel0; out_.z = 0; out_.normalize()
+                Ht = Ht + out_ * lf + Vector((0, 0, lf * 0.6))
             Rc = Matrix.Rotation(math.radians(sgn * (th + hg)), 4, n)                # club turns with them + wrist hinge
             Cm = Matrix.Translation(Ht) @ Rc @ Matrix.Translation(-H_lead0) @ C0
             feet[0] = (feet[0][0], 16, 12)    # lead heel lifts a little
         else:  # impact
-            yaw, pyaw = G.get('imp_turn', 18), 42
+            yaw, pyaw = G.get('imp_turn', 18) + adj.get('open', 0), 42 + adj.get('open', 0) * 0.5
             pel = pel0 + Vector((0.07, -0.01, 0.02)); side = side - 6
             Cm = rot_about(n, -sgn * 6, C0 @ club['face']) @ C0   # shaft leans toward the target, head stays on the ball
             feet[1] = (Vector((-st + 0.07, -0.03, K['ankle_h'])), 10, 26)   # trail heel up, knee kicks in
@@ -276,9 +282,13 @@ def solve(ch, pose, club):
             mv = (sh - hands[hk]) * (1 - 0.985 / worst)
             Cm = Matrix.Translation(mv) @ Cm; hands = {'L': Cm @ grip_lead, 'R': Cm @ grip_trail}
             info['warn'].append(f'{pose}: slid club {mv.length*100:.1f} cm to keep hands on')
+        if pv == 1: poles_local = {'L': Vector((1.0, 0.6, -0.3)), 'R': Vector((-1.0, 0.6, -0.3))}     # elbows out
+        if pv == 2: poles_local = {'L': Vector((0.8, 0.2, -1.0)), 'R': Vector((-0.8, 0.2, -1.0))}     # elbows down-out
         poles = {k: T @ v for k, v in poles_local.items()}
         if pose == 'top':
-            poles['R'] = Vector((0.2, 0.4, -1)); poles['L'] = T @ Vector((0.4, 1.0, -0.2))
+            # trail elbow folds and points at the ground; the lead arm stays long across the chest
+            poles['R'] = [Vector((0.2, 0.4, -1)), Vector((-0.4, 0.6, -1)), Vector((0.5, 0.0, -1))][pv]
+            poles['L'] = T @ [Vector((0.4, 1.0, -0.2)), Vector((0.2, -0.3, -1.0)), Vector((0.8, 0.4, -0.6))][pv]
         look = (ball - (pel + T @ Vector((0, 0, K['neck_z'] + 0.12)))); look.z *= 0.85
         head_up = T @ Vector((0, 0, 1))
     info['ball'] = ball
@@ -305,7 +315,7 @@ def solve(ch, pose, club):
     for sx, sn, sh in ((1, 'L', shL), (-1, 'R', shR)):
         target = hands[sn]
         if target is None:   # relaxed hanging arm
-            wrist_t = sh + T @ Vector((sx * K.get('arm_out', 0.07), -0.03, -reach * 0.96))
+            wrist_t = sh + T @ Vector((sx * (K.get('arm_out', 0.07) + adj.get('out', 0.0)), -0.03, -reach * 0.96))
             pole = T @ Vector((sx * 0.2, 1, 0))
         else:
             wrist_t = target + (sh - target).normalized() * K['hand'] * 0.5
@@ -323,7 +333,7 @@ def solve(ch, pose, club):
 # ───────── instances ─────────
 def place(ch, pose, club, loc=(0, 0, 0), yaw=0.0, name='golfer', coll=None, with_ball=False):
     coll = coll or bpy.context.scene.collection
-    mats, info = solve(ch, pose, club)
+    mats, info = solve_clear(ch, pose, club)
     root = bpy.data.objects.new(name, None); coll.objects.link(root)
     for part, M in mats.items():
         me = club['mesh'] if part == 'club' else ch['parts'].get(part)
@@ -431,3 +441,65 @@ def top_height(root):
         if ob.type != 'MESH' or ob.name.endswith('_club'): continue
         for v in ob.data.vertices: zs.append((ob.matrix_world @ v.co).z)
     return max(zs) - root.matrix_world.translation.z
+
+# ───────── intersection check: arms / hands / club against the body ─────────
+from mathutils.bvhtree import BVHTree
+BODY_PARTS = ('torso', 'pelvis', 'head')
+LIMB_PARTS = ('upperarm_L', 'upperarm_R', 'forearm_L', 'forearm_R', 'hand_L', 'hand_R', 'club')
+
+def _world_bvh(me, M):
+    vs = [M @ v.co for v in me.vertices]
+    return BVHTree.FromPolygons(vs, [tuple(p.vertices) for p in me.polygons])
+
+def penetration(ch, mats, club, detail=False):
+    """Deepest point (metres) of any arm, hand or club vertex inside the torso, pelvis or head.
+    Inside = the nearest body face's normal points away from the vertex. Vertices within the shoulder-ball radius
+    of the shoulder joint are skipped (the shoulder is meant to sit in the torso)."""
+    bodies = [(_world_bvh(ch['parts'][p], mats[p]), p) for p in BODY_PARTS if ch['parts'].get(p) is not None]
+    sh = {s: mats[f'upperarm_{s}'].translation for s in 'LR'}
+    skip_r = ch['skel'].get('shoulder_skip', 0.12)
+    worst, where = 0.0, ''
+    for part in LIMB_PARTS:
+        me = club['mesh'] if part == 'club' else ch['parts'][part]
+        M = mats[part]
+        for v in me.vertices:
+            p = M @ v.co
+            if part.startswith('upperarm') and (p - sh[part[-1]]).length < skip_r: continue
+            for bvh, bname in bodies:
+                loc, nrm, _, dist = bvh.find_nearest(p)
+                if loc is None or dist > 0.4: continue
+                if (p - loc).dot(nrm) < 0:
+                    # confirm with a ray: odd number of hits along +Z means inside a closed shell
+                    hits, o = 0, p.copy()
+                    for _ in range(12):
+                        h = bvh.ray_cast(o, Vector((0.0123, 0.0071, 1)))
+                        if h[0] is None: break
+                        hits += 1; o = h[0] + Vector((0.0123, 0.0071, 1)).normalized() * 1e-4
+                    if hits % 2 == 1 and dist > worst: worst, where = dist, f'{part} in {bname}'
+    return (worst, where) if detail else worst
+
+def solve_clear(ch, pose, club, tol=0.004):
+    """solve() then nudge the pose (hands forward at address/impact, hands up-and-out at the top, elbow direction)
+    until no arm, hand or club point is inside the torso/pelvis/head. Returns the clearest result found."""
+    mats, info = solve(ch, pose, club)
+    d0 = penetration(ch, mats, club); best = (d0, mats, info, {})
+    info['pen_before'] = d0
+    if d0 > tol:
+        steps = [k * 0.025 for k in range(1, 21)]
+        key = {'top': 'lift', 'stand': 'out'}.get(pose, 'push')
+        opens = (0, 10, 20) if pose == 'impact' else (0,)
+        tries = 0
+        for amt in [0.0] + steps:
+          for op in opens:
+            for pv in (0, 1, 2):
+                if amt == 0 and pv == 0 and op == 0: continue
+                a = {key: amt * (0.5 if key == 'out' else 1), 'pole': pv, 'open': op}
+                m2, i2 = solve(ch, pose, club, a); d = penetration(ch, m2, club); tries += 1
+                if d < best[0] - 1e-4: best = (d, m2, i2, a)
+                if d <= tol: break
+            if best[0] <= tol: break
+          if best[0] <= tol: break
+        best[2]['tries'] = tries
+    d, mats, info, a = best
+    info['pen_after'] = d; info['pen_before'] = d0; info['adj'] = a
+    return mats, info

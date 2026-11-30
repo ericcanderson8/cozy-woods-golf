@@ -24,7 +24,7 @@ C = {
    ask='Badger for everyone, or a cast of woodland animals (fox, hedgehog, rabbit) in the same build? Scarf + tam is a smaller colour area: could add a knitted jumper in player colour.'),
 }
 SHOTS = [('a', 'turnaround', 'Turnaround: front, side, back, three-quarter. Ruler in metres, dashed line at the greybox golfer\'s 1.75 m, orange line at this concept\'s height, 0.1 m ball at the left.'),
-         ('b', 'poses', 'Pose sheet (face-on, target to the right), driver: standing, address (club behind the ball), top of backswing, impact (club face on the ball). Posed by rotating the limb objects, no rig.'),
+         ('b', 'poses', 'Pose sheet (face-on, target to the right), driver: standing, address (club behind the ball), top of backswing, impact (club face on the ball). Posed by rotating the limb objects, no rig. Every pose is auto-checked (scripts/measure.py): arm, hand and club points are tested against the torso, pelvis and head and the pose is nudged until they stay outside.'),
          ('c', 'colours', 'Three player colours. Putter (left two) and driver (right).'),
          ('d', 'ingame-tee', 'In game, hole 1 tee, from the game\'s own address camera (3.6 m behind the ball, 1.9 m up, 0.75 m right, 50° FOV). Two other players waiting.'),
          ('e', 'ingame-green', 'In game, putting on the hole 1 green, same address camera. A second player waits by the flag.'),

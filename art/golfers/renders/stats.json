@@ -4,8 +4,8 @@
   "tris_driver": 1720,
   "tris_putter": 1680,
   "tris_body": 1580,
-  "ball_d_driver": 0.947,
-  "ball_d_putter": 0.489,
+  "ball_d_driver": 1.048,
+  "ball_d_putter": 0.57,
   "width_x": 0.649,
   "depth_y": 0.376
  },
@@ -14,9 +14,9 @@
   "tris_driver": 1464,
   "tris_putter": 1424,
   "tris_body": 1324,
-  "ball_d_driver": 0.751,
-  "ball_d_putter": 0.489,
-  "width_x": 0.612,
+  "ball_d_driver": 0.92,
+  "ball_d_putter": 0.669,
+  "width_x": 0.752,
   "depth_y": 0.515
  },
  "G3": {
@@ -24,8 +24,8 @@
   "tris_driver": 1700,
   "tris_putter": 1660,
   "tris_body": 1560,
-  "ball_d_driver": 0.938,
-  "ball_d_putter": 0.519,
+  "ball_d_driver": 1.01,
+  "ball_d_putter": 0.569,
   "width_x": 0.565,
   "depth_y": 0.396
  },
@@ -34,9 +34,9 @@
   "tris_driver": 1676,
   "tris_putter": 1636,
   "tris_body": 1536,
-  "ball_d_driver": 0.827,
-  "ball_d_putter": 0.627,
-  "width_x": 0.583,
+  "ball_d_driver": 0.896,
+  "ball_d_putter": 0.659,
+  "width_x": 0.659,
   "depth_y": 0.619
  }
 }
