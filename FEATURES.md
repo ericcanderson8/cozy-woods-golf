@@ -9,7 +9,7 @@ Statuses: 📝 designed → 🔨 building → ⏳ needs sign-off → ✅ approve
 | 01 | Ball and putt | ✅ approved | `?island=putt` | 10/10 passed | – | Physics approved 2026-11-29. Camera/aim controls get replaced in 04 (always-on mouse look, look = aim, pull mouse back for power). |
 | 02 | Terrain and surfaces | ✅ approved | `?island=terrain` | 10/10 passed | 01 | Approved 2026-11-30. Smooth the blocky surface edges later (backlog #1). |
 | 03 | Hole flow | ✅ approved | `?island=hole` | 7/7 passed +4 minor in backlog | 01, 02 | Approved 2026-11-30. Owner has vibe changes to come. |
-| 04 | Golfer (on foot) | 📝 designed | `?island=golfer` | – | 01–03 | |
+| 04 | Golfer (on foot) | ✅ approved | `?island=golfer` (port 8090) | 9/9 passed +6 minor in backlog | 01–03 | Approved 2026-11-30. Golfer model and swing look awful: redo in the art pass (backlog #16). Defaults kept for keys, aim, stance, speeds. |
 | 05 | Clubs | 📝 designed | `?island=clubs` | – | 01–04 | |
 | 06 | Golf carts | 📝 designed (details to decide) | `?island=carts` | – | 02–04 | |
 | 07a | Party lobby (network shell) | 📝 designed | `?island=party` | – | 01 | |
