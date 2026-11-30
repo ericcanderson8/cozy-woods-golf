@@ -59,7 +59,7 @@ export function mountLobbyUI(hud, net, { onChange, onGameStart } = {}) {
     } else {
       const me = p.members.find((m) => m.id === S.id);
       const amHost = p.hostId === S.id;
-      const allReady = p.members.every((m) => m.ready);
+      const allReady = p.members.every((m) => m.ready || m.host); // the host doesn't need to ready up
       html += `<h2>Party</h2><div class="row"><b id="pl-partyname" style="font-size:17px">${esc(p.name)}</b><span class="muted">${p.members.length}/${p.max}</span></div>
         <table id="pl-members">${p.members.map((m) => `<tr data-id="${esc(m.id)}">
           <td style="width:18px"><span class="dot" style="background:${esc(m.color)}"></span></td>
@@ -70,9 +70,9 @@ export function mountLobbyUI(hud, net, { onChange, onGameStart } = {}) {
         <h2>You</h2>${youHtml(p)}
         <div class="row" style="margin-top:12px">
           <button id="pl-ready" class="big ${me && me.ready ? 'on' : ''}">${me && me.ready ? 'Ready ✓' : 'Ready up'}</button>
-          ${amHost ? `<button id="pl-start" class="big" ${allReady ? '' : 'disabled'} title="${allReady ? '' : 'Everyone must be ready'}">Start</button>` : `<span class="muted">Waiting for the host to start</span>`}
+          ${amHost ? `<button id="pl-start" class="big" ${allReady ? '' : 'disabled'} title="${allReady ? '' : 'Everyone else must be ready'}">Start</button>` : `<span class="muted">Waiting for the host to start</span>`}
           <span style="flex:1"></span><button id="pl-leave">Leave</button></div>
-        ${amHost && !allReady ? '<div class="muted">Start unlocks when everyone is ready.</div>' : ''}`;
+        ${amHost && !allReady ? '<div class="muted">Start unlocks when everyone else is ready.</div>' : ''}`;
     }
     html += `<h2>Latency test</h2>
       <div class="row"><span style="white-space:nowrap">Fake lag</span><input type="number" id="pl-lag" min="0" max="2000" step="10" value="${S.fakeLag}"><span style="white-space:nowrap">ms ±</span><input type="number" id="pl-jit" min="0" max="1000" step="10" value="${S.fakeJitter}"><button id="pl-lagapply">Apply</button></div>

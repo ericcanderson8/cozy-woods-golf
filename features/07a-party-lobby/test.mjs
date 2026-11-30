@@ -320,11 +320,12 @@ await step('rejoin', async () => {
 await step('start', async () => {
   const members = IN.slice();
   const ready = async (p) => { const id = (await S(p)).id; const me = (await rows(p)).find((x) => x.id === id); if (!me.ready) await clickSel(p, '#pl-ready'); };
-  // non-host ready first, then check Start still locked until the host is ready too
-  for (const p of members) if (p !== B) await ready(p);
-  check('start', await until(B, () => document.querySelector('#pl-start')?.disabled === true), 'Start stays locked while the host is not ready');
+  // owner rule (2026-11-30): the host does not need to ready up. Start stays locked until every OTHER member is ready.
+  const others = members.filter((p) => p !== B);
+  check('start', await until(B, () => document.querySelector('#pl-start')?.disabled === true), 'Start is locked while others are not ready');
+  for (const p of others) await ready(p);
+  check('start', await until(B, () => document.querySelector('#pl-start')?.disabled === false), 'Start unlocks when everyone else is ready, host not ready');
   await ready(B);
-  check('start', await until(B, () => document.querySelector('#pl-start')?.disabled === false), 'Start unlocks when all are ready');
   const all = await allSee(members, (r) => r.every((x) => x.ready));
   check('start', all.ok, `all ${members.length} tabs show everyone ready`);
   await snap(B, '10-all-ready');

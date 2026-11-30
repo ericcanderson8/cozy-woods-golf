@@ -208,11 +208,11 @@ function handle(c, msg) {
       if (p && !p.players.some((id) => id !== c.id && clients.get(id)?.color === msg.color)) { c.color = msg.color; pushParty(p); }
       break;
     }
-    case 'start': { // host starts when everyone in the party is ready
+    case 'start': { // host starts when everyone else is ready (the host doesn't need to ready up; owner 2026-11-30)
       const p = myParty(c);
       if (!p || p.hostId !== c.id || p.state !== 'lobby') break;
       const ms = p.players.map((id) => clients.get(id)).filter(Boolean);
-      if (!ms.every((m) => m.ready)) { send(c, { t: 'start_error', error: 'not_ready', text: 'Everyone must be ready first.' }); break; }
+      if (!ms.every((m) => m.ready || m.id === c.id)) { send(c, { t: 'start_error', error: 'not_ready', text: 'Everyone else must be ready first.' }); break; }
       if (ms.length !== p.players.length || !ms.every((m) => m.ws.readyState === 1)) { send(c, { t: 'start_error', error: 'member_unreachable', text: 'A player dropped out, try again.' }); break; }
       p.state = 'ingame';
       const players = ms.map((m, i) => ({ id: m.id, name: m.name, color: m.color, host: m.id === p.hostId, slot: i }));
