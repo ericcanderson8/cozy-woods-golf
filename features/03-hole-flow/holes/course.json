@@ -1,0 +1,7 @@
+{
+  "name": "Hole flow test course",
+  "holes": [
+    "hole-1.json",
+    "hole-2.json"
+  ]
+}
