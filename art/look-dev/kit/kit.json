@@ -1,0 +1,178 @@
+[
+ {
+  "id": "K1",
+  "file": "tree_round.glb",
+  "label": "Broadleaf tree",
+  "tris": 352,
+  "size_m": [
+   3.65,
+   2.9,
+   5.58
+  ]
+ },
+ {
+  "id": "K2",
+  "file": "tree_pine.glb",
+  "label": "Pine",
+  "tris": 88,
+  "size_m": [
+   3.62,
+   3.71,
+   6.37
+  ]
+ },
+ {
+  "id": "K3",
+  "file": "tree_autumn.glb",
+  "label": "Golden birch",
+  "tris": 428,
+  "size_m": [
+   2.86,
+   2.71,
+   6.27
+  ]
+ },
+ {
+  "id": "K4",
+  "file": "bush_round.glb",
+  "label": "Round bush",
+  "tris": 240,
+  "size_m": [
+   2.18,
+   1.47,
+   1.25
+  ]
+ },
+ {
+  "id": "K5",
+  "file": "bush_flower.glb",
+  "label": "Flower bush",
+  "tris": 172,
+  "size_m": [
+   1.7,
+   1.26,
+   1.02
+  ]
+ },
+ {
+  "id": "K6",
+  "file": "rock_boulder.glb",
+  "label": "Mossy boulder",
+  "tris": 80,
+  "size_m": [
+   1.9,
+   1.64,
+   1.34
+  ]
+ },
+ {
+  "id": "K7",
+  "file": "rock_slab.glb",
+  "label": "Flat slab",
+  "tris": 80,
+  "size_m": [
+   2.55,
+   1.95,
+   0.81
+  ]
+ },
+ {
+  "id": "K8",
+  "file": "rock_cluster.glb",
+  "label": "Rock cluster",
+  "tris": 60,
+  "size_m": [
+   1.62,
+   1.18,
+   1.29
+  ]
+ },
+ {
+  "id": "K9",
+  "file": "grass_tuft_short.glb",
+  "label": "Tuft, short",
+  "tris": 21,
+  "size_m": [
+   0.17,
+   0.18,
+   0.19
+  ]
+ },
+ {
+  "id": "K10",
+  "file": "grass_tuft_tall.glb",
+  "label": "Tuft, tall",
+  "tris": 27,
+  "size_m": [
+   0.24,
+   0.34,
+   0.34
+  ]
+ },
+ {
+  "id": "K11",
+  "file": "grass_tuft_seed.glb",
+  "label": "Tuft, seed heads",
+  "tris": 42,
+  "size_m": [
+   0.24,
+   0.29,
+   0.53
+  ]
+ },
+ {
+  "id": "K12",
+  "file": "cup.glb",
+  "label": "Cup (set into green)",
+  "tris": 262,
+  "size_m": [
+   0.84,
+   0.84,
+   0.3
+  ]
+ },
+ {
+  "id": "K13",
+  "file": "flagstick.glb",
+  "label": "Flagstick + flag",
+  "tris": 88,
+  "size_m": [
+   0.67,
+   0.06,
+   2.76
+  ]
+ },
+ {
+  "id": "K14",
+  "file": "bunker_lip.glb",
+  "label": "Bunker lip",
+  "tris": 48,
+  "size_m": [
+   2.74,
+   1.07,
+   0.42
+  ]
+ },
+ {
+  "id": "K15",
+  "file": "reed_clump.glb",
+  "label": "Reed clump",
+  "tris": 95,
+  "size_m": [
+   0.51,
+   0.86,
+   1.3
+  ]
+ },
+ {
+  "id": "K16",
+  "file": "lily_pad.glb",
+  "label": "Lily pad",
+  "tris": 56,
+  "size_m": [
+   0.61,
+   0.63,
+   0.09
+  ]
+ }
+]

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cozy Woods look-dev</title>
+<style>
+:root { --bg:#15140f; --panel:#1f1d17; --text:#efe8da; --dim:#a79f8f; --accent:#e4a23c; }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Avenir Next", Avenir, "Helvetica Neue", sans-serif; }
+header { padding:36px 40px 10px; max-width:1720px; margin:0 auto }
+h1 { margin:0 0 6px; font-size:34px; letter-spacing:.5px } h1 span { color:var(--accent) }
+header p { color:var(--dim); margin:4px 0; max-width:1000px }
+section { max-width:1720px; margin:0 auto; padding:18px 40px 26px }
+h2 { font-size:22px; margin:26px 0 12px; border-bottom:1px solid #3a362c; padding-bottom:8px } h2 small { color:var(--dim); font-weight:400; font-size:15px; margin-left:10px }
+.grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:22px }
+figure { margin:0; background:var(--panel); border-radius:10px; overflow:hidden }
+figure.wide { grid-column:1 / -1 }
+figure img { display:block; width:100%; height:auto }
+figcaption { padding:10px 14px 12px; color:var(--dim) } figcaption b { color:var(--accent); font-size:18px; margin-right:8px }
+ul.kit { columns:2; list-style:none; padding:0; margin:10px 0 0; color:var(--dim) } ul.kit li { padding:2px 0 } ul.kit b { color:var(--accent); display:inline-block; width:42px } ul.kit span { font-size:13px; opacity:.75; margin-left:6px }
+.swatches { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:10px }
+.sw { background:var(--panel); border-radius:8px; padding:8px; display:grid; grid-template-columns:38px 1fr; column-gap:10px; align-items:center }
+.sw i { grid-row:span 2; width:38px; height:38px; border-radius:6px; display:block } .sw b { font-weight:500; font-size:14px } .sw span { font-size:12px; color:var(--dim); font-family:Menlo, monospace }
+.note { color:var(--dim); max-width:1100px }
+a { color:var(--accent) }
+@media (max-width:900px) { .grid { grid-template-columns:1fr } ul.kit { columns:1 } section, header { padding-left:16px; padding-right:16px } }
+</style></head><body>
+<header>
+  <h1>Cozy Woods <span>look-dev board</span></h1>
+  <p>Art pass for backlog #1 (curved edges), #7 (real cup), #8 (UI direction) and #9 (grass detail), built on hole 1's real data. Critique by number, e.g. "keep B1, change C2, D3 but calmer". Click any image for full size.</p>
+  <p>Rules and hex values: <a href="STYLE-GUIDE.md">STYLE-GUIDE.md</a> · Scripts to rebuild everything: <code>scripts/</code></p>
+</header>
+
+<section>
+<h2>A · Asset kit <small>16 low-poly .glb pieces in kit/, origin at base, real metres</small></h2>
+<div class="grid">
+<figure class="wide"><a href="kit/kit-sheet.png"><img src="kit/kit-sheet.png" loading="lazy"></a><figcaption><b>A1</b> Contact sheet. Each piece is scaled to fit its plinth; real size and triangle count are printed under it. Refer to single pieces by their K number.</figcaption></figure>
+</div>
+<ul class="kit"><li><b>K1</b> Broadleaf tree <span>tree_round.glb · 352 tris · 5.58 m</span></li><li><b>K2</b> Pine <span>tree_pine.glb · 88 tris · 6.37 m</span></li><li><b>K3</b> Golden birch <span>tree_autumn.glb · 428 tris · 6.27 m</span></li><li><b>K4</b> Round bush <span>bush_round.glb · 240 tris · 2.18 m</span></li><li><b>K5</b> Flower bush <span>bush_flower.glb · 172 tris · 1.70 m</span></li><li><b>K6</b> Mossy boulder <span>rock_boulder.glb · 80 tris · 1.90 m</span></li><li><b>K7</b> Flat slab <span>rock_slab.glb · 80 tris · 2.55 m</span></li><li><b>K8</b> Rock cluster <span>rock_cluster.glb · 60 tris · 1.62 m</span></li><li><b>K9</b> Tuft, short <span>grass_tuft_short.glb · 21 tris · 0.19 m</span></li><li><b>K10</b> Tuft, tall <span>grass_tuft_tall.glb · 27 tris · 0.34 m</span></li><li><b>K11</b> Tuft, seed heads <span>grass_tuft_seed.glb · 42 tris · 0.53 m</span></li><li><b>K12</b> Cup (set into green) <span>cup.glb · 262 tris · 0.84 m</span></li><li><b>K13</b> Flagstick + flag <span>flagstick.glb · 88 tris · 2.76 m</span></li><li><b>K14</b> Bunker lip <span>bunker_lip.glb · 48 tris · 2.74 m</span></li><li><b>K15</b> Reed clump <span>reed_clump.glb · 95 tris · 1.30 m</span></li><li><b>K16</b> Lily pad <span>lily_pad.glb · 56 tris · 0.63 m</span></li></ul>
+</section>
+
+<section>
+<h2>B · Hole 1, dressed <small>exact heightfield and surface map from hole-1.json</small></h2>
+<div class="grid">
+<figure class="wide"><a href="renders/hole1-tee.png"><img src="renders/hole1-tee.png" loading="lazy"></a><figcaption><b>B1</b> From the tee: mown stripes on the fairway, instanced tufts in the rough, trees on the berm, new warm sky with clouds and haze. Log-round tee markers.</figcaption></figure>
+<figure class=""><a href="renders/hole1-overview.png"><img src="renders/hole1-overview.png" loading="lazy"></a><figcaption><b>B2</b> High overview: curved fairway corners, round bunker with a soil lip line, the green ringed by the fringe, ~27k grass tufts in the rough, about 520 trees and 140 bushes from the kit.</figcaption></figure>
+<figure class=""><a href="renders/hole1-green.png"><img src="renders/hole1-green.png" loading="lazy"></a><figcaption><b>B3</b> Green close-up: the real cup (K12) cut into the green: worn rim, soil wall, white liner sunk 2 cm, dark bottom; flagstick (K13) standing in it. Fine grain on the green only shows up this close.</figcaption></figure>
+<figure class="wide"><a href="renders/hole1-base-colourmap.png"><img src="renders/hole1-base-colourmap.png" loading="lazy"></a><figcaption><b>B4</b> Top-down colour map (40 px per metre) the terrain uses. Shows the curved outlines: green and bunker stay within 17.5 / 20 cm of the 0.5 m physics grid; the rectangular data fairway gets rounded corners (up to 47 cm at the corners only).</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>C · Concept: island green <small>terrain edited for this variant only: a moat round the raised green</small></h2>
+<div class="grid">
+<figure class="wide"><a href="renders/hole1-island_approach.png"><img src="renders/hole1-island_approach.png" loading="lazy"></a><figcaption><b>C1</b> From the fairway: the plateau green sits on a rocky island; water all round with reeds and lily pads; a wooden footbridge lets golfers walk over (the ball must carry). The old bunker is now under water.</figcaption></figure>
+<figure class="wide"><a href="renders/hole1-island_overview.png"><img src="renders/hole1-island_overview.png" loading="lazy"></a><figcaption><b>C2</b> Overview of the same: the moat is about 3-4 m wide and 0.9 m deep below the fairway level, rocks ring the island cliff.</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>D · On-screen overlay, three directions <small>stroke + par, hole, club, power mid-shot, pin distance, banner, end-of-hole card (shown inset)</small></h2>
+<div class="grid">
+<figure class="wide"><a href="ui/ui-1-trail-signs.png"><img src="ui/ui-1-trail-signs.png" loading="lazy"></a><figcaption><b>D1</b> Trail signs and paper scorecard: wooden plank signs with nail heads, a hanging banner, an arrow sign over the flag, a wooden power rod with a warm fill, a handwritten scorecard pinned to the screen.</figcaption></figure>
+<figure class="wide"><a href="ui/ui-2-glass.png"><img src="ui/ui-2-glass.png" loading="lazy"></a><figcaption><b>D2</b> Clean smoked glass: thin blurred panels, small caps labels, a toast for messages, a hairline pin marker, one compact shot panel (club tabs + power slider with the pin distance marked) kept off the ball.</figcaption></figure>
+<figure class="wide"><a href="ui/ui-3-party.png"><img src="ui/ui-3-party.png" loading="lazy"></a><figcaption><b>D3</b> Chunky party: thick outlines and stickers, a big ribbon banner with a countdown, a speech-bubble pin marker, an arc power meter wrapped round the ball, big club buttons, a podium-style card.</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>E · Palette and light</h2>
+<p class="note"><b style="color:var(--accent)">E1</b> Cozy Woods palette (sRGB, what you see on screen). Late-afternoon sun 27° high from behind-left of the tee, cool sky fill, warm haze into the distance. Full rules: <a href="STYLE-GUIDE.md">STYLE-GUIDE.md</a>.</p>
+<div class="swatches"><div class="sw"><i style="background:#7CC850"></i><b>Green</b><span>#7CC850</span></div><div class="sw"><i style="background:#88D25A"></i><b>Green light</b><span>#88D25A</span></div><div class="sw"><i style="background:#70BB47"></i><b>Green dark</b><span>#70BB47</span></div><div class="sw"><i style="background:#62B040"></i><b>Fringe</b><span>#62B040</span></div><div class="sw"><i style="background:#5AA43A"></i><b>Fairway</b><span>#5AA43A</span></div><div class="sw"><i style="background:#68B244"></i><b>Fairway light</b><span>#68B244</span></div><div class="sw"><i style="background:#4E9533"></i><b>Fairway dark</b><span>#4E9533</span></div><div class="sw"><i style="background:#3F7D2C"></i><b>Rough</b><span>#3F7D2C</span></div><div class="sw"><i style="background:#4C8C33"></i><b>Rough light</b><span>#4C8C33</span></div><div class="sw"><i style="background:#346A25"></i><b>Rough dark</b><span>#346A25</span></div><div class="sw"><i style="background:#2E6223"></i><b>Tuft base</b><span>#2E6223</span></div><div class="sw"><i style="background:#8DB548"></i><b>Tuft tip</b><span>#8DB548</span></div><div class="sw"><i style="background:#EAD39A"></i><b>Sand</b><span>#EAD39A</span></div><div class="sw"><i style="background:#D6B97E"></i><b>Sand edge</b><span>#D6B97E</span></div><div class="sw"><i style="background:#7A5838"></i><b>Bunker lip</b><span>#7A5838</span></div><div class="sw"><i style="background:#3C93A6"></i><b>Water</b><span>#3C93A6</span></div><div class="sw"><i style="background:#2A6E86"></i><b>Water deep</b><span>#2A6E86</span></div><div class="sw"><i style="background:#8E877C"></i><b>Rock</b><span>#8E877C</span></div><div class="sw"><i style="background:#6F8F37"></i><b>Moss</b><span>#6F8F37</span></div><div class="sw"><i style="background:#6E4B2E"></i><b>Bark</b><span>#6E4B2E</span></div><div class="sw"><i style="background:#E9E2D0"></i><b>Birch</b><span>#E9E2D0</span></div><div class="sw"><i style="background:#5DA83A"></i><b>Leaf</b><span>#5DA83A</span></div><div class="sw"><i style="background:#3E8A34"></i><b>Leaf dark</b><span>#3E8A34</span></div><div class="sw"><i style="background:#A5B83E"></i><b>Leaf light</b><span>#A5B83E</span></div><div class="sw"><i style="background:#E4A23C"></i><b>Leaf gold</b><span>#E4A23C</span></div><div class="sw"><i style="background:#CC6A2E"></i><b>Leaf rust</b><span>#CC6A2E</span></div><div class="sw"><i style="background:#2F6E3A"></i><b>Pine</b><span>#2F6E3A</span></div><div class="sw"><i style="background:#E4503A"></i><b>Flag</b><span>#E4503A</span></div><div class="sw"><i style="background:#FFDDA6"></i><b>Sky horizon</b><span>#FFDDA6</span></div><div class="sw"><i style="background:#F7C9A0"></i><b>Sky low</b><span>#F7C9A0</span></div><div class="sw"><i style="background:#9CC6EC"></i><b>Sky mid</b><span>#9CC6EC</span></div><div class="sw"><i style="background:#5E93D8"></i><b>Sky top</b><span>#5E93D8</span></div><div class="sw"><i style="background:#FFE2BC"></i><b>Sun</b><span>#FFE2BC</span></div><div class="sw"><i style="background:#F3D6B4"></i><b>Haze</b><span>#F3D6B4</span></div></div>
+</section>
+<section><p class="note">Generated 2026-11-30 · Blender 4.4 EEVEE, 1600×900 · scripts/build_kit.py, scripts/build_hole.py (base|island), scripts/shoot-ui.mjs</p></section>
+</body></html>

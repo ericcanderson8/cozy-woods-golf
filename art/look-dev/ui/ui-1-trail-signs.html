@@ -1,0 +1,92 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>UI 1: Trail signs and paper scorecard</title>
+<style>
+  :root { --plank:#9a6a3c; --plank-dk:#6e4a2a; --plank-lt:#b98550; --ink:#3a2616; --cream:#fbf2dc; --paper:#f6ecd2; --flag:#e4503a; --leaf:#5da83a; }
+  html,body { margin:0; width:1600px; height:900px; overflow:hidden; background:#000; }
+  .stage { position:relative; width:1600px; height:900px; background:url(../renders/hole1-tee.png) center/cover; font-family: Rockwell, Georgia, serif; color:var(--cream); }
+  /* plank: layered stripes for grain + darker edge, nail heads */
+  .plank { position:absolute; border-radius:10px; padding:10px 22px; box-shadow:0 5px 0 var(--plank-dk), 0 9px 18px rgba(40,20,5,.45);
+    background:
+      repeating-linear-gradient(176deg, rgba(255,255,255,.06) 0 3px, rgba(0,0,0,.05) 3px 7px, rgba(255,255,255,0) 7px 13px),
+      linear-gradient(180deg, var(--plank-lt), var(--plank)); text-shadow:0 2px 0 rgba(60,30,10,.55); }
+  .plank::before, .plank::after { content:""; position:absolute; top:50%; width:8px; height:8px; margin-top:-4px; border-radius:50%; background:#5a3c22; box-shadow: inset 1px 1px 0 rgba(255,255,255,.25); }
+  .plank::before { left:8px } .plank::after { right:8px }
+  .post { position:absolute; width:16px; background:linear-gradient(90deg,#6e4a2a,#8a5d34,#6e4a2a); border-radius:3px; }
+  .small { font-size:15px; letter-spacing:2px; text-transform:uppercase; opacity:.85 }
+  /* hole sign: top left */
+  .hole { left:34px; top:28px; width:250px; height:112px; padding:0; }
+  .hole .num { position:absolute; left:22px; top:4px; font-size:76px; font-weight:bold; line-height:100px; }
+  .hole .meta { position:absolute; left:112px; top:22px; line-height:1.25 }
+  .hole .meta b { font-size:28px; display:block }
+  .stroke { left:300px; top:46px; height:56px; display:flex; align-items:center; gap:14px; font-size:26px; padding:0 30px; }
+  .ticks { display:flex; gap:6px } .tick { width:7px; height:26px; background:var(--cream); border-radius:2px; box-shadow:0 2px 0 rgba(60,30,10,.5); transform:rotate(6deg) }
+  .tick.off { background:rgba(251,242,220,.25); box-shadow:none }
+  /* banner: a hanging sign */
+  .banner-wrap { position:absolute; left:50%; top:0; transform:translateX(-50%); width:560px; height:150px; }
+  .rope { position:absolute; top:0; width:4px; height:58px; background:repeating-linear-gradient(180deg,#d9c08a 0 5px,#a88a52 5px 9px); }
+  .banner { left:0; right:0; top:52px; height:64px; text-align:center; font-size:30px; line-height:64px; transform:rotate(-1.2deg); }
+  .banner em { font-style:normal; color:#ffe08a }
+  /* pin marker: little arrow sign on a stake above the flag */
+  .pin { position:absolute; left:770px; top:226px; }
+  .pin .plank { position:relative; padding:4px 16px 4px 14px; font-size:24px; border-radius:6px 22px 22px 6px; box-shadow:0 3px 0 var(--plank-dk), 0 6px 12px rgba(40,20,5,.4) }
+  .pin .plank::before { left:5px } .pin .plank::after { display:none }
+  .pin .stake { position:absolute; left:46px; top:40px; width:6px; height:44px; background:#6e4a2a; border-radius:2px }
+  /* club + power: bottom left, a carved club board and a wooden power rod with a sap-orange fill */
+  .club { left:34px; bottom:34px; width:220px; height:150px; padding:0; }
+  .club .label { position:absolute; left:24px; top:14px }
+  .club .name { position:absolute; left:24px; top:40px; font-size:38px; font-weight:bold }
+  .club .keys { position:absolute; left:24px; bottom:14px; display:flex; gap:8px }
+  .key { width:34px; height:34px; border-radius:7px; background:rgba(60,30,10,.35); text-align:center; line-height:34px; font-size:18px; color:rgba(251,242,220,.6); text-shadow:none }
+  .key.on { background:var(--cream); color:var(--ink) }
+  .power { position:absolute; left:276px; bottom:40px; width:400px; height:56px; border-radius:28px; background:linear-gradient(180deg,#5a3c22,#7a5230); box-shadow:inset 0 4px 8px rgba(0,0,0,.45), 0 4px 0 #4a2f1a, 0 8px 16px rgba(40,20,5,.45); }
+  .power .fill { position:absolute; left:8px; top:8px; bottom:8px; width:61%; border-radius:20px; background:linear-gradient(180deg,#ffd27a,#f0962e 60%,#d86a22); box-shadow: inset 0 2px 0 rgba(255,255,255,.5) }
+  .power .notch { position:absolute; top:6px; bottom:6px; width:3px; background:rgba(251,242,220,.35); border-radius:2px }
+  .power .tag { position:absolute; right:-6px; top:-44px; }
+  .power .tag .plank { position:relative; padding:2px 14px; font-size:20px; }
+  .power .hint { position:absolute; left:18px; top:-30px; font-size:17px; color:var(--cream); text-shadow:0 2px 3px rgba(0,0,0,.6) }
+  /* paper scorecard pinned to a board, right side */
+  .card { position:absolute; right:40px; top:180px; width:330px; background:var(--paper); color:var(--ink); font-family: Noteworthy, "Bradley Hand", cursive; transform:rotate(1.6deg);
+    box-shadow:0 14px 30px rgba(30,15,5,.45), 0 0 0 1px rgba(120,90,50,.25); padding:22px 20px 18px; border-radius:3px;
+    background-image: repeating-linear-gradient(180deg, transparent 0 33px, rgba(80,120,160,.25) 33px 34px); background-position:0 62px }
+  .card::before { content:""; position:absolute; left:50%; top:-12px; width:22px; height:22px; margin-left:-11px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ff8a70,#c23c26); box-shadow:0 3px 4px rgba(0,0,0,.4) }
+  .card h3 { margin:0 0 6px; font-family:Rockwell, Georgia, serif; font-size:21px; letter-spacing:1px; display:flex; justify-content:space-between }
+  .card table { width:100%; border-collapse:collapse; font-size:20px }
+  .card td { height:34px; padding:0 4px } .card td.n { text-align:center; width:56px } .card td.p { text-align:right; width:64px; color:#2f7a2a; font-weight:bold }
+  .card tr.me td:first-child::after { content:" (you)"; font-size:14px; opacity:.6 }
+  .circle { display:inline-block; border:2px solid #c23c26; border-radius:50%; width:30px; height:30px; line-height:28px; margin:-4px 0 }
+  .card .foot { font-size:15px; opacity:.7; margin-top:6px; text-align:right }
+  .tagnote { position:absolute; right:44px; top:150px; font-family:Avenir Next, sans-serif; font-size:13px; color:#fff; background:rgba(0,0,0,.45); padding:3px 9px; border-radius:10px }
+</style></head>
+<body><div class="stage">
+  <div class="plank hole"><div class="num">1</div><div class="meta"><span class="small">Hole</span><b>Par 3</b><span class="small">41 m</span></div></div>
+  <div class="post" style="left:150px;top:140px;height:50px"></div>
+  <div class="plank stroke"><span class="small">Stroke</span><b>2</b><div class="ticks"><div class="tick"></div><div class="tick"></div><div class="tick off"></div></div></div>
+
+  <div class="banner-wrap">
+    <div class="rope" style="left:90px"></div><div class="rope" style="right:90px"></div>
+    <div class="plank banner">Mia holed out! <em>30 s</em> to finish</div>
+  </div>
+
+  <div class="pin"><div class="plank">&#9873; 41 m</div><div class="stake"></div></div>
+
+  <div class="plank club"><div class="label small">Club</div><div class="name">Chipper</div>
+    <div class="keys"><div class="key">1</div><div class="key on">2</div><div class="key">3</div></div></div>
+  <div class="power">
+    <div class="hint">Pull back, release to hit</div>
+    <div class="notch" style="left:25%"></div><div class="notch" style="left:50%"></div><div class="notch" style="left:75%"></div>
+    <div class="fill"></div>
+    <div class="tag"><div class="plank">~49 m</div></div>
+  </div>
+
+  <div class="tagnote">end-of-hole card</div>
+  <div class="card">
+    <h3><span>Hole 1 &middot; Par 3</span><span>pts</span></h3>
+    <table>
+      <tr><td>Mia</td><td class="n"><span class="circle">2</span></td><td class="p">+8</td></tr>
+      <tr class="me"><td>Jules</td><td class="n">3</td><td class="p">+5</td></tr>
+      <tr><td>Theo</td><td class="n">3</td><td class="p">+4</td></tr>
+      <tr><td>Sam</td><td class="n">5</td><td class="p">+1</td></tr>
+    </table>
+    <div class="foot">order + strokes &middot; next hole in 8 s</div>
+  </div>
+</div></body></html>
