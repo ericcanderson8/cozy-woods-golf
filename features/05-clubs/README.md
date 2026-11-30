@@ -7,7 +7,7 @@ Three clubs: putter (rolls along the ground), wedge (high lob, short), driver (l
 Every hole becomes a decision: drive far down the valley, carry the chasm, chip onto the raised green, then putt. Air shots should be readable: you can see roughly where the ball will land before you shoot.
 
 ## Contract
-- needs: `ball`, `shoot` (01), `terrain` and surfaces (02), `hole` (03), golfer (04)
+- needs: `ball`, `shoot` (01), `terrain` and surfaces (02), `hole` (03). Built **at the same time as 04 golfer**, so it does NOT depend on it: use the existing shot controls on this island, and give a small API the golfer can call later: `clubs.list`, `clubs.current`, `clubs.select(n)`, `clubs.suggest(distanceToCup, surface)`, and the launch for a given club + power + aim direction
 - gives: `club` per player; `shoot(direction, power, club)`
 - must also work if: an air shot hits a wall mid-flight, lands on a slope, or lands in water
 

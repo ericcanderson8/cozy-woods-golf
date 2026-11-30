@@ -12,7 +12,8 @@ Statuses: 📝 designed → 🔨 building → ⏳ needs sign-off → ✅ approve
 | 04 | Golfer (on foot) | 📝 designed | `?island=golfer` | – | 01–03 | |
 | 05 | Clubs | 📝 designed | `?island=clubs` | – | 01–04 | |
 | 06 | Golf carts | 📝 designed (details to decide) | `?island=carts` | – | 02–04 | |
-| 07 | Multiplayer | 📝 designed | `?island=party` | – | 01–06 | |
+| 07a | Party lobby (network shell) | 📝 designed | `?island=party` | – | 01 | |
+| 07 | Multiplayer | 📝 designed | `?island=play` | – | 01–06, 07a | |
 | 08 | Knock-downs | 📝 designed (details to decide) | `?island=brawl` | – | 04, 06, 07 | |
 | 09 | Power-ups | 📝 designed (details to decide) | `?island=powerups` | – | 07 | |
 | 10 | Special surfaces | 📝 designed (details to decide) | `?island=special` | – | 02 | |
