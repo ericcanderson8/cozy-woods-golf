@@ -41,17 +41,19 @@ Every overarching decision is recorded here. The owner decides these; agents don
 | 21 | On-screen display (UI) | **D1 "Trail signs & paper scorecard"** from the look-dev board: wooden plank signs, a hanging banner for messages, a wooden power rod, a handwritten pinned scorecard (mock-up: `art/look-dev/ui/ui-1-trail-signs.html`) | 2026-11-30 |
 | 22 | Party rules | **The host can start without readying up** (everyone else must be ready). **A player who disconnects mid-game keeps their place for 1 minute** (ball, strokes, golfer held); after that they rejoin from the lobby | 2026-11-30 |
 | 23 | Characters | **Pick your golfer at the start** (party lobby): The Rambler, Puddle, The Pro or Brock (`art/golfers/board.html`). Several players may pick the same one; the player colour tells them apart | 2026-11-30 |
+| 24 | Points table | **Finish order:** 1st 5, 2nd 4, 3rd 3, 4th 2, everyone else 1. **Strokes vs par:** eagle or better +3, birdie +2, par +1, bogey 0, double bogey or worse −1. Both added each hole; most points after the course wins | 2026-11-30 |
+| 25 | Hole timer and penalty | After the first player sinks it, the others have **45 seconds**. Anyone unfinished scores **par + 3** (or their strokes + 1 if higher) and gets **no finish-order points** | 2026-11-30 |
+| 26 | First course | **3 holes** in Cozy Woods, e.g. a par 3 island green, a par 4 over a chasm, a par 5 through the woods | 2026-11-30 |
+| 27 | Build order | **Multiplayer (07) before golf carts (06)**, built alongside the art pass; carts get synced when they arrive | 2026-11-30 |
 
 ### Still to decide (owner)
 - Working title.
-- Timer length after the first player finishes (default proposal: 30 s) and the penalty for not finishing (default: par + 3, or strokes + 2, whichever is higher).
-- Points table for decision 20 (e.g. how many points for 1st place vs for each stroke under par).
 - Knock-down rules: how long you're down, any cooldown so one player can't keep someone down forever, and whether you can knock someone over while they're aiming.
 - Running speed vs cart speed vs hole length (200 m on foot is about 30 s of running).
 - Which power-ups (decided when that feature starts).
 - Exact surface tuning (how much slower rough is, how much power sand costs): agents propose, owner judges the feel.
 - Where ice, mud and bounce pads appear (special holes only?).
-- Holes per course, and how many courses.
+- How many courses (first course: 3 holes, decision 26).
 - Art details within Cozy Woods (full asset kit comes after a few holes are locked).
 
 ---
