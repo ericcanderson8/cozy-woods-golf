@@ -213,7 +213,9 @@ console.log('\nPART A: shared terrain physics in Node');
   // (two faces hold it): checked by letting it run on, ignoring the rest rule, for 2 s.
   // "Sticking" = resting on ground 25%+ steeper than its grip while it would in fact roll away.
   function restKind(s) {
-    const n2 = s.groundNormal || triNormal(hf, s.ball.position.x, s.ball.position.z);
+    // slope of the terrain face under the ball's centre (the sim's own averaged contact normal is NOT used:
+    // at a grid vertex it averages in edge/vertex contacts and reads flatter than the ground really is)
+    const n2 = triNormal(hf, s.ball.position.x, s.ball.position.z) || s.groundNormal;
     const fr2 = s.surfaceSettings ? s.surfaceSettings.rollFriction : 0;
     const ratio = slopeAccOf(n2) / fr2;
     if (ratio <= 1.02) return { kind: 'held', ratio };
@@ -257,8 +259,8 @@ console.log('\nPART A: shared terrain physics in Node');
   const steepHeld = steepStay.filter((k) => { if (!k) return false; if (k.kind === 'held' || k.kind === 'crease') return true; if (k.kind === 'marginal') { steepMarg++; return false; } steepNot.push(`(${f2(k.at.x)},${f2(k.at.z)}) ${k.surf} rests at ${Math.round(k.ratio * 100)}% of grip, would roll ${f2(k.d)} m in 2 s`); return false; }).length;
   check('slopes', steepGo + steepHeld + steepMarg === steepN && steepN > 300, `${steepGo}/${steepN} placements on steep ground (slope pull > 125% of the grip at the spot) start rolling by themselves right after being placed; of the other ${steepN - steepGo}, ${steepHeld} touch a gentler face and are held, ${steepMarg} rest where the contact slope is only 2-25% over the grip (marginal), ${steepNot.length} are stuck${steepNot.length ? ': ' + steepNot.slice(0, 7).join('; ') : ''})`);
   check('slopes', kinds.stuck.length === 0, `no sticking: of ${n} placements, ${kinds.held} stopped where the surface holds the slope, ${kinds.crease} wedged in a crease (does not move when run on), ${kinds.stuck.length} STUCK on ground 25%+ steeper than its grip although it would roll on${kinds.stuck.length ? ': ' + kinds.stuck.slice(0, 6).join('; ') : ''}`);
-  console.log(`  [info] ${kinds.marginal.length} placements stopped on slopes 2-25% steeper than their grip (the 60-step "stuck" rest rule; would creep on slowly): ${kinds.marginal.slice(0, 4).join('; ')}`);
-  (results.slopes ||= { pass: true, notes: [] }).notes.push(`info ${kinds.marginal.length}/${n} placements stopped on slopes 2-25% steeper than their grip (60-step stuck rule), e.g. ${kinds.marginal.slice(0, 3).join('; ')}`);
+  console.log(`  [info] ${kinds.marginal.length} placements stopped on slopes 2-25% steeper than their grip (the stuck rest rule: not speeding up after 60 steps, or the 240-step cap; would creep on slowly): ${kinds.marginal.slice(0, 4).join('; ')}`);
+  (results.slopes ||= { pass: true, notes: [] }).notes.push(`info ${kinds.marginal.length}/${n} placements stopped on slopes 2-25% steeper than their grip (stuck rest rule), e.g. ${kinds.marginal.slice(0, 3).join('; ')}`);
   check('slopes', neverRest === 0, `every one of ${n} placements comes to a full stop (no endless creeping); slowest ${creep.length ? creep.slice(0, 3).join(', ') : 'under 30 s'} (survey took ${f1((Date.now() - t0) / 1000)} s)`);
   // and after real shots: 300 random shots from random spots, rest spots checked the same way
   let stuck2 = [], shots = 0, noRest = 0, marg2 = 0;
@@ -277,6 +279,37 @@ console.log('\nPART A: shared terrain physics in Node');
     }
   }
   check('slopes', stuck2.length === 0 && noRest === 0, `${shots} random shots across the island: all stop; ${stuck2.length} stuck on a too-steep slope${stuck2.length ? ': ' + stuck2.slice(0, 5).join('; ') : ''} (${marg2} marginal)`);
+  // regression (loop 2): uniform inclines just over each surface's grip. A ball let go there must keep
+  // rolling down the whole incline (not be rested by the stuck rule while slowly gathering speed);
+  // a ball on an incline at 80% of its grip must stay put.
+  {
+    const rows = [], bad = [];
+    for (const surf of ['green', 'fairway', 'rough', 'sand']) {
+      const fr = SURFACES[surf].rollFriction, code = { green: 'G', fairway: 'F', rough: 'R', sand: 'S' }[surf];
+      for (const ratio of [0.8, 1.1, 1.25, 1.5, 2]) {
+        const sinA = Math.min(0.95, (ratio * fr) / G_SLOPE), tanA = sinA / Math.sqrt(1 - sinA * sinA);
+        const L = makeLandscape({ name: 'qa-grip', nx: 120, nz: 20, x0: -30, z0: -5, height: (x) => -x * tanA, surface: () => code, start: [-25, 0] });
+        const cell = [];
+        // let go inside a cell, on a cell edge, and exactly on a grid vertex
+        for (const [x, z] of [[-24.8, 0.13], [-25, 0.2], [-25, 0]]) {
+          const s = createTerrainSim(L); s.place([x, s.heightAt(x, z) + r, z]);
+          let far = 0, n = 0;
+          while (!s.ball.atRest && n < 120 * 60) { s.step(); n++; far = Math.max(far, s.ball.position.x - x); if (s.events.length) break; }
+          const ok = ratio < 1 ? far < 0.01 && s.ball.atRest : far > 20 || !s.ball.atRest;
+          const tag = x === -25 && z === 0 ? 'vertex' : x === -25 ? 'edge' : 'cell';
+          cell.push(`${tag} ${ratio < 1 ? (ok ? 'stays' : `moved ${f2(far)} m`) : `${f1(far)} m`}`);
+          if (!ok) bad.push(`${surf} ${Math.round(ratio * 100)}% (${f1(deg(Math.asin(sinA)))}deg) let go ${tag === 'vertex' ? 'exactly on a grid vertex' : 'on a cell ' + tag} at (${x}, ${z}): ${ratio < 1 ? 'moved' : 'rolled only'} ${f2(far)} m${s.ball.atRest ? ', at rest' : ''}`);
+        }
+        rows.push(`${surf} ${Math.round(ratio * 100)}%: ${cell.join('/')}`);
+      }
+    }
+    check('slopes', bad.length === 0, `inclines written as data at 80/110/125/150/200% of each surface's grip, ball let go inside a cell / on a cell edge / on a grid vertex: held at 80%, and from 110% up it must roll on down the incline (>20 m) instead of staying put${bad.length ? '; STUCK: ' + bad.slice(0, 8).join('; ') + (bad.length > 8 ? ` (+${bad.length - 8} more)` : '') : ''} [${rows.join('; ')}]`);
+    const sR = createTerrainSim(ISLAND); sR.place([33, sR.heightAt(33, 14.25) + r, 14.25]);
+    const p0 = { ...sR.ball.position }; runTrace(sR, 120 * 60);
+    const dR = hyp(sR.ball.position.x - p0.x, sR.ball.position.z - p0.z);
+    const kR = sR.ball.atRest ? restKind(sR) : { kind: 'moving' };
+    check('slopes', kR.kind !== 'stuck' && dR > 0.05, `loop-1 stuck spot (33, 14.25) on the fairway ramp: ball now rolls ${f2(dR)} m before resting (${kR.kind})`);
+  }
   // named spots: the north hill never holds a ball; how much of the ramp to the plateau holds one (info)
   const sN = createTerrainSim(ISLAND); sN.place([-30, sN.heightAt(-30, -14) + r, -14]);
   const northAng = deg(Math.acos(triNormal(hf, -30, -14).y));
