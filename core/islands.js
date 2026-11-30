@@ -7,5 +7,6 @@ export const ISLANDS = {
   golfer: '/features/04-golfer/island.js',
   clubs: '/features/05-clubs/island.js',
   party: '/features/07a-party-lobby/island.js',
+  play: '/features/07-multiplayer/island.js',
 };
 export const DEFAULT_ISLAND = 'putt';
