@@ -24,3 +24,7 @@ Style: **Cozy Woods** (DESIGN.md decision 13), made in Blender, dressing locked 
   - **B3 green close-up / real cup: approved** ("looks good").
   - **C1–C2 island green with moat: approved** ("looks amazing"). Use it as a signature hole type when courses are designed: plateau green on a rocky island, water all round, reeds, lily pads, wooden footbridge for golfers to walk across (the ball must carry the water).
   - **Everything else approved** (B1, B2, B4, the kit K1–K16, palette E1, ~20% autumn trees). The look-dev board is the locked Cozy Woods reference for the art pass.
+
+## Golfer characters, 2026-11-30
+- Owner: "the people and the clubs all look very good", **keep all four** (G1 The Rambler, G2 Puddle, G3 The Pro, G4 Brock): `art/golfers/board.html`.
+- Fix requested: at the top of the backswing the arm goes through the body. Being fixed now: torso turn, real elbows, and an automatic arm/body intersection check in the pose script.
