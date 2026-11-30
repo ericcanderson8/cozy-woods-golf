@@ -1,0 +1,8 @@
+{
+  "name": "Golfer test hole",
+  "par": 5,
+  "subtitle": "Feature 02's test landscape, played on foot",
+  "tee": [-50, 0],
+  "cup": [45, -6],
+  "terrainUrl": "/features/02-terrain-and-surfaces/terrain-island.json"
+}
