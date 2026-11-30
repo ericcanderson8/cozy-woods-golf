@@ -38,6 +38,7 @@ Every overarching decision is recorded here. The owner decides these; agents don
 | 18 | Messing with each other | **All four, cartoony knock-downs** (ragdoll for a moment, then get up; nobody is ever out): **tackle/shove** by running into someone, **swing your club** at a nearby player, **hit them with your ball**, and **ram them with a cart** | 2026-11-29 |
 | 19 | Golf carts | **Free carts on the course:** a few parked at each tee and along the way; anyone can drive, others can ride along or steal it; faster than running, but you must get out to hit | 2026-11-29 |
 | 20 | Scoring | **Points for both:** points for finish order on each hole plus points for fewest strokes (exact points table to decide) | 2026-11-29 |
+| 21 | On-screen display (UI) | **D1 "Trail signs & paper scorecard"** from the look-dev board: wooden plank signs, a hanging banner for messages, a wooden power rod, a handwritten pinned scorecard (mock-up: `art/look-dev/ui/ui-1-trail-signs.html`) | 2026-11-30 |
 
 ### Still to decide (owner)
 - Working title.

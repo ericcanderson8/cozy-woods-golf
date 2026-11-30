@@ -6,9 +6,17 @@ Style: **Cozy Woods** (DESIGN.md decision 13), made in Blender, dressing locked 
 - **Island greens:** raised plateau greens should sit on an island with water around the sides (a level-design note for real holes; the water is a real hazard, so this is placed when holes are designed, not just painted on).
 - **Real cup:** the cup is a real hole cut into the green with a rim and liner, not a flat disc. (backlog #7)
 - **Curved edges:** greens, fairways and bunkers have smooth, curved outlines, no right angles. Visual smoothing over the physics grid is fine. (backlog #1)
-- **UI overlay:** to be redesigned; owner will pick from mock-ups. (backlog #8)
+- **UI overlay:** owner picked **D1 trail signs & paper scorecard** (DESIGN.md decision 21). (backlog #8)
 - **Grass detail:** grass shouldn't be one or two flat colours.
   - **Rough (the thicker grass):** small grass tufts/blades sticking up (instanced low-poly tufts, so it stays fast with 8 players).
   - **Fairway and green:** subtle colour variation everywhere, e.g. gentle light/dark patches, mowing stripes on the fairway, a slightly different fringe ring around the green.
   - Visual only: grass never affects the ball beyond the surface rules already in the physics.
 - These are look-and-feel changes; overall gameplay is approved as is.
+
+## Owner notes, 2026-11-30 (after the look-dev board)
+- **Grass performance plan (owner idea, agreed):**
+  - Only grass in the player's view is drawn: grass is split into tiles (about 10 × 10 m), each one instanced mesh, so tiles outside the camera's view are skipped automatically.
+  - Grass thins out with distance: full density near the player, fewer tufts farther out, none beyond about 40–60 m (the ground colour map already shows the grass colour there, so it still reads as grass).
+  - Tufts fade or shrink at the edge of the range so nothing pops in.
+  - The hole looks dense from where you stand, at a fraction of the 27k tufts.
+- **Look-dev board feedback:** UI → D1. Other items (B1–B4, C1–C2, kit, tree colours) not critiqued yet.
