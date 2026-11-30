@@ -1,10 +1,11 @@
 // Clubs (feature 05). Pure JS: no browser or Node APIs, no clock, no randomness, so the same code runs in
 // the browser now and on the server later (decision 9). Same club + power + aim from the same spot = same result.
 //
-// It sits on top of feature 02's terrain sim (or feature 03's hole flow, which wraps it) without editing it:
+// It sits on top of feature 02's terrain sim (or feature 03's hole flow, which wraps it):
 // the shot goes through the sim's own shoot() (so strokes, last spot and surface power loss all still work),
-// then the club replaces the launch velocity. Air clubs also get a "pitch mark" on their first landing
-// (they lose speed along the ground, more on soft surfaces and steep landings) - see LANDING below.
+// then the club sets the launch velocity with sim.launch(). Air clubs also get a "pitch mark" on their first
+// landing (they lose speed along the ground, more on soft surfaces and steep landings). That rule lives in
+// feature 02's terrain physics (AIR_LANDING, armed per shot by sim.launch), so the server sim applies it too.
 //
 // API (see API.md)
 //   CLUBS                                 the three clubs (data)
@@ -16,12 +17,12 @@
 //   clubs.suggest(distanceToCup, surface, rise?) -> club id that fits (pure, no side effects)
 //   clubs.autoSelect(distanceToCup, surface, rise?)  selects the suggestion ("stepping up to the ball")
 //   clubs.shoot(direction, power, club?)  hit with the given (or current) club; false if the ball is moving
-//   clubs.step()                          one fixed step: shooter.step() plus the landing rule. Use it
-//                                         INSTEAD of shooter.step() so air shots land the same everywhere
+//   clubs.step()                          one fixed step: just shooter.step() (the sim applies the landing
+//                                         rule itself since feature 05b); kept so existing callers still work
 //   clubs.on('change', fn)                fn({ club, reason: 'key' | 'scroll' | 'suggest' | 'api' })
 //   launchVelocity(club, dir, power, groundNormal)   the raw launch (pure), used by shoot and the preview
 //   predictShot(sim, from, dir, power, club)          runs the shot on a spare sim: { landing, rest, path }
-import { FIXED_DT } from '../02-terrain-and-surfaces/terrain-physics.js';
+import { FIXED_DT, AIR_LANDING } from '../02-terrain-and-surfaces/terrain-physics.js';
 
 // Starting values: agents propose, the owner judges the feel (decision 5 sets the distances).
 //   speed        launch speed (m/s) at full power on a perfect lie
@@ -34,15 +35,8 @@ export const CLUBS = [
   { id: 'driver',  key: 3, name: 'Driver',  short: 'D', speed: 50.1, angle: 17, maxDistance: 180, powerCurve: 'sqrt',   air: true,  use: 'long low arc, ~150-180 m' },
 ];
 
-// First landing of an air shot: the speed along the ground is multiplied by
-//   keep = surface keep x (1 - angleLoss x sin(landing angle against the ground))
-// so a flat skid keeps more than a steep drop, a downslope keeps more than an upslope, and soft ground grabs.
-export const LANDING = {
-  keep: { green: 0.26, fairway: 0.22, rough: 0.1, sand: 0.02, rock: 0.6, water: 0, chasm: 0 },
-  defaultKeep: 0.35,
-  angleLoss: 0.7,
-  minImpact: 2,     // m/s into the ground: softer touches are just rolling
-};
+// First landing of an air shot ("pitch mark"): now part of feature 02's terrain physics (AIR_LANDING there).
+export const LANDING = AIR_LANDING;
 
 // Which club fits (decision 5: "the game suggests the club that fits the distance when you step up").
 export const SUGGEST = {
@@ -104,47 +98,10 @@ export function launchVelocity(club, dir, effPower, groundNormal) {
   return { x: dx * c * sp, y: s * sp, z: dz * c * sp };
 }
 
-// The pitch-mark rule, shared by clubs.step() and predictShot(). `air` is the shot state:
-// { active, landed, vBefore } - call before(sim, air) and after(sim, air) around sim.step().
-function before(sim, air) {
-  const v = sim.ball.velocity;
-  air.wasAir = !sim.grounded;
-  air.vx = v.x; air.vy = v.y; air.vz = v.z;
-}
-function after(sim, air) {
-  if (!air.active || air.landed || !air.wasAir || sim.ball.atRest) return;
-  const v0 = sim.ball.velocity;
-  // it touched the ground during the step: still on it, or bounced up off it (the sim's own bounce)
-  if (!sim.grounded && v0.y - air.vy < 0.5) return;
-  const p = sim.ball.position;
-  const n = sim.groundNormal || (sim.heightfield && sim.heightfield.normalAt(p.x, p.z));
-  if (!n || n.y < 0.5) return; // a wall or a cliff face: the sim's wall bounce is the whole answer
-  // speed into the ground before the step
-  const vin = -(air.vx * n.x + air.vy * n.y + air.vz * n.z);
-  if (vin < LANDING.minImpact) return;
-  const tx = air.vx + n.x * vin, ty = air.vy + n.y * vin, tz = air.vz + n.z * vin;
-  const vt = Math.sqrt(tx * tx + ty * ty + tz * tz);
-  const sinA = vin / Math.sqrt(vin * vin + vt * vt);
-  const surf = sim.surface;
-  const sk = LANDING.keep[surf] ?? LANDING.defaultKeep;
-  const keep = sk * (1 - LANDING.angleLoss * sinA);
-  const v = sim.ball.velocity;
-  const vn = v.x * n.x + v.y * n.y + v.z * n.z; // the bounce, already applied by the sim
-  v.x = n.x * vn + (v.x - n.x * vn) * keep;
-  v.y = n.y * vn + (v.y - n.y * vn) * keep;
-  v.z = n.z * vn + (v.z - n.z * vn) * keep;
-  air.landed = true;
-  air.landing = { x: sim.ball.position.x, y: sim.ball.position.y, z: sim.ball.position.z, surface: surf, keep };
-}
-
-function newAir(club) { return { active: !!club.air, landed: false, wasAir: false, vx: 0, vy: 0, vz: 0, landing: null, club: club.id }; }
-
 export function createClubs(shooter, options = {}) {
   const sim = shooter.sim || shooter; // a hole flow exposes .sim; a terrain sim is its own sim
   const T = sim.tuning;
   let current = clubById(options.club || 'putter');
-  let air = newAir(current);
-  air.active = false;
   const listeners = {};
   const emit = (type, ev) => { for (const fn of listeners[type] || []) fn(ev); };
 
@@ -167,28 +124,21 @@ export function createClubs(shooter, options = {}) {
     const ls = sim.lastShot;
     const eff = ls ? ls.power * ls.powerKept : clamp01(power);
     const v = launchVelocity(c, { x: dx, z: dz }, eff, sim.groundNormal);
-    const bv = sim.ball.velocity;
-    bv.x = v.x; bv.y = v.y; bv.z = v.z;
-    air = newAir(c);
+    sim.launch(v, { airLanding: c.air, club: c.id });
     lastShot = { club: c.id, power: clamp01(power), effPower: eff, speed: Math.hypot(v.x, v.y, v.z), from: { ...sim.lastShotFrom } };
     return true;
   }
   let lastShot = null;
 
-  function step() {
-    before(sim, air);
-    shooter.step();
-    if (sim.events && sim.events.some((e) => e.type === 'outOfBounds')) { air.active = false; return; }
-    after(sim, air);
-    if (sim.ball.atRest) air.active = false;
-  }
+  // the landing rule now runs inside the sim's own step (feature 02), so this is a thin wrapper
+  function step() { shooter.step(); }
 
   return {
     get list() { return CLUBS; },
     get current() { return current; },
     get lastShot() { return lastShot ? { ...lastShot } : null; },
-    get landing() { return air.landing ? { ...air.landing } : null; },
-    get inFlight() { return air.active && !air.landed && !sim.ball.atRest; },
+    get landing() { const a = sim.airShot; return a && a.landing ? a.landing : null; },
+    get inFlight() { const a = sim.airShot; return !!(a && a.inFlight); },
     select(n, reason = 'api') { return setClub(clubById(n), reason); },
     cycle(d, reason = 'scroll') {
       const i = CLUBS.indexOf(current);
@@ -216,26 +166,26 @@ export function predictShot(sim, from, dir, power, club, opts = {}) {
   if (!sim.shoot({ x: dir.x, z: dir.z }, power)) return null;
   const ls = sim.lastShot;
   const v = launchVelocity(club, dir, ls.power * ls.powerKept, sim.groundNormal);
-  sim.ball.velocity.x = v.x; sim.ball.velocity.y = v.y; sim.ball.velocity.z = v.z;
-  const air = newAir(club);
-  let oob = null, i = 0;
+  sim.launch(v, { airLanding: club.air, club: club.id });
+  let oob = null, i = 0, landing = null;
   const stopAtLanding = !!opts.stopAtLanding;
   for (; i < maxSteps && !sim.ball.atRest; i++) {
-    before(sim, air);
     sim.step();
+    const a = sim.airShot;
     if (sim.events.length && sim.events.some((e) => e.type === 'outOfBounds')) {
       const e = sim.events.find((ev) => ev.type === 'outOfBounds');
       oob = e.cause;
-      if (!air.landed) air.landing = { x: e.at[0], y: e.at[1], z: e.at[2], surface: e.cause };
+      landing = a && a.landed ? a.landing : { x: e.at[0], y: e.at[1], z: e.at[2], surface: e.cause };
       break;
     }
-    after(sim, air);
+    const landed = !!(a && a.landed);
+    if (landed) landing = a.landing;
     const p = sim.ball.position;
-    if (!air.landed && club.air && i % every === 0) path.push(p.x, p.y, p.z);
-    if (air.landed && stopAtLanding) break;
+    if (!landed && club.air && i % every === 0) path.push(p.x, p.y, p.z);
+    if (landed && stopAtLanding) break;
   }
   const p = sim.ball.position;
-  if (club.air && !air.landing) path.push(p.x, p.y, p.z);
-  else if (air.landing) path.push(air.landing.x, air.landing.y, air.landing.z);
-  return { landing: club.air ? air.landing : null, rest: oob ? null : { x: p.x, y: p.y, z: p.z }, outOfBounds: oob, path, steps: i, dt: FIXED_DT };
+  if (club.air && !landing) path.push(p.x, p.y, p.z);
+  else if (landing) path.push(landing.x, landing.y, landing.z);
+  return { landing: club.air ? landing : null, rest: oob ? null : { x: p.x, y: p.y, z: p.z }, outOfBounds: oob, path, steps: i, dt: FIXED_DT };
 }

@@ -1,0 +1,258 @@
+// Feature 05b: the golfer (04) plays with clubs (05). Browser-only glue for ?island=golfer:
+// club cards with the "suggested" tag, 1/2/3 and scroll to switch (Shift+scroll zooms), the air-shot preview
+// (flight arc, landing ring, post, label and a side view) while pulling back, and a trail behind long shots.
+// The shot itself is clubs.shoot() at the swing's impact; the game rules stay in shared code (02, 03, 05).
+//
+//   const gc = createGolferClubs(app, { canSwitch, onSwitch, zoom })
+//     canSwitch()      -> false while the club can't change (mid-swing)
+//     onSwitch(club, reason)  called after the club changed (the island cancels a pull in progress)
+//     zoom(deltaY)     Shift+scroll
+//   gc.setHole(flow, hole)   a new hole (or the first): fresh clubs on that flow, fresh preview sim
+//   gc.stepUp()              stepping up to the ball: pre-select the club that fits; returns its id
+//   gc.shoot(dir, power)     the impact: hit with the current club (false if the ball is moving)
+//   gc.step()                one fixed step of the ball (clubs.step: the sim applies the landing rule itself)
+//   gc.update(aim)           every frame; aim = { pulling, power, aimYaw, ball: {x,y,z} } or null
+//   gc.trail(pos, moving)    every frame with the ball's render position
+//   gc.clubs, gc.suggested, gc.preview()
+import * as THREE from 'three';
+import { createTerrainSim } from '../02-terrain-and-surfaces/terrain-physics.js';
+import { SURFACE_COLORS } from '../02-terrain-and-surfaces/terrain-view.js';
+import { screenLabel } from '../03-hole-flow/hole-view.js';
+import { GREY } from '../01-ball-and-putt/view.js';
+import { createClubs, predictShot, speedShare } from '../05-clubs/clubs.js';
+
+export const LONG_HOLE_URL = '/features/05b-golfer-with-clubs/long-hole.json';
+
+const CSS = `
+  .gc-clubs { position:absolute; left:12px; bottom:20px; display:flex; gap:8px; }
+  .gc-club { width:112px; background:rgba(29,35,41,.72); color:#fff; border:3px solid transparent; border-radius:10px; padding:7px 9px; font-size:12px; line-height:1.35; position:relative; transition:transform .12s; }
+  .gc-club .k { position:absolute; right:7px; top:5px; font:700 12px ui-monospace, monospace; background:rgba(255,255,255,.2); border-radius:4px; padding:0 5px; }
+  .gc-club .n { font-size:17px; font-weight:700; }
+  .gc-club .d { opacity:.8; }
+  .gc-club.on { background:#1d2329; border-color:#ffd21f; transform:translateY(-6px); }
+  .gc-club .sug { display:none; position:absolute; left:8px; top:-11px; background:#fff; color:#1d2329; font-size:10px; font-weight:700; border-radius:6px; padding:1px 6px; text-transform:uppercase; letter-spacing:.04em; }
+  .gc-club.sugg .sug { display:block; }
+  .gc-side { position:absolute; right:12px; bottom:76px; background:rgba(29,35,41,.85); border-radius:8px; padding:6px; transition:opacity .1s; }
+  .gc-side canvas { display:block; width:320px; height:130px; }
+`;
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+
+export function createGolferClubs(app, opts = {}) {
+  const canSwitch = opts.canSwitch || (() => true);
+  let flow = null, hole = null, clubs = null, previewSim = null, suggested = null;
+
+  // ---- HUD: the three clubs
+  const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
+  const bar = document.createElement('div'); bar.className = 'gc-clubs'; bar.id = 'gc-clubs';
+  const side = document.createElement('div'); side.className = 'gc-side'; side.id = 'gc-side'; side.style.opacity = '0';
+  side.innerHTML = '<canvas width="640" height="260"></canvas>';
+  const sideCv = side.firstChild, sg = sideCv.getContext('2d');
+  function mountHud() {
+    app.hud.appendChild(bar); app.hud.appendChild(side);
+    bar.innerHTML = clubs.list.map((c) => `
+      <div class="gc-club" id="gc-club-${c.id}" data-club="${c.id}"><span class="sug">suggested</span><span class="k">${c.key}</span>
+        <div class="n">${c.name}</div><div class="d">${c.use}</div></div>`).join('');
+    drawClubs();
+  }
+  function drawClubs() {
+    if (!clubs) return;
+    for (const c of clubs.list) {
+      const el = document.getElementById(`gc-club-${c.id}`);
+      if (!el) continue;
+      el.classList.toggle('on', c === clubs.current);
+      el.classList.toggle('sugg', c.id === suggested);
+    }
+  }
+
+  // ---- 3D preview: flight arc, landing ring + post + label (yellow = interactive), like feature 05
+  const ARC_N = 400;
+  const arcGeo = new THREE.BufferGeometry();
+  arcGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ARC_N * 3), 3));
+  const arc = new THREE.Line(arcGeo, new THREE.LineDashedMaterial({ color: GREY.yellow, dashSize: 0.9, gapSize: 0.6, depthTest: false, transparent: true, opacity: 0.9 }));
+  arc.renderOrder = 8; arc.frustumCulled = false; arc.visible = false;
+  const landing = new THREE.Group();
+  const landFill = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: GREY.yellow, transparent: true, opacity: 0.28, depthWrite: false, depthTest: false }));
+  const landRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: GREY.yellow, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false }));
+  const landDot = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), new THREE.MeshBasicMaterial({ color: 0x1d2329, depthTest: false }));
+  for (const m of [landFill, landRing, landDot]) { m.renderOrder = 9; landing.add(m); }
+  const landPost = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3, 8), new THREE.MeshBasicMaterial({ color: GREY.yellow, transparent: true, opacity: 0.85, depthTest: false }));
+  landPost.renderOrder = 9; landPost.frustumCulled = false;
+  const landLabel = screenLabel('', 22);
+  landing.visible = false; landPost.visible = false; landLabel.visible = false;
+  app.scene.add(arc, landing, landPost, landLabel);
+  let preview = null, pvKey = '', pvFrom = null, pvDir = null;
+
+  function hidePreview() {
+    arc.visible = false; landing.visible = false; landPost.visible = false; landLabel.visible = false;
+    preview = null; pvKey = ''; side.style.opacity = '0';
+  }
+  function updatePreview(aim) {
+    const c = clubs.current;
+    if (!aim || !aim.pulling || aim.power <= 0 || !c.air || !flow.ball.atRest || flow.status !== 'playing') { hidePreview(); return; }
+    const dir = { x: -Math.sin(aim.aimYaw), z: -Math.cos(aim.aimYaw) };
+    const key = `${c.id}|${aim.power.toFixed(3)}|${aim.aimYaw.toFixed(4)}`;
+    if (key !== pvKey) {
+      pvKey = key;
+      const p = flow.ball.position;
+      pvFrom = { x: p.x, y: p.y, z: p.z }; pvDir = dir;
+      preview = predictShot(previewSim, [p.x, p.y, p.z], dir, aim.power, c, { stopAtLanding: true });
+      if (preview) {
+        const a = arcGeo.attributes.position.array, n = Math.min(ARC_N, preview.path.length / 3);
+        for (let i = 0; i < n * 3; i++) a[i] = preview.path[i];
+        arcGeo.setDrawRange(0, n);
+        arcGeo.attributes.position.needsUpdate = true;
+        arc.computeLineDistances();
+        const L = preview.landing;
+        if (L) {
+          const carry = Math.hypot(L.x - p.x, L.z - p.z);
+          const rad = Math.max(1.2, carry * 0.05); // the landing AREA: about 5% of the carry (as in 05)
+          landFill.scale.setScalar(rad); landRing.scale.setScalar(rad);
+          const n2 = flow.sim.heightfield.normalAt(L.x, L.z) || { x: 0, y: 1, z: 0 };
+          landing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(n2.x, n2.y, n2.z));
+          const gh = flow.sim.heightAt(L.x, L.z);
+          landing.position.set(L.x, (gh ?? L.y) + 0.06, L.z);
+          preview.carry = carry; preview.radius = rad;
+          landPost.position.set(L.x, (gh ?? L.y) + 1.5, L.z);
+          landLabel.position.set(L.x, (gh ?? L.y) + 3.6, L.z);
+          const bad = L.surface === 'water' || L.surface === 'chasm' || L.surface === 'offIsland';
+          landLabel.setText(bad ? `${Math.round(carry)} m: ${L.surface === 'offIsland' ? 'out!' : L.surface + '!'}` : `lands ${Math.round(carry)} m`);
+        }
+      }
+      drawSide();
+    }
+    arc.visible = !!preview;
+    landing.visible = landPost.visible = landLabel.visible = !!(preview && preview.landing);
+  }
+
+  // side view along the aim line: ground (surface colours), the flight, the landing (always visible, even
+  // when the 3D ring is hidden behind a plateau edge)
+  function drawSide() {
+    if (!preview || !preview.landing) { side.style.opacity = '0'; return; }
+    side.style.opacity = '1';
+    const sim = flow.sim, W = sideCv.width, H = sideCv.height, pad = 16;
+    const p = pvFrom, d = pvDir;
+    const along = (x, z) => (x - p.x) * d.x + (z - p.z) * d.z;
+    const span = Math.max(30, preview.carry * 1.18);
+    let ymin = p.y, ymax = p.y;
+    for (let i = 0; i < preview.path.length; i += 3) ymax = Math.max(ymax, preview.path[i + 1]);
+    const N = 160, ground = [];
+    for (let k = 0; k <= N; k++) {
+      const t = (k / N) * span, x = p.x + d.x * t, z = p.z + d.z * t;
+      const h = sim.heightAt(x, z);
+      ground.push([t, h, sim.surfaceAt(x, z)]);
+      if (h !== null) { ymin = Math.min(ymin, h); ymax = Math.max(ymax, h); }
+    }
+    ymin -= 1; ymax += 2;
+    const sx = (W - pad * 2) / span, sy = Math.min(sx * 4, (H - pad * 2) / (ymax - ymin));
+    const X = (t) => pad + t * sx, Y = (y) => H - pad - (y - ymin) * sy;
+    sg.clearRect(0, 0, W, H);
+    for (let k = 0; k < N; k++) {
+      const [t0, h0, s0] = ground[k], [t1, h1] = ground[k + 1];
+      if (h0 === null || h1 === null) continue;
+      sg.fillStyle = hex(SURFACE_COLORS[s0] ?? 0x9a9fa5);
+      sg.beginPath(); sg.moveTo(X(t0), Y(h0)); sg.lineTo(X(t1), Y(h1)); sg.lineTo(X(t1), H); sg.lineTo(X(t0), H); sg.closePath(); sg.fill();
+    }
+    const cup = flow.cup, ct = along(cup.x, cup.z), off = Math.abs((cup.x - p.x) * d.z - (cup.z - p.z) * d.x);
+    if (ct > 0 && ct < span && off < 6) {
+      sg.strokeStyle = '#fff'; sg.lineWidth = 3;
+      sg.beginPath(); sg.moveTo(X(ct), Y(cup.y)); sg.lineTo(X(ct), Y(cup.y) - 34); sg.stroke();
+      sg.fillStyle = '#fff'; sg.beginPath(); sg.moveTo(X(ct), Y(cup.y) - 34); sg.lineTo(X(ct) + 20, Y(cup.y) - 27); sg.lineTo(X(ct), Y(cup.y) - 20); sg.fill();
+    }
+    sg.strokeStyle = '#ffd21f'; sg.lineWidth = 4; sg.setLineDash([12, 8]);
+    sg.beginPath();
+    for (let i = 0; i < preview.path.length; i += 3) {
+      const t = along(preview.path[i], preview.path[i + 2]), y = preview.path[i + 1];
+      if (i === 0) sg.moveTo(X(t), Y(y)); else sg.lineTo(X(t), Y(y));
+    }
+    sg.stroke(); sg.setLineDash([]);
+    sg.fillStyle = '#fff'; sg.beginPath(); sg.arc(X(0), Y(p.y), 6, 0, Math.PI * 2); sg.fill();
+    const L = preview.landing, lt = along(L.x, L.z), r = preview.radius || 1.2;
+    sg.fillStyle = 'rgba(255,210,31,0.45)'; sg.fillRect(X(lt - r), Y(L.y) - 6, Math.max(6, r * 2 * sx), 12);
+    sg.strokeStyle = '#ffd21f'; sg.lineWidth = 3; sg.strokeRect(X(lt - r), Y(L.y) - 6, Math.max(6, r * 2 * sx), 12);
+    sg.fillStyle = '#fff'; sg.font = 'bold 24px system-ui, sans-serif'; sg.textAlign = lt / span > 0.75 ? 'right' : 'left';
+    const bad = L.surface === 'water' || L.surface === 'chasm' || L.surface === 'offIsland';
+    sg.fillText(`${bad ? (L.surface === 'offIsland' ? 'out! ' : L.surface + '! ') : ''}lands ${Math.round(preview.carry)} m${bad ? '' : ' on ' + L.surface}`, X(lt) + (sg.textAlign === 'right' ? -8 : 8), 28);
+  }
+
+  // ---- ball trail (long shots must be findable, DESIGN "Scale")
+  const TRAIL_N = 240;
+  const trailGeo = new THREE.BufferGeometry();
+  trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
+  const trailLine = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
+  trailLine.frustumCulled = false;
+  app.scene.add(trailLine);
+  let trailCount = 0, wasMoving = false;
+  function trailReset() { trailCount = 0; trailGeo.setDrawRange(0, 0); }
+  function trail(p, moving) {
+    if (moving && !wasMoving) trailReset();
+    wasMoving = moving;
+    if (!moving) return;
+    const a = trailGeo.attributes.position.array;
+    if (trailCount >= TRAIL_N) { a.copyWithin(0, 3); trailCount = TRAIL_N - 1; }
+    a[trailCount * 3] = p.x; a[trailCount * 3 + 1] = p.y; a[trailCount * 3 + 2] = p.z;
+    trailCount++;
+    trailGeo.setDrawRange(0, trailCount);
+    trailGeo.attributes.position.needsUpdate = true;
+  }
+
+  // ---- switching: 1/2/3 and scroll (decision 5); Shift+scroll zooms (as in 05)
+  function switched(reason) { drawClubs(); hidePreview(); opts.onSwitch?.(clubs.current, reason); }
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !clubs) return;
+    if (e.key === '1' || e.key === '2' || e.key === '3') {
+      if (!canSwitch()) return;
+      if (clubs.current.key !== Number(e.key)) { clubs.select(Number(e.key), 'key'); switched('key'); }
+    }
+  });
+  let wheelAcc = 0, wheelT = 0;
+  window.addEventListener('wheel', (e) => {
+    if (!clubs) return;
+    e.preventDefault();
+    const d = e.deltaY || e.deltaX;
+    if (e.shiftKey) { opts.zoom?.(d); return; }
+    if (!canSwitch()) return;
+    wheelAcc += e.deltaY;
+    const now = performance.now();
+    if (Math.abs(wheelAcc) >= 40 && now - wheelT > 120) {
+      clubs.cycle(wheelAcc > 0 ? 1 : -1, 'scroll');
+      wheelAcc = 0; wheelT = now;
+      switched('scroll');
+    }
+  }, { passive: false });
+
+  const api = {
+    setHole(f, h) {
+      flow = f; hole = h;
+      const keep = clubs ? clubs.current.id : 'putter';
+      clubs = createClubs(flow, { club: keep });
+      previewSim = createTerrainSim({ ...hole.terrain, start: flow.start });
+      suggested = null;
+      hidePreview(); trailReset(); wasMoving = false;
+      if (!bar.parentNode) mountHud(); else drawClubs();
+    },
+    // stepping up to the ball (decision 5): pre-select the club that fits the distance, the lie and the rise
+    stepUp() {
+      const p = flow.ball.position;
+      suggested = clubs.autoSelect(flow.distanceToCup(), flow.sim.surface, flow.cup.y - p.y);
+      drawClubs(); hidePreview();
+      return suggested;
+    },
+    shoot(dir, power) { return flow.status === 'playing' && clubs.shoot(dir, power); },
+    step() { clubs.step(); },
+    update(aim) { updatePreview(aim); trailLine.visible = !aim; }, // the last shot's trail hides while you address
+    trail,
+    // what this pull would give, for the power bar
+    estimate(power, kept) {
+      const c = clubs.current;
+      if (preview && preview.carry) return `lands ~${Math.round(preview.carry)} m`;
+      return `~${Math.round(c.maxDistance * (c.air ? speedShare(c, power * kept) ** 2 : power * kept))} m`;
+    },
+    get clubs() { return clubs; },
+    get current() { return clubs ? clubs.current : null; },
+    get suggested() { return suggested; },
+    get landing() { return clubs ? clubs.landing : null; },
+    get inFlight() { return clubs ? clubs.inFlight : false; },
+    preview: () => (preview ? { landing: preview.landing, carry: preview.carry, radius: preview.radius, visible: landing.visible, arc: arc.visible, path: preview.path.length / 3 } : null),
+  };
+  return api;
+}

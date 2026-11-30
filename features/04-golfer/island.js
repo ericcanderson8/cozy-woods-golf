@@ -1,7 +1,9 @@
-// ?island=golfer : play a full hole ON FOOT (feature 04). Solo, putter only (clubs are feature 05).
-// Feature 02's test landscape with a tee and a cup from feature 03 (golfer-hole.json, plain data).
-// Walk / run / jump to your ball, press E to address it, the mouse turns the aim, hold the left button and
-// pull the mouse back for power, release to swing: the ball leaves when the club meets it.
+// ?island=golfer : play a full hole ON FOOT (feature 04) with clubs (feature 05, joined in feature 05b). Solo.
+// Two holes (N switches): feature 02's test landscape with a tee and a cup (golfer-hole.json, 95 m), and
+// feature 05b's 160 m hole (drive over a chasm, chip up to a raised green, putt).
+// Walk / run / jump to your ball, press E to address it (the club that fits is pre-selected; 1/2/3 or scroll
+// switch), the mouse turns the aim, hold the left button and pull the mouse back for power, release to swing:
+// the ball leaves when the club meets it.
 import * as THREE from 'three';
 import { createHoleFlow, scoreName, FIXED_DT } from '../03-hole-flow/hole-flow.js';
 import { buildHoleScene } from '../03-hole-flow/hole-view.js';
@@ -10,8 +12,10 @@ import { buildBall } from '../01-ball-and-putt/view.js';
 import { createGolfer, golferWorld, knockDown, enterCart, exitCart } from './golfer-physics.js';
 import { buildGolfer } from './golfer-view.js';
 import { createGolferCamera, createMouseLook } from './golfer-camera.js';
+import { createGolferClubs, LONG_HOLE_URL } from '../05b-golfer-with-clubs/golfer-clubs.js';
 
 export const HOLE_URL = '/features/04-golfer/golfer-hole.json';
+export const HOLE_URLS = [HOLE_URL, LONG_HOLE_URL]; // N cycles through these
 export const PULL_PX = 260; // pulling the mouse back this many pixels = full power
 
 const CSS = `
@@ -50,24 +54,24 @@ const CSS = `
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const fmtM = (d) => `${d < 10 ? d.toFixed(1) : Math.round(d)} m`;
 
+async function fetchHole(url) {
+  const def = await (await fetch(url)).json();
+  const terrain = def.terrain || await (await fetch(def.terrainUrl)).json();
+  return { ...def, terrain };
+}
+
 export default async function mount(app) {
-  const holeDef = await (await fetch(HOLE_URL)).json();
-  const terrain = await (await fetch(holeDef.terrainUrl)).json();
-  const hole = { ...holeDef, terrain };
+  const holes = await Promise.all(HOLE_URLS.map(fetchHole));
+  const startHole = holes[Number(app.params?.get('hole')) - 1] ? Number(app.params.get('hole')) - 1 : 0;
   app.camera.far = 600; app.camera.near = 0.05; app.camera.updateProjectionMatrix();
   app.scene.add(app.sun.target);
 
-  const flow = createHoleFlow(hole);
-  const view = buildHoleScene(hole, flow);
-  app.scene.add(view.group);
+  // the current hole: N switches (loadHole below)
+  let holeIndex = startHole, hole = null, terrain = null, flow = null, view = null, world = null, golfer = null, teeYaw = 0;
   const ballMesh = buildBall();
   app.scene.add(ballMesh);
-
   // the golfer starts just behind the tee, facing the cup
-  const world = golferWorld(flow.sim);
-  const teeYaw = view.yawToCup;
   const startXZ = () => [hole.tee[0] + Math.sin(teeYaw) * 1.6, hole.tee[1] + Math.cos(teeYaw) * 1.6];
-  const golfer = createGolfer(world, startXZ(), { yaw: teeYaw });
   const golferMesh = buildGolfer();
   app.scene.add(golferMesh);
 
@@ -79,36 +83,46 @@ export default async function mount(app) {
   // "you can address" ring under the ball
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 32), new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.9, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.renderOrder = 5;
-  app.scene.add(aimLine, ring);
 
   // ---- camera + mouse
-  const [x0, z0] = terrain.origin, w = terrain.size[0] * terrain.spacing, d = terrain.size[1] * terrain.spacing;
-  const cam = createGolferCamera(app.camera, flow.sim.heightAt, {
-    yaw: teeYaw,
-    flyover: { center: new THREE.Vector3(x0 + w / 2, 0, z0 + d / 2), height: Math.max(w, d) * 0.62, back: d * 0.95, yaw: 0 },
-  });
+  const cam = createGolferCamera(app.camera, (x, z) => flow.sim.heightAt(x, z), { yaw: 0 });
+  // fly-over framing for the current hole: over the middle of the tee-to-cup line, seen from the side
+  function flyoverFor() {
+    const [x0, z0] = terrain.origin, w = terrain.size[0] * terrain.spacing, d = terrain.size[1] * terrain.spacing;
+    if (w <= 130) return { center: new THREE.Vector3(x0 + w / 2, 0, z0 + d / 2), height: Math.max(w, d) * 0.62, back: d * 0.95, yaw: 0 };
+    // a long, narrow hole: look down it from high behind the tee
+    const cx = (hole.tee[0] + hole.cup[0]) / 2, cz = (hole.tee[1] + hole.cup[1]) / 2;
+    const len = Math.hypot(hole.cup[0] - hole.tee[0], hole.cup[1] - hole.tee[1]);
+    return { center: new THREE.Vector3(cx, 0, cz), height: len * 0.55, back: len * 0.55, yaw: Math.atan2(hole.tee[0] - hole.cup[0], hole.tee[1] - hole.cup[1]) };
+  }
   const look = createMouseLook(app.canvas);
 
-  // ---- clubs (feature 05) plug in here. For now every shot is feature 01's putt through the hole flow.
-  //   clubs.suggest(distance, lie) -> club     called when you step up to the ball (address)
-  //   clubs.select(club)                        1/2/3 or scroll while addressing
-  //   clubs.launch(dir, power, club)            called at the moment the club meets the ball (impact)
-  const clubs = {
-    suggest: null,
-    select: null,
-    launch: (dir, power) => flow.shoot(dir, power),
-  };
+  // ---- clubs (feature 05, joined in 05b): the club is picked when you step up; 1/2/3 or scroll switch it;
+  // the shot is clubs.shoot() at the moment the club meets the ball (impact); air shots preview their landing.
+  // Switching clubs mid-pull CANCELS the pull (power back to 0; pull again with the new club).
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const gc = createGolferClubs(app, {
+    canSwitch: () => golfer && golfer.state !== 'swinging',
+    onSwitch: (club, reason) => {
+      log.push({ type: 'club', club: club.id, reason, cancelledPull: pulling });
+      if (pulling) { pulling = false; golfer.setPower(0); }
+    },
+    zoom: (dy) => { cam.tuning.dist = clamp(cam.tuning.dist * (1 + dy * 0.0012), 2.5, 14); },
+  });
+  const clubs = gc;
+  app.scene.add(aimLine, ring); // after the clubs' preview lines (keeps the aim line the scene's last dashed line)
 
   // ---- HUD
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   app.hud.innerHTML = `
-    <div class="gf-help"><b>Golfer island</b> (feature 04, greybox, putter only)<br>
+    <div class="gf-help"><b>Golfer island</b> (features 04 + 05, greybox)<br>
       <b>Click</b> to capture the mouse: it looks around · <b>Esc</b> frees it<br>
       <b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump<br>
-      <b>E</b> by your ball: address it · mouse turns the aim<br>
+      <b>E</b> by your ball: address it (the club that fits is picked) · mouse turns the aim<br>
+      <b>1 / 2 / 3</b> or <b>scroll</b>: putter, chipper, driver · <b>Shift+scroll</b> zoom<br>
       <b>Hold left button, pull the mouse back</b>, release to hit<br>
       <b>Esc</b> or walk away: stop addressing<br>
-      <b>V</b> fly over the hole · <b>R</b> restart the hole</div>
+      <b>V</b> fly over · <b>R</b> restart · <b>N</b> next hole</div>
     <div class="gf-top"><div class="gf-chip" id="gf-hole"></div><div class="gf-chip strokes" id="gf-strokes"></div><div class="gf-chip" id="gf-dist"></div></div>
     <div class="gf-toast" id="gf-toast"></div>
     <div class="gf-fps" id="gf-fps">-- fps</div>
@@ -141,19 +155,34 @@ export default async function mount(app) {
   const copyBall = (v) => v.set(flow.ball.position.x, flow.ball.position.y, flow.ball.position.z);
   const copyGolfer = (v) => v.set(golfer.position.x, golfer.position.y, golfer.position.z);
   const syncAll = () => { copyBall(bPrev); copyBall(bCur); bRender.copy(bCur); copyGolfer(gPrev); copyGolfer(gCur); gRender.copy(gCur); };
-  syncAll();
   let acc = 0;
 
-  flow.on('stroke', (e) => log.push(e));
-  flow.on('lipOut', (e) => { log.push(e); toast('Lipped out!', 'Too fast to drop', '#8a5a00', 1.6); });
-  flow.on('outOfBounds', (e) => {
-    log.push(e);
-    const what = e.cause === 'water' ? 'Splash! In the water' : e.cause === 'chasm' ? 'Into the chasm' : 'Out of bounds';
-    toast(`${what}: +1 stroke`, 'Back to your last spot: run back to it', '#c0392b', 2.6);
-    copyBall(bPrev); copyBall(bCur); bRender.copy(bCur);
-  });
-  flow.on('sunk', (e) => { log.push(e); toast('In the hole!', scoreName(e.strokes, e.par), '#1f7a34', 1.6); });
-  flow.on('holeEnd', (e) => { log.push(e); endT = 1.4; });
+  // build (or switch to) hole i: its flow, scene, golfer and clubs
+  function loadHole(i) {
+    holeIndex = (i + holes.length) % holes.length;
+    hole = holes[holeIndex]; terrain = hole.terrain;
+    if (view) app.scene.remove(view.group);
+    flow = createHoleFlow(hole);
+    view = buildHoleScene(hole, flow);
+    app.scene.add(view.group);
+    world = golferWorld(flow.sim);
+    teeYaw = view.yawToCup;
+    golfer = createGolfer(world, startXZ(), { yaw: teeYaw });
+    cam.flyover = flyoverFor();
+    gc.setHole(flow, hole);
+    flow.on('stroke', (e) => log.push(e));
+    flow.on('lipOut', (e) => { log.push(e); toast('Lipped out!', 'Too fast to drop', '#8a5a00', 1.6); });
+    flow.on('outOfBounds', (e) => {
+      log.push(e);
+      const what = e.cause === 'water' ? 'Splash! In the water' : e.cause === 'chasm' ? 'Into the chasm' : 'Out of bounds';
+      toast(`${what}: +1 stroke`, 'Back to your last spot: run back to it', '#c0392b', 2.6);
+      copyBall(bPrev); copyBall(bCur); bRender.copy(bCur);
+    });
+    flow.on('sunk', (e) => { log.push(e); toast('In the hole!', scoreName(e.strokes, e.par), '#1f7a34', 1.6); });
+    flow.on('holeEnd', (e) => { log.push(e); endT = 1.4; });
+    log.push({ type: 'hole', index: holeIndex, name: hole.name });
+    restart();
+  }
 
   function restart() {
     flow.reset();
@@ -173,8 +202,9 @@ export default async function mount(app) {
     // your view is your aim (decision 3): start aiming where the camera looks
     if (!golfer.address(ballPos(), cam.yaw)) return false;
     cam.mode = 'address'; flyover = false; pulling = false;
-    // clubs (feature 05): const club = clubs.suggest?.(flow.distanceToCup(), flow.sim.surface); clubs.select?.(club);
-    log.push({ type: 'address' });
+    // stepping up picks the club that fits the distance, the lie and the rise to the cup (decision 5)
+    const club = gc.stepUp();
+    log.push({ type: 'address', club, distance: flow.distanceToCup(), surface: flow.sim.surface });
     return true;
   }
   function leaveAddress(why) {
@@ -196,6 +226,7 @@ export default async function mount(app) {
     if (k === 'e') { if (golfer.state === 'addressing') leaveAddress('e'); else tryAddress(); }
     if (k === 'v') { flyover = !flyover; if (flyover && golfer.state === 'addressing') leaveAddress('flyover'); }
     if (k === 'r') restart();
+    if (k === 'n') loadHole(holeIndex + 1);
     if (MOVE[k]) { if (golfer.state === 'addressing' && !pulling) leaveAddress('walked'); if (flyover) flyover = false; }
   });
   window.addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k === ' ' ? 'space' : k); });
@@ -290,7 +321,7 @@ export default async function mount(app) {
     el.card.style.display = 'flex'; cardShown = true;
   }
 
-  restart();
+  loadHole(holeIndex);
 
   let lastSurf = '', hudT = 0;
   app.onFrame((dt) => {
@@ -312,13 +343,13 @@ export default async function mount(app) {
       if (jumpQueued) { jumpQueued = false; input.jump = keys.has('space'); }
       for (const ev of golfer.events) {
         if (ev.type === 'impact') {
-          const ok = clubs.launch(ev.dir, ev.power);
-          log.push({ type: 'impact', power: ev.power, aimYaw: ev.aimYaw, launched: ok, ballMoving: !flow.ball.atRest });
+          const ok = gc.shoot(ev.dir, ev.power);
+          log.push({ type: 'impact', power: ev.power, aimYaw: ev.aimYaw, club: gc.current.id, launched: ok, ballMoving: !flow.ball.atRest });
         } else if (ev.type === 'swingEnd') {
           cam.mode = 'follow'; cam.yaw = golfer.aimYaw; cam.pitch = Math.max(cam.pitch, 0.22);
         }
       }
-      flow.step();
+      gc.step(); // the hole flow's step; air shots' first landing is applied inside the shared physics
       copyBall(bCur); copyGolfer(gCur);
       if (flow.sim.events.length) bPrev.copy(bCur);
       acc -= FIXED_DT; n++;
@@ -338,6 +369,8 @@ export default async function mount(app) {
     ring.visible = near && golfer.state !== 'addressing' && golfer.state !== 'swinging';
     ring.position.set(bRender.x, (flow.sim.heightAt(bRender.x, bRender.z) ?? bRender.y) + 0.01, bRender.z);
     updateAimLine();
+    gc.update(golfer.state === 'addressing' && !flyover ? { pulling, power: golfer.power, aimYaw: golfer.aimYaw } : null);
+    gc.trail(bRender, !flow.ball.atRest && flow.status === 'playing');
 
     cam.mode = flyover ? 'flyover' : golfer.state === 'addressing' || golfer.state === 'swinging' ? 'address' : 'follow';
     cam.update(dt, gRender, golfer.ball, golfer.aimYaw);
@@ -362,14 +395,15 @@ export default async function mount(app) {
       el.fill.style.width = `${Math.round(p * kept * 100)}%`;
       el.fill.style.background = p > 0.85 ? '#ff7a1f' : '#ffd21f';
       el.cap.style.left = `${kept * 100}%`; el.cap.style.display = kept < 1 ? 'block' : 'none';
-      el.label.textContent = kept < 1 ? `Power ${Math.round(p * kept * 100)}% (${sset.label.toLowerCase()} keeps ${Math.round(kept * 100)}%)` : `Power ${Math.round(p * 100)}%`;
+      const cl = gc.current, est = p > 0 ? ` · ${gc.estimate(p, kept)}` : '';
+      el.label.textContent = (kept < 1 ? `Power ${Math.round(p * kept * 100)}% (${sset.label.toLowerCase()} keeps ${Math.round(kept * 100)}%)` : `Power ${Math.round(p * 100)}%`) + ` · ${cl.name}${est}`;
     } else el.power.style.opacity = '0';
     let prompt = '';
     const gd = Math.hypot(flow.ball.position.x - golfer.position.x, flow.ball.position.z - golfer.position.z);
     if (flow.status === 'sunk' || flyover) prompt = flyover ? 'Fly-over: <kbd>V</kbd> or move to go back' : '';
     else if (golfer.state === 'addressing') prompt = !look.active ? 'Click to capture the mouse, then aim' : pulling ? 'Pull back for power, release to hit (right-click cancels)' : 'Mouse turns the aim · hold left button and pull back';
     else if (golfer.state === 'swinging') prompt = '';
-    else if (!flow.ball.atRest) prompt = 'Ball rolling…';
+    else if (!flow.ball.atRest) prompt = gc.inFlight ? 'Ball in the air…' : 'Ball rolling…';
     else if (near) prompt = 'Press <kbd>E</kbd> to address the ball';
     else prompt = `Run to your ball: ${fmtM(gd)}`;
     if (el.prompt.innerHTML !== prompt) el.prompt.innerHTML = prompt;
@@ -390,7 +424,16 @@ export default async function mount(app) {
   };
   // test / debug handle: window.game.golfer (read it; drive the game with real input)
   app.expose('golfer', {
-    golfer, flow, cam, look, clubs, log, hole,
+    cam, look, clubs, log, holes,
+    get golfer() { return golfer; },
+    get flow() { return flow; },
+    get hole() { return hole; },
+    get holeIndex() { return holeIndex; },
+    get club() { return gc.current.id; },
+    get suggested() { return gc.suggested; },
+    preview: () => gc.preview(),
+    landing: () => gc.landing,
+    loadHole: (i) => loadHole(i),
     get state() { return golfer.state; },
     get pos() { return { ...golfer.position }; },
     get ball() { return { ...flow.ball.position, atRest: flow.ball.atRest }; },
