@@ -309,6 +309,15 @@ console.log('\nPART A: shared terrain physics in Node');
     const dR = hyp(sR.ball.position.x - p0.x, sR.ball.position.z - p0.z);
     const kR = sR.ball.atRest ? restKind(sR) : { kind: 'moving' };
     check('slopes', kR.kind !== 'stuck' && dR > 0.05, `loop-1 stuck spot (33, 14.25) on the fairway ramp: ball now rolls ${f2(dR)} m before resting (${kR.kind})`);
+    // regression (loop 3): the grid vertices where loop 2 found the ball stuck on steep ground
+    for (const [vx, vz] of [[-27, 15], [-15, -19.5], [28.5, -21]]) {
+      const sV = createTerrainSim(ISLAND); sV.place([vx, sV.heightAt(vx, vz) + r, vz]);
+      const ratioV = slopeAccOf(triNormal(hf, vx, vz)) / (sV.surfaceSettings ? sV.surfaceSettings.rollFriction : 1);
+      const pV = { ...sV.ball.position }; const trV = runTrace(sV, 120 * 90);
+      const dV = hyp(sV.ball.position.x - pV.x, sV.ball.position.z - pV.z);
+      const kV = sV.ball.atRest && trV.events.length === 0 ? restKind(sV) : { kind: trV.events.length ? 'out of bounds' : 'moving' };
+      check('slopes', kV.kind !== 'stuck' && dV > 0.5, `loop-2 stuck vertex (${vx}, ${vz}) (${hf.surfaceAt(vx, vz)}, slope pull ${Math.round(ratioV * 100)}% of grip): ball placed exactly on it now rolls ${f2(dV)} m (${kV.kind}${trV.rest ? '' : ', still moving after 90 s'})`);
+    }
   }
   // named spots: the north hill never holds a ball; how much of the ramp to the plateau holds one (info)
   const sN = createTerrainSim(ISLAND); sN.place([-30, sN.heightAt(-30, -14) + r, -14]);
