@@ -37,8 +37,9 @@ const ITEMS = {
   old: 'features 01-03 tests still pass',
   edge: 'must also work if: an air shot hits a wall mid-flight, lands on a slope, or lands in water',
   grid: '(backlog, not a checklist item) air shots fired exactly along a terrain grid line land and roll like any other',
+  reachStrict: '(backlog, not a checklist item) the suggested club reaches EVERY distance at full power, with no slack, from every lie',
 };
-const NOT_CHECKLIST = new Set(['grid']);
+const NOT_CHECKLIST = new Set(['grid', 'reachStrict']);
 function check(key, ok, note) {
   const e = (results[key] ||= { pass: true, notes: [] });
   if (!ok) e.pass = false;
@@ -199,7 +200,7 @@ console.log('\nPART A: shared club code in Node');
   check('preview', pvOk === pvN, `${pvOk}/${pvN} preview landings (4 spots x 2 air clubs x 4 powers x 3 aims) match the real shot (worst ${worst.toFixed(3)} m)`);
 
   // ---- suggest (pure)
-  const cases = [[183, 'fairway', 0, 'driver'], [120, 'fairway', 0, 'driver'], [80, 'fairway', 0, 'chipper'], [40, 'rough', 0, 'chipper'], [20, 'fairway', 0, 'putter'], [20, 'sand', 0, 'chipper'], [20, 'fairway', 4, 'chipper'], [8, 'green', 0, 'putter']];
+  const cases = [[183, 'fairway', 0, 'driver'], [120, 'fairway', 0, 'driver'], [80, 'fairway', 0, 'chipper'], [40, 'rough', 0, 'chipper'], [18, 'fairway', 0, 'putter'], [3, 'rough', 0, 'putter'], [20, 'sand', 0, 'chipper'], [50, 'rough', 0, 'chipper'], [70, 'rough', 0, 'driver'], [45, 'sand', 0, 'chipper'], [55, 'sand', 0, 'driver'], [20, 'fairway', 4, 'chipper'], [8, 'green', 0, 'putter']];
   const bad = cases.filter(([d, s, r, want]) => suggestClub(d, s, r) !== want);
   check('suggest', bad.length === 0, `suggestClub fits the distance: ${cases.map(([d, s, r, w]) => `${d} m ${s}${r ? ` +${r} m` : ''} -> ${suggestClub(d, s, r)}`).join('; ')}`);
   // and each suggestion actually reaches: the suggested club at full power covers the distance on flat fairway
@@ -211,6 +212,31 @@ console.log('\nPART A: shared club code in Node');
   const sug95 = suggestClub(95, 'fairway', 0), reach95 = flatShot('fairway', sug95, 1).total;
   const sug100 = suggestClub(100, 'fairway', 0), reach100 = flatShot('fairway', sug100, 1).total;
   check('suggest', reach95 >= 95 && reach100 >= 100, `95 m suggests the ${sug95} (reaches ${f1(reach95)} m), 100 m the ${sug100} (reaches ${f1(reach100)} m)`);
+  // sweep: every distance 1-200 m in 0.5 m steps from each lie, on flat ground. A distance counts only if SOME club
+  // reaches it at full power from there. "Fits" = the suggested club reaches it at full power, with 1.5 m slack
+  // (checklist, for shots that land on fairway/rock/green); the no-slack version, and shots that land back in
+  // rough or sand (shorter roll: suggestClub only knows the lie), are a backlog item.
+  {
+    const lies = [['fairway', null], ['rock', null], ['green', null], ['fairway', 'rough'], ['fairway', 'sand'], ['rough', null], ['sand', null]];
+    const bad = [];
+    for (const [ground, lie] of lies) {
+      const from = lie || ground, reach = {};
+      for (const c of ['putter', 'chipper', 'driver']) reach[c] = c === 'putter' && from === 'sand' ? 0 : flatShot(ground, c, 1, lie ? { lie } : {}).total;
+      const best = Math.max(...Object.values(reach));
+      const gaps = [], hard = [];
+      for (let d = 1; d <= 200; d += 0.5) {
+        if (d > best || (from === 'green' && d > 31.5)) continue; // a cup more than ~30 m away across one green is not a real hole
+        const s = suggestClub(d, from, 0);
+        if (reach[s] < d) gaps.push(`${d}(${s} ${f1(reach[s])})`);
+        if (reach[s] + 1.5 < d) hard.push(`${d} m -> ${s} reaches ${f1(reach[s])}`);
+      }
+      const label = `${from}${lie ? ` onto ${ground}` : ''}`;
+      // checklist: shots that land on fairway (the ground round a green). Landing back in rough or sand is the backlog item.
+      if (hard.length && ground !== 'rough' && ground !== 'sand') bad.push(`${label}: ${hard.length} distances, e.g. ${hard.slice(0, 2).join(', ')}`);
+      check('reachStrict', gaps.length === 0, `${label} (putter ${f1(reach.putter)}, chipper ${f1(reach.chipper)}, driver ${f1(reach.driver)} m): ${gaps.length ? `${gaps.length} distances the suggested club falls short of: ${gaps[0]} .. ${gaps.at(-1)}` : 'every distance reached'}`);
+    }
+    check('suggest', bad.length === 0, `sweep 1-200 m from 5 lies (fairway, rock, green, rough and sand onto fairway) on flat ground: the suggested club reaches every reachable distance at full power within 1.5 m${bad.length ? ': ' + bad.join('; ') : ''}`);
+  }
 
   // ---- edge: wall mid-flight (the tall wall in the left rough, x=45 z=-17)
   {
