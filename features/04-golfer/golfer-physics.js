@@ -39,6 +39,8 @@ export const GOLFER_TUNING = {
   gravity: 16,         // a bit more than real: snappier jumps
   uphillSlow: 1.8,     // speed x 1 / (1 + uphillSlow * grade) going uphill
   maxGrade: 1.25,      // steeper than this (about 51 degrees) can't be walked up: cliffs, chasm walls
+  gradeProbe: 0.25,    // m: the ground's steepness is measured over this distance (not per step: see canStand)
+  flyOver: 1.0,        // m: feet this far above the ground ahead are flying over it, not climbing it
   stepUp: 0.4,         // m: ledges up to this high are stepped onto
   snapDown: 0.45,      // m: walking downhill keeps the feet on the ground within this
   radius: 0.3,         // m: body radius (water / chasm edges keep this far away)
@@ -146,7 +148,25 @@ export function createGolfer(world, start, opts = {}) {
       if (rise > T.stepUp) return false;
       if (d > 1e-6 && rise / d > T.maxGrade && rise > 0.03) return false;
     }
+    // Too steep to walk up (backlog #10): judged by the terrain's own steepness at the new spot, not by this
+    // step's rise, so slow steps, sliding sideways along the face and hop after hop all stay at the bottom.
+    // Only moves that go uphill are blocked (walking down or along a steep face is fine).
+    if (d > 1e-6 && tooSteepUp(x, z, fromX, fromZ, y)) return false;
     return true;
+  }
+  // the heightfield's steepest grade around (x, z) (rocks are handled by stepUp above)
+  function gradeAt(x, z) {
+    const e = T.gradeProbe;
+    const hx0 = world.heightAt(x - e, z), hx1 = world.heightAt(x + e, z);
+    const hz0 = world.heightAt(x, z - e), hz1 = world.heightAt(x, z + e);
+    if (hx0 === null || hx1 === null || hz0 === null || hz1 === null) return 0;
+    return Math.hypot(hx1 - hx0, hz1 - hz0) / (2 * e);
+  }
+  function tooSteepUp(x, z, fromX, fromZ, y) {
+    const hNew = world.heightAt(x, z), hOld = world.heightAt(fromX, fromZ);
+    if (hNew === null || hOld === null || hNew <= hOld + 1e-6) return false; // not going up
+    if (y > hNew + T.flyOver) return false; // well above it (falling past, never from a hop)
+    return gradeAt(x, z) > T.maxGrade;
   }
   // can stand where we are now? (if not, e.g. placed in water by address, any move is allowed)
   const okHere = () => canStand(g.position.x, g.position.z, g.position.y + 1, g.position.x, g.position.z);

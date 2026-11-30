@@ -12,6 +12,9 @@
 //   sim.on('outOfBounds', fn)  fn({ type:'outOfBounds', cause:'water'|'chasm'|'offIsland', at:[x,y,z], lastSpot:[x,y,z], step })
 //   sim.events               events raised during the last step() (same objects as passed to on())
 //   sim.heightAt(x, z), sim.surfaceAt(x, z)   terrain queries (null outside the map)
+//   sim.launch(velocity, { airLanding })   (optional, after shoot) set the launch velocity yourself (clubs, 05);
+//                            airLanding: true (or a rule like AIR_LANDING) arms the air-shot first-landing rule
+//   sim.airShot              { club, landed, landing, inFlight } for the current launched shot (null if none)
 //
 // Units: metres, seconds, +y up. Fixed step FIXED_DT; sub-steps depend only on the state.
 import { FIXED_DT, BALL_RADIUS, TUNING as BALL_TUNING, pieceAxes } from '../01-ball-and-putt/physics.js';
@@ -39,6 +42,18 @@ export const TERRAIN_TUNING = {
   terrainWallBounce: 0.3, // restitution off steep terrain (cliff faces, chasm walls)
   steepRestRatio: 1.2,    // slope pull over this x grip on open ground: never rested early by the stuck rule
   bounceMin: 0.9,         // m/s: slower landings do not bounce (any surface)
+};
+
+// Air-shot first landing ("pitch mark", from feature 05): an opt-in rule the sim applies itself, armed per shot
+// by sim.launch(v, { airLanding: true }). On the first real touchdown the speed along the ground is multiplied by
+//   keep = surface keep x (1 - angleLoss x sin(landing angle against the ground))
+// so a flat skid keeps more than a steep drop, a downslope more than an upslope, and soft ground grabs.
+// Walls and cliff faces use the sim's own wall bounce. Plain shoot() shots never use it.
+export const AIR_LANDING = {
+  keep: { green: 0.26, fairway: 0.22, rough: 0.1, sand: 0.02, rock: 0.6, water: 0, chasm: 0 },
+  defaultKeep: 0.35,
+  angleLoss: 0.7,
+  minImpact: 2,     // m/s into the ground: softer touches are just rolling
 };
 
 const SKIN = 0.002;
@@ -173,6 +188,7 @@ export function createTerrainSim(terrain, tuning = {}) {
   const st = {
     ground: null, groundSurface: null, wall: false, rising: 0, lastLow: 0, slopeY: 1, plane: null, low: 0, lowPeak: 0,
     from: { ...ball.position }, steps: 0, lastHits: [], events: [], lastShot: null,
+    air: null, // the armed air-shot landing rule for the current shot (see AIR_LANDING)
   };
   const listeners = {};
   const c = { nx: 0, ny: 0, nz: 0, pen: 0, px: 0, py: 1, pz: 0 };
@@ -373,7 +389,51 @@ export function createTerrainSim(terrain, tuning = {}) {
     return true;
   }
 
+  // The air-shot first-landing rule. Same maths and order as feature 05's clubs.step() had around sim.step():
+  // airBefore() at the start of the step, airAfter() once the step (and its rest rule) is done.
+  function airBefore(air) {
+    const v = ball.velocity;
+    air.wasAir = !st.ground;
+    air.vx = v.x; air.vy = v.y; air.vz = v.z;
+  }
+  function airAfter(air) {
+    if (!air.active || air.landed || !air.wasAir || ball.atRest) return;
+    const v0 = ball.velocity;
+    // it touched the ground during the step: still on it, or bounced up off it (the sim's own bounce)
+    if (!st.ground && v0.y - air.vy < 0.5) return;
+    const p = ball.position;
+    const n = st.ground ? { ...st.ground } : hf.normalAt(p.x, p.z);
+    if (!n || n.y < 0.5) return; // a wall or a cliff face: the sim's wall bounce is the whole answer
+    const L = air.rule;
+    // speed into the ground before the step
+    const vin = -(air.vx * n.x + air.vy * n.y + air.vz * n.z);
+    if (vin < L.minImpact) return;
+    const tx = air.vx + n.x * vin, ty = air.vy + n.y * vin, tz = air.vz + n.z * vin;
+    const vt = Math.sqrt(tx * tx + ty * ty + tz * tz);
+    const sinA = vin / Math.sqrt(vin * vin + vt * vt);
+    const surf = currentSurface();
+    const sk = L.keep[surf] ?? L.defaultKeep;
+    const keep = sk * (1 - L.angleLoss * sinA);
+    const v = ball.velocity;
+    const vn = v.x * n.x + v.y * n.y + v.z * n.z; // the bounce, already applied by the sim
+    v.x = n.x * vn + (v.x - n.x * vn) * keep;
+    v.y = n.y * vn + (v.y - n.y * vn) * keep;
+    v.z = n.z * vn + (v.z - n.z * vn) * keep;
+    air.landed = true;
+    air.landing = { x: p.x, y: p.y, z: p.z, surface: surf, keep };
+  }
+
   function step() {
+    const air = st.air;
+    if (air) airBefore(air);
+    stepBall();
+    if (!air) return;
+    if (st.events.length && st.events.some((e) => e.type === 'outOfBounds')) { air.active = false; return; }
+    airAfter(air);
+    if (ball.atRest) air.active = false;
+  }
+
+  function stepBall() {
     st.lastHits.length = 0;
     st.events.length = 0;
     if (ball.atRest) return;
@@ -446,7 +506,18 @@ export function createTerrainSim(terrain, tuning = {}) {
     st.from = { ...ball.position };
     st.low = 0;
     st.lastShot = { power: pw, surface: surf, powerKept: kept, speed: sp };
+    st.air = null;
     ball.atRest = false;
+    return true;
+  }
+
+  // Replace the launch velocity of the shot just started by shoot() (clubs, feature 05), and optionally arm the
+  // air-shot first-landing rule: opts.airLanding = true (AIR_LANDING) or a rule object of the same shape.
+  function launch(vel, opts = {}) {
+    if (ball.atRest) return false;
+    ball.velocity.x = vel.x; ball.velocity.y = vel.y; ball.velocity.z = vel.z;
+    const rule = opts.airLanding === true ? AIR_LANDING : opts.airLanding || null;
+    st.air = rule ? { rule, club: opts.club ?? null, active: true, landed: false, wasAir: false, vx: 0, vy: 0, vz: 0, landing: null } : null;
     return true;
   }
 
@@ -470,7 +541,7 @@ export function createTerrainSim(terrain, tuning = {}) {
 
   settleGround();
   return {
-    ball, shoot, step, place, runUntilRest,
+    ball, shoot, launch, step, place, runUntilRest,
     tuning: T, surfaces, boxes, zones, heightfield: hf,
     heightAt: hf.heightAt, surfaceAt: hf.surfaceAt,
     on(type, fn) { (listeners[type] ||= []).push(fn); return () => { listeners[type] = listeners[type].filter((f) => f !== fn); }; },
@@ -483,5 +554,9 @@ export function createTerrainSim(terrain, tuning = {}) {
     get lastShot() { return st.lastShot ? { ...st.lastShot } : null; },
     get lastHits() { return st.lastHits; },
     get steps() { return st.steps; },
+    get airShot() {
+      const a = st.air;
+      return a ? { club: a.club, landed: a.landed, landing: a.landing ? { ...a.landing } : null, inFlight: a.active && !a.landed && !ball.atRest } : null;
+    },
   };
 }

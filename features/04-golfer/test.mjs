@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createGolfer, golferWorld, GOLFER_TUNING, FIXED_DT } from './golfer-physics.js';
 import { createTerrainSim } from '../02-terrain-and-surfaces/terrain-physics.js';
 import { createHoleFlow } from '../03-hole-flow/hole-flow.js';
+import { createClubs } from '../05-clubs/clubs.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -565,8 +566,9 @@ if (!SKIP_BROWSER) {
   check('shot', sPull.pulling && Math.abs(sPull.power - 100 / 260) < 0.05 && dm.power === '1' && Math.abs(fillPull - sPull.power * 100) < 2 && /Power \d+%/.test(dm.label),
     `holding the left button and pulling back 100 px sets power ${f2(sPull.power)}; power bar visible, filled ${dm.fill}, label "${dm.label}"`);
   check('shot', sRc.st === 'addressing' && sRc.power === 0 && sRc.strokes === 0, `right-click while pulling cancels the pull: still addressing, power ${sRc.power}, no stroke`);
-  // the real shot
+  // the real shot (feature 05b: stepping up picks the club that fits; this shot is a putt, so pick the putter)
   await label('swing');
+  await page.keyboard.press('1'); await page.waitForTimeout(100);
   await page.mouse.move(mx, 260, { steps: 4 }); my = 260;
   const before = await S();
   await page.mouse.down();
@@ -589,13 +591,15 @@ if (!SKIP_BROWSER) {
   const mv = [after.ball.x - before.ball.x, after.ball.z - before.ball.z];
   const mvDot = (mv[0] * -Math.sin(sP.aim) + mv[1] * -Math.cos(sP.aim)) / Math.hypot(...mv);
   info(`the ball went along the aim line (direction match ${f3(mvDot)})`);
-  // replay the same shot in Node: the launch is feature 01's putt, unchanged
+  // replay the same shot in Node through the shared physics (feature 05b: the shot goes through clubs.shoot
+  // with the club the golfer swung, which the game logs at impact)
   {
     const flow = createHoleFlow({ ...HOLE_DEF, terrain: TERRAIN });
-    flow.shoot({ x: -Math.sin(imp.aimYaw), z: -Math.cos(imp.aimYaw) }, imp.power);
-    flow.runUntilRest(120 * 60);
+    const clubs = createClubs(flow);
+    clubs.shoot({ x: -Math.sin(imp.aimYaw), z: -Math.cos(imp.aimYaw) }, imp.power, imp.club);
+    clubs.runUntilRest(120 * 60);
     const e = Math.hypot(flow.ball.position.x - after.ball.x, flow.ball.position.z - after.ball.z);
-    check('shot', e < 1e-6, `Node replay of the browser shot (aim ${f3(imp.aimYaw)}, power ${f3(imp.power)}) through feature 01-03's physics ends in the same spot (diff ${e.toExponential(1)} m)`);
+    check('shot', e < 1e-6, `Node replay of the browser shot (aim ${f3(imp.aimYaw)}, power ${f3(imp.power)}) through the shared physics (01-03 + clubs 05) ends in the same spot (diff ${e.toExponential(1)} m)`);
   }
   // the swing animation and the moment the ball leaves
   const down = sw.filter((r) => r.ph === 'down'), thr = sw.filter((r) => r.ph === 'through');
@@ -743,6 +747,7 @@ if (!SKIP_BROWSER) {
       await turnTo(want);
       if (my > 330) { await recentre(mx > 1000 || mx < 280 ? 640 : mx, 250); }
       await page.keyboard.press('e'); await page.waitForTimeout(500);
+      await page.keyboard.press('1'); await page.waitForTimeout(100); // this walk-through plays the hole with the putter (05b picks a club on E)
       s = await S();
       if (s.st !== 'addressing') { stuck = true; break; }
       await moveRel(-wrap(want - s.aim) / (SENS * 0.6), 0, 4);

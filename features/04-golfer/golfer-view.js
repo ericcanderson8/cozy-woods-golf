@@ -31,7 +31,7 @@ export function buildGolfer() {
   }
   // club from the hands down to the ball spot (ball is ~0.62 m in front of the feet)
   const hands = new THREE.Vector3(0, -0.5, 0.25);
-  const tip = new THREE.Vector3(0, -1.3, 0.54);
+  const tip = new THREE.Vector3(0, -1.3, 0.54); // + the arms' 0.08 m offset = stanceDist 0.62: the club head sits on the ball
   const shaftLen = hands.distanceTo(tip);
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, shaftLen, 6), mat(GOLFER_COLORS.shaft));
   shaft.position.copy(hands).add(tip).multiplyScalar(0.5);
@@ -48,7 +48,9 @@ export function buildGolfer() {
   // g = the golfer state (golfer-physics.js); pos = where to draw it (interpolated)
   root.userData.update = (g, pos, dt) => {
     root.position.copy(pos);
-    root.rotation.set(0, g.facing, 0);
+    // g.facing is a heading in the game's yaw convention (forward = (-sin, -cos)); the model's nose points +z,
+    // so turn it half a turn or the golfer walks and stands backwards (owner noticed, 2026-11-30)
+    root.rotation.set(0, g.facing + Math.PI, 0);
     const moving = (g.state === 'walking' || g.state === 'running') && g.speed > 0.2 && g.grounded;
     phase += dt * (moving ? g.speed * 2.4 : 0);
     const swingLegs = moving ? Math.sin(phase) * Math.min(0.7, g.speed * 0.11) : 0;
