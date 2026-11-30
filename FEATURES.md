@@ -6,7 +6,7 @@ Statuses: 📝 designed → 🔨 building → ⏳ needs sign-off → ✅ approve
 
 | # | Feature | Status | Island link | Tests | Depends on | Owner notes |
 |---|---|---|---|---|---|---|
-| 01 | Ball and putt | 📝 designed | `?island=putt` | – | – | |
+| 01 | Ball and putt | ⏳ needs sign-off | `?island=putt` | 10/10 passed | – | |
 | 02 | Hole flow | 📝 designed | `?island=hole` | – | 01 | |
 | 03 | Clubs | 📝 designed | `?island=clubs` | – | 01, 02 | |
 | 04 | Multiplayer | 📝 designed | `?island=party` | – | 01, 02 | |

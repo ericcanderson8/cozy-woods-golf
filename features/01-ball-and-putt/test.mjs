@@ -394,7 +394,7 @@ const browserShots = [];
     const s0 = await toScreen(start.position);
     const s1 = await toScreen({ x: start.position.x + v.x * 0.3, y: start.position.y + v.y * 0.3, z: start.position.z + v.z * 0.3 });
     const sv = [s1.x - s0.x, s1.y - s0.y];
-    const ang = deg(Math.acos((-(dx * sv[0] + dy * sv[1])) / (hyp(dx, dy) * hyp(...sv))));
+    const ang = deg(Math.acos(Math.max(-1, Math.min(1, (-(dx * sv[0] + dy * sv[1])) / (hyp(dx, dy) * hyp(...sv)))))); // clamp: rounding can push a perfect match just past 1 (NaN)
     const vdir = Math.atan2(v.x, v.z), adir = Math.atan2(st.dir.x, st.dir.z);
     const arrowErr = Math.abs(deg(Math.atan2(Math.sin(vdir - st.arrowYaw), Math.cos(vdir - st.arrowYaw))));
     check('shot', !b1.atRest && ang < 20 && arrowErr < 1, `drag ${name} (${dx},${dy}px): ball moves on screen ${f2(ang)}deg off exactly-opposite-the-drag; ball heading matches the aim arrow within ${f2(arrowErr)}deg`);
