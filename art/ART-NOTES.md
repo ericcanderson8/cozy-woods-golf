@@ -23,4 +23,4 @@ Style: **Cozy Woods** (DESIGN.md decision 13), made in Blender, dressing locked 
   - UI → **D1**.
   - **B3 green close-up / real cup: approved** ("looks good").
   - **C1–C2 island green with moat: approved** ("looks amazing"). Use it as a signature hole type when courses are designed: plateau green on a rocky island, water all round, reeds, lily pads, wooden footbridge for golfers to walk across (the ball must carry the water).
-  - Not critiqued yet: B1, B2, B4, the kit sheet, how many autumn trees.
+  - **Everything else approved** (B1, B2, B4, the kit K1–K16, palette E1, ~20% autumn trees). The look-dev board is the locked Cozy Woods reference for the art pass.
