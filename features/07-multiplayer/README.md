@@ -1,4 +1,4 @@
-# Feature 04: Multiplayer
+# Feature 07: Multiplayer
 
 ## What it is
 Up to 8 friends in an online party play the same hole at the same time, with balls that bump into each other.
@@ -7,7 +7,7 @@ Up to 8 friends in an online party play the same hole at the same time, with bal
 Feels instant on your own shots and fair for everyone. Bumping a friend's ball off the green is funny, not frustrating because of lag.
 
 ## Contract
-- needs: `ball`, `shoot`, `hole`, `club` (features 01–03), shared physics module
+- needs: `ball`, `shoot`, `terrain`, `hole`, `club` (features 01–06) plus golfers and carts, all synced with server physics and prediction; also scoring with points for both finish order and strokes (decision 20), shared physics module
 - gives: parties (create, join, leave, list), per-player balls, synced strokes and scores, hole timer
 - must also work if: a player joins late, disconnects mid-hole, or has 150 ms lag
 
@@ -18,7 +18,7 @@ Feels instant on your own shots and fair for everyone. Bumping a friend's ball o
 - Reuses Linkbreak's party system and `--lag` testing.
 
 ## Island (`?island=party`)
-A grey hole with a wide green and a narrow bridge, so balls meet and bump.
+A grey terrain hole with a wide green and a narrow land bridge over a chasm, so balls meet and bump.
 
 ## Rules
 - Everyone plays at once; up to 8 players.
@@ -32,7 +32,7 @@ A grey hole with a wide green and a narrow bridge, so balls meet and bump.
 - [ ] timer starts when the first player finishes; penalty applied; scores sync
 - [ ] disconnect mid-hole: the game continues for the others
 - [ ] can't cheat by sending a fake ball position (server ignores it)
-- [ ] features 01–03 tests still pass
+- [ ] features 01–04 tests still pass
 - [ ] owner played it with at least one friend and approved
 
 ## Out of scope

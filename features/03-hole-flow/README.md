@@ -1,4 +1,4 @@
-# Feature 02: Hole flow
+# Feature 03: Hole flow
 
 ## What it is
 A complete single hole: start at the tee, count strokes, sink the ball in the cup, handle water and out of bounds, then show a scorecard.
@@ -7,15 +7,15 @@ A complete single hole: start at the tee, count strokes, sink the ball in the cu
 It's always clear where the hole is and how you're doing. Sinking the ball feels rewarding; falling in water is a small, clear setback, not a confusing reset.
 
 ## Contract
-- needs: `ball`, `shoot` (feature 01)
+- needs: `ball`, `shoot` (feature 01), `terrain`, surfaces and `outOfBounds` (feature 02)
 - gives:
-  - `hole` data format: tee position, cup position, par, ground pieces, water/out-of-bounds zones
+  - `hole` data format: a terrain (feature 02) plus tee position, cup position and par
   - events: `stroke`, `sunk`, `outOfBounds`, `holeEnd`
   - `strokes` per player, scorecard
 - must also work if: the ball rolls over the cup fast (should lip out, not drop in), or stops right on the edge
 
 ## Island (`?island=hole`)
-Two grey test holes: a short straight par 2, and a par 3 with a water pond and an out-of-bounds edge.
+Two grey test holes on terrain: a 60 m par 3 to a raised green with a bunker, and a 150 m par 4 with a valley, a pond and a chasm in front of the green.
 
 ## Rules (from DESIGN.md decisions 6 and 11)
 - Each shot = 1 stroke.
@@ -30,8 +30,8 @@ Two grey test holes: a short straight par 2, and a par 3 with a water pond and a
 - [ ] hole end shows strokes vs par (birdie, par, bogey…) and a scorecard
 - [ ] next hole / retry works
 - [ ] holes are pure data (adding a hole = adding a data file)
-- [ ] feature 01 tests still pass
+- [ ] features 01 and 02 tests still pass
 - [ ] owner played it and approved
 
 ## Out of scope
-Clubs, multiplayer, timer, power-ups, obstacles beyond plain ground, water and walls.
+Clubs, multiplayer, timer, power-ups, special surfaces.

@@ -6,9 +6,13 @@ Statuses: 📝 designed → 🔨 building → ⏳ needs sign-off → ✅ approve
 
 | # | Feature | Status | Island link | Tests | Depends on | Owner notes |
 |---|---|---|---|---|---|---|
-| 01 | Ball and putt | ⏳ needs sign-off | `?island=putt` | 10/10 passed | – | |
-| 02 | Hole flow | 📝 designed | `?island=hole` | – | 01 | |
-| 03 | Clubs | 📝 designed | `?island=clubs` | – | 01, 02 | |
-| 04 | Multiplayer | 📝 designed | `?island=party` | – | 01, 02 | |
-| 05 | Power-ups | 📝 designed (details to decide) | `?island=powerups` | – | 04 | |
-| 06 | Obstacles | 📝 designed (details to decide) | `?island=obstacles` | – | 01 | |
+| 01 | Ball and putt | ✅ approved | `?island=putt` | 10/10 passed | – | Physics approved 2026-11-29. Camera/aim controls get replaced in 04 (always-on mouse look, look = aim, pull mouse back for power). |
+| 02 | Terrain and surfaces | 📝 designed | `?island=terrain` | – | 01 | |
+| 03 | Hole flow | 📝 designed | `?island=hole` | – | 01, 02 | |
+| 04 | Golfer (on foot) | 📝 designed | `?island=golfer` | – | 01–03 | |
+| 05 | Clubs | 📝 designed | `?island=clubs` | – | 01–04 | |
+| 06 | Golf carts | 📝 designed (details to decide) | `?island=carts` | – | 02–04 | |
+| 07 | Multiplayer | 📝 designed | `?island=party` | – | 01–06 | |
+| 08 | Knock-downs | 📝 designed (details to decide) | `?island=brawl` | – | 04, 06, 07 | |
+| 09 | Power-ups | 📝 designed (details to decide) | `?island=powerups` | – | 07 | |
+| 10 | Special surfaces | 📝 designed (details to decide) | `?island=special` | – | 02 | |

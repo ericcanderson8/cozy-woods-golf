@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Golf style board</title>
+<style>body{font-family:system-ui;background:#1b1b1f;color:#eee;margin:24px}h1{font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}figure{margin:0;background:#26262b;border-radius:10px;overflow:hidden}
+img{width:100%;display:block}figcaption{padding:12px 14px;line-height:1.4}b{font-size:1.1em}</style></head><body>
+<h1>Golf: real-golf terrain (decisions 14–16), greybox vs Cozy Woods</h1>
+<p>A 170 m par 4: tee on a hill, fairway valley, rough, two bunkers, a pond, a chasm to carry, and a raised green on a plateau. Same heightfield and surface map in both.</p>
+<div class="grid">
+<figure><img src="renders/course-grey.png"><figcaption><b>Greybox terrain</b>: what feature 02 builds first. Light green = fairway, dark green = rough, tan = sand, blue = water, dark red = chasm.</figcaption></figure>
+<figure><img src="renders/course-woods.png"><figcaption><b>Cozy Woods on terrain</b>: low-poly trees lining the rough, mossy rocks on the chasm rim, lily pads, warm light. (Sky is still a placeholder.)</figcaption></figure>
+</div>
+<h1 style="margin-top:40px">Earlier: mini-golf style exploration (same hole, four looks)</h1>
+<p>Identical layout in every image; only colours, materials, lighting and scenery change. Physics always uses the grey shapes.</p>
+<div class="grid">
+<figure><img src="renders/grey.png"><figcaption><b>Greybox</b>: what gets built and signed off first. Readability colours: green turf, red hazard, yellow interactive, blue water.</figcaption></figure>
+<figure><img src="renders/toy.png"><figcaption><b>Toy Park</b>: candy colours, rounded plastic shapes, bright and playful.</figcaption></figure>
+<figure><img src="renders/woods.png"><figcaption><b>Cozy Woods</b>: low-poly trees, wood rails, mossy rocks, pond with lily pads, warm light (from your pond reference).</figcaption></figure>
+<figure><img src="renders/neon.png"><figcaption><b>Neon Night</b>: dark scene, glowing edges and wireframe trees, arcade feel.</figcaption></figure>
+</div></body></html>

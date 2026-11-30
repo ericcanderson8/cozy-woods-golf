@@ -8,7 +8,7 @@ Built the v2 way (see `../STUDIO-V2.md`): **grey boxes first, one feature at a t
 
 ## The game in a few sentences
 
-Up to 8 friends join an online party and play a course of holes **all at the same time**. Holes range from short, wacky mini-golf holes (ramps, moving obstacles, loops) to longer holes that need a drive, then a chip, then a putt. Balls **bump into each other**, and **power-ups** add chaos. Fewest strokes wins.
+Up to 8 friends join an online party and play a course of **real-looking golf holes, exaggerated for fun**, **all at the same time**. Each player is **a golfer on foot**: hit your ball, then **run (or grab a golf cart) to where it landed** and hit again, while tackling, whacking and ramming each other along the way. The holes have rolling hills, deep valleys, fairway, rough and green, sand bunkers, water, and chasms you have to carry the ball over. A hole takes a drive, then a chip, then a putt. Balls **bump into each other**, **power-ups** add chaos, and points go to both finish order and fewest strokes.
 
 ---
 
@@ -18,26 +18,38 @@ Every overarching decision is recorded here. The owner decides these; agents don
 
 | # | Decision | Choice | Date |
 |---|---|---|---|
-| 1 | Kind of golf | **Mix:** mini-golf holes plus some longer holes (drive, then putt) | 2026-11-29 |
+| 1 | Kind of golf | ~~Mix: mini-golf holes plus some longer holes~~ → **Real golf only** (revised 2026-11-29): open terrain, no rails or mini-golf contraptions; the party chaos comes from bumping balls, power-ups and wild terrain | 2026-11-29 |
 | 2 | Turns | **Everyone plays at once** on the same hole | 2026-11-29 |
-| 3 | Shot controls | **Pull back and release** (slingshot): drag back from the ball, direction and power in one motion | 2026-11-29 |
+| 3 | Shot controls | Revised 2026-11-29: **your view is your aim**: step up to the ball and the camera sits behind it; moving the mouse turns your aim; **hold the left button and pull the mouse back for power, release to hit** (no cursor). Originally: pull back and release (slingshot): drag back from the ball, direction and power in one motion | 2026-11-29 |
 | 4 | Player interaction | **Balls collide**, plus **power-ups** | 2026-11-29 |
-| 5 | Getting the ball in the air | **Club switch:** putter (rolls), wedge (lob), driver (long, low arc); switch with 1/2/3 or scroll | 2026-11-29 |
-| 6 | Scoring and hole end | **Fewest strokes.** The hole ends when everyone has sunk it, or a timer runs out after the first player finishes; unfinished players get a penalty score | 2026-11-29 |
+| 5 | Getting the ball in the air | Revised 2026-11-29: **three clubs, each built for a distance; every club except the putter gets air automatically**: **putter** rolls, up to ~30 m; **chipper** high lob, ~30–80 m (raised greens, over bunkers); **driver** long low arc, ~150–180 m (off the tee, over chasms). Full power = that club's max distance. **The game suggests the club that fits the distance when you step up; switch with 1/2/3 or scroll.** Originally: club switch: putter (rolls), wedge (lob), driver (long, low arc); switch with 1/2/3 or scroll | 2026-11-29 |
+| 6 | Scoring and hole end | ~~Fewest strokes~~ → see decision 20. **Hole end:** The hole ends when everyone has sunk it, or a timer runs out after the first player finishes; unfinished players get a penalty score | 2026-11-29 |
 | 7 | Players and joining | **Up to 8**, online party (create/join from a party list, LAN and online, latency tests), reusing Linkbreak's party system | 2026-11-29 |
 | 8 | Code reuse | **Reuse Linkbreak's networking** (server, parties, lag testing); **write new ball physics** | 2026-11-29 |
 | 9 | Multiplayer physics | **Server runs the real physics + client prediction:** your own shot starts instantly on your screen using the same shared physics code; the server's result wins and the client corrects smoothly if a bump changed things; other balls are shown smoothly, slightly behind | 2026-11-29 |
-| 10 | Camera | **3D orbit around your ball:** drag to orbit, scroll to zoom, a key to fly over the whole hole | 2026-11-29 |
+| 10 | Camera | ~~3D orbit around your ball~~ → **third-person camera behind your golfer** (revised 2026-11-29, decision 17); **the mouse always looks around, no holding a button** (pointer lock, Esc frees the cursor); when addressing the ball it sits behind the golfer for aiming; a key to fly over the whole hole | 2026-11-29 |
 | 11 | Water / out of bounds | **Back to your last spot, +1 stroke** | 2026-11-29 |
 | 12 | Power-up source | **Both:** pick-up boxes on the course, plus better ones for players who are behind | 2026-11-29 |
+| 13 | Art direction | **Cozy Woods:** low-poly trees, wood rails, mossy rocks, ponds with lily pads, flowers, warm sunset light (chosen from the style board in `art/style-explore/`). Made in **Blender** (scripted, exported as `.glb`); art only dresses locked greybox holes, and physics always uses the grey shapes | 2026-11-29 |
+| 14 | Terrain | **Real golf, exaggerated:** recognisable golf (fairways, greens, bunkers, water) but bigger: steep hills, deep valleys, chasms and canyons to carry, elevated greens on cliffs | 2026-11-29 |
+| 15 | Hole length | **Compressed: 40–200 m** (par 3 about 40–80 m, par 5 up to about 200 m); a hole takes 1–3 minutes | 2026-11-29 |
+| 16 | Surfaces | Each plays differently: **fairway, green, rough** (slow, hard to hit out of), **sand bunkers** (ball sinks in, shots lose power), **water and chasms** (out of bounds: last spot +1 stroke), plus **ice, mud and bounce pads** for special holes | 2026-11-29 |
+| 17 | Playing as a golfer | **You are a person on foot**, not just a ball. Hit, then run to your ball and hit again. Taking a shot: **walk up, address the ball, then the same pull-back-and-release** aim from behind your golfer (keeps decision 3 and feature 01's shot) | 2026-11-29 |
+| 18 | Messing with each other | **All four, cartoony knock-downs** (ragdoll for a moment, then get up; nobody is ever out): **tackle/shove** by running into someone, **swing your club** at a nearby player, **hit them with your ball**, and **ram them with a cart** | 2026-11-29 |
+| 19 | Golf carts | **Free carts on the course:** a few parked at each tee and along the way; anyone can drive, others can ride along or steal it; faster than running, but you must get out to hit | 2026-11-29 |
+| 20 | Scoring | **Points for both:** points for finish order on each hole plus points for fewest strokes (exact points table to decide) | 2026-11-29 |
 
 ### Still to decide (owner)
 - Working title.
 - Timer length after the first player finishes (default proposal: 30 s) and the penalty for not finishing (default: par + 3, or strokes + 2, whichever is higher).
-- Which power-ups (decided when feature 05 starts).
-- Which obstacles (decided when feature 06 starts).
+- Points table for decision 20 (e.g. how many points for 1st place vs for each stroke under par).
+- Knock-down rules: how long you're down, any cooldown so one player can't keep someone down forever, and whether you can knock someone over while they're aiming.
+- Running speed vs cart speed vs hole length (200 m on foot is about 30 s of running).
+- Which power-ups (decided when that feature starts).
+- Exact surface tuning (how much slower rough is, how much power sand costs): agents propose, owner judges the feel.
+- Where ice, mud and bounce pads appear (special holes only?).
 - Holes per course, and how many courses.
-- Art style (separate art track, later).
+- Art details within Cozy Woods (full asset kit comes after a few holes are locked).
 
 ---
 
@@ -45,9 +57,10 @@ Every overarching decision is recorded here. The owner decides these; agents don
 
 - **Shared physics module:** one ball-physics file used by both the server and the browser, running at a fixed time step so both get the same result. This is what makes prediction work (decision 9), so it's built this way from feature 01, even though multiplayer comes later.
 - **Stack:** three.js in the browser, Node server with WebSocket on one port (reusing Linkbreak's `server.js` party code), Playwright for tests with real mouse input.
-- **Modules:** each feature lives in its own folder and plugs into the core through hooks; holes are data (lists of pieces and positions), not code.
-- **Greybox colours** (readability from day one): green = fairway/green, white = cup and tee, blue = water, red = out of bounds / hazard, yellow = interactive (power-up box, launcher), grey = walls and obstacles.
-- **Scale:** 1 unit = 1 metre. Ball diameter 0.1 m (bigger than real golf, so it reads on screen); cup diameter 0.25 m.
+- **Modules:** each feature lives in its own folder and plugs into the core through hooks; holes are data (terrain + surface map + tee, cup and hazards), not code.
+- **Terrain:** hole ground is a **heightfield** (a grid of heights, like a landscape) with a **surface map** saying which grass or sand is where. The physics supports heightfields from feature 02 on; box shapes remain for cliffs, bridges and special pieces.
+- **Greybox colours** (readability from day one): light green = green, mid green = fairway, dark green = rough, tan = sand, blue = water, black/red = chasm and out of bounds, white = cup and tee, light blue = ice, brown = mud, yellow = interactive (power-up box, bounce pad), grey = rock and cliffs.
+- **Scale:** 1 unit = 1 metre. Ball diameter 0.1 m (bigger than real golf, so it reads on screen); cup diameter 0.25 m. On 200 m holes the ball needs a visible trail and a marker so it can always be found.
 
 ---
 
@@ -55,11 +68,15 @@ Every overarching decision is recorded here. The owner decides these; agents don
 
 Smallest first; each must be signed off before the next one builds on it. Status lives in `FEATURES.md`.
 
-1. **Ball and putt:** physics, pull-back shot, orbit camera, one grey test hole. Solo.
-2. **Hole flow:** tee, cup, stroke count, out of bounds, hole end, scorecard. Solo.
-3. **Clubs:** putter, wedge, driver; air shots. Solo.
-4. **Multiplayer:** party of up to 8, server physics + prediction, everyone at once, ball collisions, hole timer.
-5. **Power-ups:** pick-up boxes and catch-up power-ups.
-6. **Obstacles:** a kit of course pieces (ramps, moving blockers, loops, launchers, water, and so on).
+1. **Ball and putt:** physics, pull-back shot, orbit camera, one grey test area. Solo. (Started before decisions 14–16; its box-based test area is fine as a physics test.)
+2. **Terrain and surfaces:** heightfield hills and valleys, fairway / green / rough / sand, water and chasms. Solo.
+3. **Hole flow:** tee, cup, stroke count, out of bounds, hole end, scorecard. Solo.
+4. **Golfer:** a character that walks and runs on the terrain, third-person camera, walk up to your ball, address it and shoot. Solo.
+5. **Clubs:** putter, wedge, driver; air shots to carry chasms. Solo.
+6. **Golf carts:** drive, get in and out, ride along. Solo first.
+7. **Multiplayer:** party of up to 8, server physics + prediction for balls, golfers and carts, everyone at once, ball collisions, hole timer, scoring.
+8. **Knock-downs:** tackle, club whack, ball hit, cart ram, ragdoll and get up.
+9. **Power-ups:** pick-up boxes and catch-up power-ups.
+10. **Special surfaces:** ice, mud, bounce pads.
 
 Then: courses (level builder), then the art track.

@@ -1,26 +1,27 @@
-# Feature 03: Clubs
+# Feature 05: Clubs
 
 ## What it is
 Three clubs: putter (rolls along the ground), wedge (high lob, short), driver (long, low arc). Switch with 1/2/3 or the scroll wheel.
 
 ## Player experience
-Longer holes become a real decision: drive far, then chip close, then putt. Air shots should be readable: you can see roughly where the ball will land before you shoot.
+Every hole becomes a decision: drive far down the valley, carry the chasm, chip onto the raised green, then putt. Air shots should be readable: you can see roughly where the ball will land before you shoot.
 
 ## Contract
-- needs: `ball`, `shoot`, `hole` (features 01, 02)
+- needs: `ball`, `shoot` (01), `terrain` and surfaces (02), `hole` (03), golfer (04)
 - gives: `club` per player; `shoot(direction, power, club)`
 - must also work if: an air shot hits a wall mid-flight, lands on a slope, or lands in water
 
 ## Island (`?island=clubs`)
-A long grey range with distance markers, a raised green, a wall to chip over, and water to carry.
+A 200 m grey driving range on terrain with distance markers, a chasm to carry, a raised green on a plateau, and bunkers.
 
 ## Done when
 - [ ] 1/2/3 and scroll switch clubs; the current club is clearly shown
-- [ ] putter rolls; wedge lobs high and short; driver flies long and low
+- [ ] three clubs (decision 5): putter rolls up to ~30 m; chipper lobs high ~30–80 m; driver flies long and low ~150–180 m; full power = the club's max distance; non-putters get air automatically
+- [ ] on stepping up, the game pre-selects the club that fits the distance to the hole; 1/2/3 or scroll switches; the current club is shown on screen
 - [ ] aim preview shows the expected landing area for air shots
 - [ ] ball bounces and rolls after landing, depending on surface and angle
 - [ ] air shots stay deterministic (same shot = same result)
-- [ ] features 01 and 02 tests still pass
+- [ ] features 01–03 tests still pass
 - [ ] owner played it and approved
 
 ## Out of scope

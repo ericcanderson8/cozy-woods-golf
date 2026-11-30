@@ -1,4 +1,4 @@
-# Feature 05: Power-ups
+# Feature 09: Power-ups
 
 ## What it is
 Power-ups that add chaos: pick-up boxes on the course, plus better power-ups for players who are behind (DESIGN.md decision 12).
@@ -15,7 +15,7 @@ Power-ups that add chaos: pick-up boxes on the course, plus better power-ups for
 - Bouncy ball
 
 ## Contract (draft)
-- needs: multiplayer (feature 04), ball and shot (01)
+- needs: multiplayer (feature 07), ball and shot (01)
 - gives: `powerUp` held per player, `usePowerUp()`, pick-up boxes as a course piece
 
 ## Done when (draft)
