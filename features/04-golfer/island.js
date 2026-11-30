@@ -216,8 +216,18 @@ export default async function mount(app) {
 
   // ---- input
   const MOVE = { w: 1, a: 1, s: 1, d: 1, arrowup: 1, arrowdown: 1, arrowleft: 1, arrowright: 1 };
+  // shot camera (owner decision 2026-11-30): after a shot the camera follows the ball until it stops,
+  // then glides back behind the golfer, facing the ball. Any movement key (or E, V, R, N) returns at once.
+  let ballCam = false, ballRestT = 0;
+  const endBallCam = () => {
+    if (!ballCam) return;
+    ballCam = false;
+    const b = flow.ball.position;
+    cam.yaw = Math.atan2(gCur.x - b.x, gCur.z - b.z); // behind the golfer, looking toward the ball
+  };
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    if (MOVE[k] || k === 'e' || k === 'v' || k === 'r' || k === 'n') endBallCam();
     if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
     keys.add(k === ' ' ? 'space' : k);
     if (e.repeat) return;
@@ -344,6 +354,7 @@ export default async function mount(app) {
       for (const ev of golfer.events) {
         if (ev.type === 'impact') {
           const ok = gc.shoot(ev.dir, ev.power);
+          if (ok) { ballCam = true; ballRestT = 0; cam.shotYaw = ev.aimYaw; }
           log.push({ type: 'impact', power: ev.power, aimYaw: ev.aimYaw, club: gc.current.id, launched: ok, ballMoving: !flow.ball.atRest });
         } else if (ev.type === 'swingEnd') {
           cam.mode = 'follow'; cam.yaw = golfer.aimYaw; cam.pitch = Math.max(cam.pitch, 0.22);
@@ -372,8 +383,14 @@ export default async function mount(app) {
     gc.update(golfer.state === 'addressing' && !flyover ? { pulling, power: golfer.power, aimYaw: golfer.aimYaw } : null);
     gc.trail(bRender, !flow.ball.atRest && flow.status === 'playing');
 
-    cam.mode = flyover ? 'flyover' : golfer.state === 'addressing' || golfer.state === 'swinging' ? 'address' : 'follow';
-    cam.update(dt, gRender, golfer.ball, golfer.aimYaw);
+    if (ballCam) {
+      if (flow.status !== 'playing' && flow.status !== 'sunk') endBallCam();
+      else if (flow.ball.atRest) { ballRestT += dt; if (ballRestT > 0.8) endBallCam(); } // hold a moment, then return
+      else ballRestT = 0;
+    }
+    const swingCam = golfer.state === 'addressing' || (golfer.state === 'swinging' && !ballCam);
+    cam.mode = flyover ? 'flyover' : swingCam ? 'address' : ballCam ? 'ball' : 'follow';
+    cam.update(dt, gRender, golfer.ball, golfer.aimYaw, bRender);
     app.sun.position.set(gRender.x - 12, gRender.y + 30, gRender.z + 14);
     app.sun.target.position.copy(gRender);
 
