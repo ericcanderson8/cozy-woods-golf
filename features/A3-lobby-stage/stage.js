@@ -15,6 +15,8 @@ export const SLOTS = [
   { x: 0, z: 1.2 }, { x: -1.7, z: -0.6 }, { x: 1.7, z: -0.6 }, { x: 3.2, z: -1.6 },
   { x: -2.3, z: -3.6, s: 0.92 }, { x: -0.75, z: -4.0, s: 0.92 }, { x: 0.8, z: -4.0, s: 0.92 }, { x: 2.35, z: -3.6, s: 0.92 },
 ];
+// top of the tallest golfer (the hat), in model units over the pad: where the name tags start
+const HEAD_Y = 1.66;
 const CAM = { pos: [0.2, 2.1, 9.6], look: [0.35, 0.72, -1], fov: 30 };
 export const BG_URL = new URL('./lobby-bg.jpg', import.meta.url).href;
 
@@ -176,7 +178,7 @@ export function createStage({ art = true } = {}) {
     nF++; if (now - tF >= 500) { fps = (nF * 1000) / (now - tF); nF = 0; tF = now; }
     anchors = S.map((s) => {
       const top = PAD_H * s.s;
-      return { head: toScreen(s.x, top + 1.86 * s.s, s.z), pad: toScreen(s.x, top, s.z), visible: s.pad.visible, scale: s.s };
+      return { head: toScreen(s.x, top + HEAD_Y * s.s, s.z), pad: toScreen(s.x, top, s.z), visible: s.pad.visible, scale: s.s };
     });
     for (const f of frameCbs) f(anchors);
     raf = requestAnimationFrame(frame);
@@ -198,14 +200,19 @@ export function createStage({ art = true } = {}) {
   };
 }
 
-// Places the DOM name tags / "+" markers on the anchors every frame. Front-row tags sit just above the heads; a
-// back-row tag that would collide with a front-row one is lifted above it, a tag under a panel slides out from
-// under it, and an empty-slot marker that falls under a panel is hidden.
+// Places the DOM name tags / "+" markers on the anchors every frame. Every name tag always spans its own golfer's head
+// (so nobody reads the wrong name over a golfer): each tag looks for the lowest free spot above its golfer's head,
+// sliding sideways only as far as it still covers that head, then stepping up a level. Front-row tags go first (you
+// first), then the back row, which then stacks over or between the front tags. A tag with no free spot is hidden if
+// its golfer is under a panel or the `overlay` panel (the party board) is open; an empty-slot marker under a panel too.
 const hit = (a, b, pad = 4) => a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
-export function placeLabels(root, A, { avoid = '', plusLift = 0.32, gap = 10, minTop = 0 } = {}) {
+const inside = (pt, r) => pt.x >= r.left && pt.x <= r.right && pt.y >= r.top && pt.y <= r.bottom;
+const DX = [0, -0.12, 0.12, -0.24, 0.24, -0.36, 0.36, -0.46, 0.46];
+export function placeLabels(root, A, { avoid = '', overlay = '', plusLift = 0.32, gap = 10, minTop = 0 } = {}) {
   if (!A || !A.length) return;
   const panels = avoid ? [...root.querySelectorAll(avoid)].filter((p) => p.offsetParent !== null).map((p) => p.getBoundingClientRect()) : [];
-  const fronts = [], backs = [];
+  const overlayOpen = !!overlay && [...root.querySelectorAll(overlay)].some((p) => p.offsetParent !== null);
+  const tags = [];
   root.querySelectorAll('[data-slot]').forEach((el) => {
     const i = +el.dataset.slot, a = A[i]; if (!a) return;
     if (el.classList.contains('plus')) {
@@ -215,48 +222,33 @@ export function placeLabels(root, A, { avoid = '', plusLift = 0.32, gap = 10, mi
       el.style.visibility = panels.some((p) => hit(r, p, 0)) ? 'hidden' : '';
       return;
     }
-    (i >= 4 ? backs : fronts).push({ el, a });
+    tags.push({ el, a, i });
   });
+  tags.sort((p, q) => (p.i >= 4) - (q.i >= 4) || p.i - q.i); // front row first, you first
   const rects = [];
-  const nudge = (x, y, w, h) => {
-    for (const p of panels) {
-      const r = { left: x - w / 2, right: x + w / 2, top: y - h, bottom: y };
-      if (hit(r, p, 6)) x = x > (p.left + p.right) / 2 ? p.right + 8 + w / 2 : p.left - 8 - w / 2;
-    }
-    return Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, x));
+  const box = (x, y, w, h) => ({ left: x - w / 2, right: x + w / 2, top: y - h, bottom: y });
+  const free = (x, y, w, h) => {
+    const r = box(x, y, w, h);
+    return r.left >= 4 && r.right <= innerWidth - 4 && r.top >= minTop && !rects.some((q) => hit(r, q)) && !panels.some((p) => hit(r, p, 6));
   };
-  const lift = (x, y, w, h) => {
-    for (let k = 0; k < 6; k++) {
-      const r = { left: x - w / 2, right: x + w / 2, top: y - h, bottom: y };
-      const c = rects.find((q) => hit(r, q)); if (!c) break;
-      y = c.top - 4;
-    }
-    return y;
-  };
-  const put = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; rects.push({ left: x - w / 2, right: x + w / 2, top: y - h, bottom: y }); };
-  for (const { el, a } of fronts) {
-    const w = el.offsetWidth, h = el.offsetHeight;
-    const y0 = Math.max(minTop + h, a.head.y - gap), x = nudge(a.head.x, y0, w, h);
-    put(el, x, lift(x, y0, w, h), w, h);
-  }
-  // back row: just over the head if free; else lifted over the front tags; if that would reach the top bar, slide
-  // sideways at a lower level instead (the tag then sits beside the front-row tag, still over its own golfer's side)
-  const free = (x, y, w, h) => { const r = { left: x - w / 2, right: x + w / 2, top: y - h, bottom: y }; return !rects.some((q) => hit(r, q)) && !panels.some((p) => hit(r, p, 2)); };
-  for (const { el, a } of backs) {
-    const w = el.offsetWidth, h = el.offsetHeight, x0 = nudge(a.head.x, a.head.y, w, h), y0 = a.head.y - gap * 0.6;
-    let x = x0, y = lift(x0, y0, w, h);
-    if (y - h < minTop || !free(x, y, w, h)) {
-      let best = null;
-      const levels = []; for (let yy = y0; yy - h > minTop; yy -= h / 3) levels.push(yy); levels.push(minTop + h);
-      for (const yy of levels) {
-        if (best) break;
-        for (const dx of [0, -0.35, 0.35, -0.7, 0.7, -1, 1, -1.4, 1.4, -1.8, 1.8, -2.3, 2.3]) {
-          const xx = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, x0 + dx * w));
-          if (free(xx, yy, w, h)) { best = [xx, yy]; break; }
-        }
+  const put = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.visibility = ''; rects.push(box(x, y, w, h)); };
+  for (const { el, a, i } of tags) {
+    const w = el.offsetWidth, h = el.offsetHeight, hx = a.head.x;
+    const y0 = Math.max(minTop + h, a.head.y - (i >= 4 ? gap * 0.6 : gap));
+    const step = Math.max(3, h / 6);
+    let best = null;
+    for (let y = y0; !best && y - h >= minTop - 0.5; y -= step) {
+      for (const d of DX) {
+        // keep the head inside the tag: slide at most to within a few px of the tag's edge (and stay on screen)
+        const x = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, hx + d * w));
+        if (Math.abs(x - hx) > w / 2 - 4) continue;
+        if (free(x, y, w, h)) { best = [x, y]; break; }
       }
-      [x, y] = best || [x0, Math.max(minTop + h, y)];
     }
-    put(el, x, y, w, h);
+    if (best) { put(el, best[0], best[1], w, h); continue; }
+    // no free spot over its golfer: if the golfer is under a panel, or a passing overlay (the party board) has taken
+    // the room, the tag hides until there is room again rather than sit on another golfer's tag
+    if (panels.some((p) => inside(a.head, p)) || overlayOpen) { el.style.visibility = 'hidden'; el.style.left = '-999px'; continue; }
+    put(el, Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, hx)), y0, w, h); // last resort: over its head
   }
 }

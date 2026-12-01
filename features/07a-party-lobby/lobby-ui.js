@@ -18,7 +18,7 @@ const CSS = `
 #pl .wbtn:hover:not(:disabled) { color: #fff; filter: brightness(1.12); }
 #pl .wbtn.sm { font-size: ${U(13)}; padding: ${U(5)} ${U(11)}; }
 #pl .wbtn:disabled { opacity: .45; cursor: default; }
-#pl .tab.on { background: linear-gradient(180deg,#fffbe9,var(--tr-cream)); color: var(--tr-ink); text-shadow: none; box-shadow: 0 ${U(3)} 0 #b9a77e; }
+#pl .tab.on, #pl .tab.on:hover:not(:disabled) { background: linear-gradient(180deg,#fffbe9,var(--tr-cream)); color: var(--tr-ink); text-shadow: none; box-shadow: 0 ${U(3)} 0 #b9a77e; }
 #pl input.paper { border: 0; border-radius: ${U(7)}; padding: ${U(7)} ${U(10)}; font: ${U(18)} var(--tr-hand); width: ${U(190)};
   background: var(--tr-paper); color: var(--tr-ink); box-shadow: inset 0 2px 3px rgba(0,0,0,.25); }
 #pl input.num { width: ${U(64)}; font-family: var(--tr-sign); font-size: ${U(15)}; }
@@ -136,7 +136,7 @@ const CSS = `
 const CHAR_NAMES = { rambler: 'The Rambler', puddle: 'Puddle', pro: 'The Pro', brock: 'Brock' };
 const PANELS = '.board, .devp:not([hidden]), .modeboard, .locker, .topbar';
 // tags stay under the top bar plank
-const labelOpts = () => { const t = document.querySelector('#pl .topbar'); return { avoid: PANELS, minTop: t ? t.getBoundingClientRect().bottom + 4 : 0 }; };
+const labelOpts = () => { const t = document.querySelector('#pl .topbar'); return { avoid: PANELS, overlay: '.board', minTop: t ? t.getBoundingClientRect().bottom + 4 : 0 }; };
 
 export function mountLobbyUI(hud, net, { onChange, onGameStart, stage = null, dev = false } = {}) {
   const S = net.state;
