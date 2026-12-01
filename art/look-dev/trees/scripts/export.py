@@ -1,4 +1,4 @@
-# Builds all nine trees, writes stats.json (tris, draw materials, alpha), and exports the broadleaf of each
+# Builds all twelve trees, writes stats.json (tris, draw materials, alpha), and exports the broadleaf of each (options 1-4)
 # option as exports/tree-<n>.glb (+Y up, textures embedded). Run: Blender -b --python export.py
 import bpy, sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -12,7 +12,7 @@ stats = {'0': {}}
 for kind, fn in (('round', C.tree_round), ('autumn', C.tree_autumn), ('pine', C.tree_pine)):
     ob = fn(); stats['0'][kind] = dict(tris=C.tris(ob), materials=len(ob.data.materials), alpha=False)
     bpy.data.objects.remove(ob, do_unlink=True)
-for opt in (1, 2, 3):
+for opt in (1, 2, 3, 4):
     stats[str(opt)] = {}
     for kind in TR.KINDS:
         ob = TR.build(opt, kind, seeds[kind])
