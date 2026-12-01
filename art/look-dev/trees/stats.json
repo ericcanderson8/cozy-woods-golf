@@ -1,0 +1,134 @@
+{
+ "0": {
+  "round": {
+   "tris": 352,
+   "materials": 4,
+   "alpha": false
+  },
+  "autumn": {
+   "tris": 428,
+   "materials": 3,
+   "alpha": false
+  },
+  "pine": {
+   "tris": 88,
+   "materials": 3,
+   "alpha": false
+  }
+ },
+ "1": {
+  "round": {
+   "tris": 1392,
+   "materials": 4,
+   "alpha": false,
+   "height": 6.0,
+   "width": 5.01,
+   "mats": [
+    "cw_bark",
+    "cw_leaf_dk",
+    "cw_leaf",
+    "cw_leaf_lt"
+   ],
+   "glb": "tree-1.glb",
+   "glb_kb": 121
+  },
+  "autumn": {
+   "tris": 1200,
+   "materials": 3,
+   "alpha": false,
+   "height": 6.4,
+   "width": 4.99,
+   "mats": [
+    "cw_birch",
+    "cw_leaf_rust",
+    "cw_leaf_gold"
+   ]
+  },
+  "pine": {
+   "tris": 1304,
+   "materials": 3,
+   "alpha": false,
+   "height": 6.6,
+   "width": 5.81,
+   "mats": [
+    "cw_bark_dk",
+    "cw_pine",
+    "cw_pine_lt"
+   ]
+  }
+ },
+ "2": {
+  "round": {
+   "tris": 32334,
+   "materials": 2,
+   "alpha": true,
+   "height": 6.0,
+   "width": 5.44,
+   "mats": [
+    "o2_bark",
+    "o2_leaf"
+   ],
+   "glb": "tree-2.glb",
+   "glb_kb": 1706
+  },
+  "autumn": {
+   "tris": 18794,
+   "materials": 2,
+   "alpha": true,
+   "height": 6.4,
+   "width": 5.48,
+   "mats": [
+    "o2_birch",
+    "o2_leaf"
+   ]
+  },
+  "pine": {
+   "tris": 18842,
+   "materials": 2,
+   "alpha": true,
+   "height": 6.6,
+   "width": 4.81,
+   "mats": [
+    "o2_bark",
+    "o2_needle"
+   ]
+  }
+ },
+ "3": {
+  "round": {
+   "tris": 222880,
+   "materials": 2,
+   "alpha": true,
+   "height": 6.0,
+   "width": 6.04,
+   "mats": [
+    "o3_bark",
+    "o3_leaf"
+   ],
+   "glb": "tree-3.glb",
+   "glb_kb": 13915
+  },
+  "autumn": {
+   "tris": 207580,
+   "materials": 2,
+   "alpha": true,
+   "height": 6.4,
+   "width": 4.87,
+   "mats": [
+    "o3_birch",
+    "o3_leaf"
+   ]
+  },
+  "pine": {
+   "tris": 139008,
+   "materials": 2,
+   "alpha": true,
+   "height": 6.6,
+   "width": 5.37,
+   "mats": [
+    "o3_bark",
+    "o3_needle"
+   ]
+  }
+ }
+}

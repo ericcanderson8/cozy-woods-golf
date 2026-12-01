@@ -55,12 +55,16 @@ function buildSky(lite) {
   return sky;
 }
 
+let appRef = null; // for compiling grass shaders at load
 export function enable(app) {
+  appRef = app;
   const { scene, sun, camera } = app;
   const quality = detectQuality(app.renderer);
   art.quality = quality;
   if (quality.lite) {
     GRASS.FAR = 26; GRASS.NEAR = 8; GRASS.DENSITY = 3;
+    // grass band 2 (blade clumps) sparser and shorter-reaching; band 3 (ground speckle) starts nearer to match
+    Object.assign(GRASS, { MID_IN0: 12, MID_IN1: 22, MID_NEAR: 35, MID_FAR: 60, MID_DENSITY: 0.5 });
     // software rendering is paid per pixel: draw at 0.6 resolution (the canvas is scaled up by the page)
     app.renderer.setPixelRatio(Math.min(app.renderer.getPixelRatio(), 0.6));
     app.renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -110,7 +114,7 @@ export function enable(app) {
       if (h.scenery && h.scenery.update) h.scenery.update(camera);
     }
   });
-  app.expose('art', { on: true, quality, state, sky, get holes() { return holes.map((h) => ({ name: h.hole.name, dressed: h.dressed, grass: h.grass && h.grass.stats, scenery: h.scenery && h.scenery.counts })); } });
+  app.expose('art', { on: true, quality, state, sky, grass: GRASS, get holes() { return holes.map((h) => ({ name: h.hole.name, dressed: h.dressed, grass: h.grass && h.grass.stats, scenery: h.scenery && h.scenery.counts })); } });
   return layer;
 }
 
@@ -127,7 +131,8 @@ async function dress(group, hole, flow, holes) {
   if (terrain) {
     const tex = bakeColourMap(hole, look);
     if (art.quality && art.quality.lite) { tex.anisotropy = 1; tex.minFilter = THREE.LinearMipmapNearestFilter; } // software renderer: cheaper sampling
-    terrain.material = terrainMaterial(tex, cup ? [{ x: cup.x, z: cup.z, r: CUP_CUT }] : []);
+    // far grass (band 3) fades in as the blade clumps (band 2) thin out
+    terrain.material = terrainMaterial(tex, cup ? [{ x: cup.x, z: cup.z, r: CUP_CUT }] : [], { farGrass: [GRASS.MID_NEAR - 15, GRASS.MID_FAR + 5] });
   }
   const hide = (name) => group.traverse((o) => { if (o.name === name) o.visible = false; });
   // ---- water, rocks / cliffs (box pieces), tee markers
@@ -178,4 +183,6 @@ async function dress(group, hole, flow, holes) {
   }
   const grass = await buildGrass(hole, look, heightAt);
   group.add(grass.group); entry.grass = grass;
+  // compile the grass shaders (both bands) and the terrain's now, not mid-swing when a band first comes into view
+  if (appRef) { grass.precompile(appRef.renderer, appRef.camera, appRef.scene); grass.update(appRef.camera, appRef.camera.position); }
 }

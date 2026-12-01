@@ -4,6 +4,9 @@
 // physics grid and only corners and stair-steps round off (drawn edge within ~20 cm of the physics edge).
 // On top: mowing stripes along the line of play, soft patches, a fringe ring round greens, a first cut at the
 // fairway edge, darker sand toward its soil lip. Visual only: the physics keeps reading the grid.
+// Far grass (A1b, grass band 3): a second small map marks the rough (not its fringe ring or bunker lips); the
+// terrain shader darkens and speckles those parts with distance, so rough past the blade clumps still reads as
+// long grass. Fairway stripes and every other surface are untouched.
 import * as THREE from 'three';
 
 export const PAL = {
@@ -134,23 +137,78 @@ export function bakeColourMap(hole, look) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.userData = { ppm };
+  tex.userData = { ppm, roughMask: roughMask(hole, look) };
+  return tex;
+}
+
+// rough mask for the far-grass speckle: 1 on rough (same rules as the colour map: not the fringe ring, not a lip), 2 px/m
+function roughMask(hole, look) {
+  const t = hole.terrain, [nx, nz] = t.size, s = t.spacing, [x0, z0] = t.origin;
+  const W = nx * s, D = nz * s, ppm = Math.min(2, 2048 / Math.max(W, D));
+  const cw = Math.round(W * ppm), chh = Math.round(D * ppm);
+  const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = chh;
+  const g = canvas.getContext('2d'); const img = g.createImageData(cw, chh); const px = img.data;
+  const zero = () => 0, fG = look.F.green || zero, fS = look.F.sand || zero;
+  for (let py = 0; py < chh; py++) for (let pxi = 0; pxi < cw; pxi++) {
+    const x = x0 + (pxi + 0.5) / ppm, z = z0 + (py + 0.5) / ppm;
+    const v = look.at(x, z) === 'rough' && fG(x, z) <= 0.2 && fS(x, z) <= 0.45 ? 255 : 0;
+    const k = (py * cw + pxi) * 4; px[k] = v; px[k + 1] = v; px[k + 2] = v; px[k + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.flipY = false; tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
   return tex;
 }
 
 // A terrain material using the colour map, with holes cut at the cups (the kit cup sits in the hole).
-export function terrainMaterial(tex, cups = []) {
+// farGrass: [start, full] metres from the camera for the rough's far-grass speckle (grass band 3); null = off
+export function terrainMaterial(tex, cups = [], { farGrass = [45, 105] } = {}) {
   const mat = new THREE.MeshLambertMaterial({ map: tex });
   const cupVec = cups.slice(0, 4).map((c) => new THREE.Vector4(c.x, c.z, c.r, 1));
   while (cupVec.length < 4) cupVec.push(new THREE.Vector4(0, 0, 0, 0));
   mat.userData.cups = cupVec;
+  const mask = farGrass && tex.userData && tex.userData.roughMask;
+  const farU = { value: new THREE.Vector2(...(farGrass || [0, 0])) };
+  if (mask) mat.userData.farGrass = farU; // [start, full] m, live (tests and tuning)
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uCups = { value: cupVec };
+    if (mask) {
+      sh.defines = { ...(sh.defines || {}), ART_FAR_GRASS: 1 };
+      sh.uniforms.uRoughMask = { value: mask };
+      sh.uniforms.uFarGrass = farU;
+    }
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vArtWorld;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvArtWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vArtWorld;\nuniform vec4 uCups[4];')
-      .replace('void main() {', 'void main() {\n  for (int i = 0; i < 4; i++) { if (uCups[i].w > 0.5 && distance(vArtWorld.xz, uCups[i].xy) < uCups[i].z) discard; }');
+      .replace('void main() {', 'void main() {\n  for (int i = 0; i < 4; i++) { if (uCups[i].w > 0.5 && distance(vArtWorld.xz, uCups[i].xy) < uCups[i].z) discard; }')
+      .replace('#include <common>', `#include <common>
+#ifdef ART_FAR_GRASS
+uniform sampler2D uRoughMask;
+uniform vec2 uFarGrass;
+float artH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float artN(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(artH(i), artH(i + vec2(1, 0)), u.x), mix(artH(i + vec2(0, 1)), artH(i + vec2(1, 1)), u.x), u.y); }
+#endif`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef ART_FAR_GRASS
+  {
+    float artFar = texture2D(uRoughMask, vMapUv).r * smoothstep(uFarGrass.x, uFarGrass.y, distance(vArtWorld.xz, cameraPosition.xz));
+    if (artFar > 0.002) {
+      vec2 wp = vArtWorld.xz;
+      float fw = length(fwidth(wp));                       // metres per pixel here
+      // two octaves of speckle (clumps ~0.6 m and ~0.25 m); each fades to its mean once it is smaller than a few px
+      float a1 = 1.0 - smoothstep(0.12, 0.45, fw), a2 = 1.0 - smoothstep(0.05, 0.18, fw);
+      float n = 0.5 + (artN(wp * 1.7) - 0.5) * a1 * 0.9 + (artN(wp * 4.1 + 17.0) - 0.5) * a2 * 0.7;
+      n += (artN(wp * vec2(0.35, 0.9) + 3.0) - 0.5) * 0.35;  // long soft streaks, visible at any distance
+      vec3 base = diffuseColor.rgb;
+      vec3 g = base * 0.96;                                   // overall about as light as the near rough
+      g = mix(g, base * 0.8, smoothstep(0.55, 0.85, n));      // shaded hollows between clumps
+      g = mix(g, base * vec3(1.14, 1.2, 0.92), smoothstep(0.45, 0.15, n) * 0.7);  // sunlit blade tips
+      diffuseColor.rgb = mix(base, g, artFar);
+    }
+  }
+#endif`);
   };
-  mat.customProgramCacheKey = () => 'art-terrain';
+  mat.customProgramCacheKey = () => (mask ? 'art-terrain-fg' : 'art-terrain');
   return mat;
 }

@@ -186,6 +186,25 @@ for (const hole of HOLES) {
   const lipRun = results2.find((x) => x.hole === 'QA hole 3' && x.off === 0.06 && x.lip && x.arrive > 2.5);
   if (lipRun) check('cup', lipRun.status === 'playing' && lipRun.d > HOLE_TUNING.cupRadius, `lip-out on the QA green at ${f2(lipRun.arrive)} m/s: ball comes out and stops ${f2(lipRun.d)} m from the cup, still in play`);
   else check('cup', false, 'no lip-out run found on the QA green at 0.06 m off');
+  // owner 2026-12-01: "is it possible to make the ball in the hole with a chipper or drive because i haven't been able to".
+  // A ball coming down from the air onto the cup must drop in (it used to bounce off the ground over the hole);
+  // one landing just short must not.
+  {
+    const dunk = (vx, vy, h, short = 0) => {
+      const f = createHoleFlow(QA_HOLE), [cx, cz] = QA_HOLE.cup, gy = f.sim.heightAt(cx, cz);
+      const t = (-vy + Math.sqrt(vy * vy + 2 * 9.81 * h)) / 9.81; // fall time with vy m/s downward (no drag)
+      f.place([cx - vx * t - short, gy + BALL_RADIUS + h, cz]);
+      Object.assign(f.ball.velocity, { x: vx, y: -vy, z: 0 }); f.ball.atRest = false;
+      let touch = null;
+      for (let k = 0; k < 120 * 12 && f.status === 'playing' && !f.ball.atRest; k++) { f.step(); if (touch == null && f.ball.position.y < gy + BALL_RADIUS + 0.03) touch = Math.hypot(f.ball.position.x - cx, f.ball.position.z - cz); }
+      return { status: f.status, touch };
+    };
+    const ins = [[1.5, 5, 2], [3, 6, 2], [5, 7, 3], [6.5, 5, 1.5]].map(([vx, vy, h]) => ({ vx, ...dunk(vx, vy, h) }));
+    const okIn = ins.every((r) => r.status === 'sunk');
+    check('cup', okIn, `chips and drives can go in: balls coming down onto the cup at ${ins.map((r) => `${r.vx} m/s (${r.status}${r.touch != null ? ', touched ' + f2(r.touch) + ' m out' : ''})`).join(', ')} all drop in`);
+    const shortR = dunk(3, 6, 2, 0.6);
+    check('cup', shortR.status !== 'sunk' || shortR.touch > HOLE_TUNING.cupRadius, `a ball landing 0.6 m short of the cup at 3 m/s does not drop in on landing (${shortR.status}, first touch ${shortR.touch == null ? '-' : f2(shortR.touch)} m out)`);
+  }
 }
 // ---- stops right on the edge
 {
