@@ -79,10 +79,12 @@ export function mountPlayHud(app, S, { backToLobby }) {
   function firstIn(name) { lead = name; leadHole = S.holeIndex; }
   function tagFor(p) {
     let t = tags.get(p.id);
-    if (!t) { t = document.createElement('div'); t.className = 'mp-tag tr-tag'; el.tags.appendChild(t); tags.set(p.id, t); }
+    if (!t) { t = document.createElement('div'); t.className = 'mp-tag tr-tag'; t.dataset.id = p.id; el.tags.appendChild(t); tags.set(p.id, t); }
     t.dataset.id = p.id;
     return t;
   }
+  // just above this character's head (owner 2026-12-01: 2.15 m floated far above the shorter characters)
+  const tagY = (p) => (p.golfer && p.golfer.userData.height ? p.golfer.userData.height : 1.85) + 0.3;
   function untag(p) { const t = tags.get(p.id); if (t) { t.remove(); tags.delete(p.id); } }
 
   // best (lowest) strokes in a list, circled on the card; null when nobody has a score yet
@@ -165,20 +167,23 @@ export function mountPlayHud(app, S, { backToLobby }) {
       const html = `<h3><span>Hole ${S.holeIndex + 1}</span><span>pts</span></h3><table id="mp-mini-table">${rows}</table>`;
       if (html !== miniKey) { miniKey = html; el.mini.innerHTML = html; }
     }
-    // name tags over every golfer: small planks in the player's colour
+    // name tags over the OTHER golfers: small planks in the player's colour
+    // owner 2026-12-01: no tag over your own golfer; tags must not wobble when the camera turns, so project with
+    // this frame's camera (its matrices are otherwise only refreshed at render time, one frame late)
     const W = app.canvas.clientWidth, H = app.canvas.clientHeight;
+    app.camera.updateMatrixWorld();
     for (const p of S.players.values()) {
       const t = tags.get(p.id); if (!t) continue;
       const pos = p.golferPos;
-      if (!pos || !p.golfer || !p.golfer.visible || final) { t.style.display = 'none'; continue; }
-      v3.set(pos.x, pos.y + 2.15, pos.z).project(app.camera);
+      if (p.id === S.me || !pos || !p.golfer || !p.golfer.visible || final) { t.style.display = 'none'; continue; }
+      v3.set(pos.x, pos.y + tagY(p), pos.z).project(app.camera);
       if (v3.z > 1 || v3.x < -1.1 || v3.x > 1.1 || v3.y < -1.1 || v3.y > 1.1) { t.style.display = 'none'; continue; }
       const away = p.away ? ` · away ${Math.max(0, Math.ceil((p.awayUntil - now) / 1000))} s` : '';
       const txt = `${esc(p.name)}${away}`;
       if (t.innerHTML !== txt) t.innerHTML = txt;
       set(t, 'className', `mp-tag tr-tag${p.id === S.me ? ' me' : ''}${p.away ? ' away' : ''}`);
       if (t.style.getPropertyValue('--c') !== p.color) t.style.setProperty('--c', p.color);
-      t.style.display = 'block'; t.style.left = `${(v3.x + 1) / 2 * W}px`; t.style.top = `${(1 - v3.y) / 2 * H}px`;
+      t.style.display = 'block'; t.style.left = `${((v3.x + 1) / 2 * W).toFixed(1)}px`; t.style.top = `${((1 - v3.y) / 2 * H).toFixed(1)}px`;
     }
     // pin sign over the flag (replaces the 3D distance sprite so the distance always reads the same way)
     if (f.cupLabel) {
@@ -226,5 +231,5 @@ export function mountPlayHud(app, S, { backToLobby }) {
     if (el.prompt.innerHTML !== prompt) el.prompt.innerHTML = prompt;
   }
 
-  return { toast, firstIn, tagFor, untag, update, showBoard(on) { tabBoard = on; } };
+  return { toast, firstIn, tagFor, untag, update, tagY, showBoard(on) { tabBoard = on; } };
 }

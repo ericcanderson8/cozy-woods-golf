@@ -93,6 +93,7 @@ export function buildGolfer(_opts, { character, color } = {}) {
       if (my !== loadId) return;
       if (model) root.remove(model.root);
       model = m; root.userData.character = m;
+      root.userData.height = (m.info && m.info.height) || 1.8; // the camera aims and name tags sit by this (owner 2026-12-01)
       root.add(m.root); grey.visible = false;
     }).catch((e) => console.error('golfer art failed to load; keeping the greybox', e));
   }

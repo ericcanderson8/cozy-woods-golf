@@ -393,6 +393,7 @@ export default async function mount(app) {
     }
     const swingCam = golfer.state === 'addressing' || (golfer.state === 'swinging' && !ballCam);
     cam.mode = flyover ? 'flyover' : swingCam ? 'address' : ballCam ? 'ball' : 'follow';
+    cam.headY = golferMesh.userData.height ? golferMesh.userData.height * cam.tuning.headOfHeight : null; // aim at this character's head
     cam.update(dt, gRender, golfer.ball, golfer.aimYaw, bRender);
     app.sun.position.set(gRender.x - 12, gRender.y + 30, gRender.z + 14);
     app.sun.target.position.copy(gRender);
