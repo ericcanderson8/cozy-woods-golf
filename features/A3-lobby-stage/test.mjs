@@ -118,6 +118,7 @@ const tagOwners = (p) => p.evaluate(() => {
 
 const NAMES = ['Fairway_Fernando', 'Wilhelmina Foxes', 'Theodora Quinnly', 'Maximilian Wardo', 'Bartholomew_Putt'];
 let bots = [];
+const hiddenWhileVisible = []; // planks hidden by the open party board although their golfer is in view (reported, not failed)
 let A, B, C;
 
 // ================================================================ 1. solo (A-1)
@@ -289,7 +290,7 @@ await step('rows', async () => {
 
 // ================================================================ 5. sizes with 8 players and long names
 await step('fit', async () => {
-  for (const [w, h] of [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]) {
+  for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900], [1600, 900], [1920, 1080], [2560, 1440]]) {
     await A.setViewportSize({ width: w, height: h }); await A.waitForTimeout(1500);
     await shot(A, `6-party8-${w}`);
     const L = await layout(A);
@@ -306,8 +307,22 @@ await step('fit', async () => {
     const Lb = await layout(A);
     check('fit', Lb.overlaps.length === 0 && Lb.off.length === 0, `${w}x${h} with the party board open: overlaps ${JSON.stringify(Lb.overlaps)} off ${JSON.stringify(Lb.off)}`);
     await shot(A, `6-party8-${w}-board`);
-    const tab = await A.evaluate(() => { const t = document.getElementById('pl-tab-parties'); const cs = getComputedStyle(t); return { text: t.innerText, color: cs.color, bg: cs.backgroundColor, bgi: cs.backgroundImage.slice(0, 60) }; });
-    info('fit', `${w}x${h} Parties tab while open: ${JSON.stringify(tab)}`);
+    // board open: the planks still shown must sit over their own golfer; count planks hidden while their golfer is still in view
+    const ownB = await tagOwners(A);
+    const shownB = await A.evaluate(() => [...document.querySelectorAll('#pl .tag')].filter((t) => getComputedStyle(t).visibility !== 'hidden').map((t) => +t.dataset.slot));
+    const wrongB = ownB.filter((o) => shownB.includes(o.slot) && (!o.over || !o.above));
+    check('looks', wrongB.length === 0, `${w}x${h} board open: shown planks not over/above their own golfer: ${JSON.stringify(wrongB)}`);
+    const hidB = await A.evaluate(() => { const A = window.game.party.stage.anchors; const bd = document.querySelector('#pl .board').getBoundingClientRect();
+      return [...document.querySelectorAll('#pl .tag')].filter((t) => getComputedStyle(t).visibility === 'hidden').map((t) => { const a = A[+t.dataset.slot]; const under = a.head.x >= bd.left && a.head.x <= bd.right && a.head.y >= bd.top && a.head.y <= bd.bottom; return { name: t.querySelector('b').textContent, golferUnderBoard: under }; }); });
+    info('looks', `${w}x${h} board open: hidden planks ${JSON.stringify(hidB)}`);
+    if (hidB.some((x) => !x.golferUnderBoard)) hiddenWhileVisible.push(`${w}x${h}: ${hidB.filter((x) => !x.golferUnderBoard).map((x) => x.name).join(', ')}`);
+    // the Parties tab stays readable while open and hovered (the mouse is still on it after the click)
+    const tab = await A.evaluate(() => { const t = document.getElementById('pl-tab-parties'); const cs = getComputedStyle(t); const m = (s) => (s.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
+      const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const fg = m(cs.color); const bgs = (cs.backgroundImage.match(/rgb\([^)]*\)|#[0-9a-f]{6}/gi) || []).map((c) => c[0] === '#' ? [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)) : m(c));
+      const ratios = bgs.map((b) => { const L1 = lum(fg), L2 = lum(b); return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05); });
+      return { text: t.innerText, hover: t.matches(':hover'), color: cs.color, minContrast: ratios.length ? Math.min(...ratios) : null }; });
+    check('looks', tab.minContrast !== null && tab.minContrast >= 4.5, `${w}x${h} Parties tab while open${tab.hover ? ' and hovered' : ''}: text contrast ${tab.minContrast && tab.minContrast.toFixed(1)}:1 ${JSON.stringify(tab)}`);
     await click(A, '#pl-board-close'); await A.waitForTimeout(300);
   }
   await A.setViewportSize({ width: 1600, height: 900 }); await A.waitForTimeout(800);
@@ -356,6 +371,7 @@ await step('golfers', async () => {
   await E.context().close();
 });
 
+info('looks', `planks hidden while board open but golfer visible: ${JSON.stringify(hiddenWhileVisible)}`);
 check('looks', errors.length === 0, `console errors: ${errors.length ? errors.slice(0, 6).join(' | ') : 'none'}`);
 for (const b of bots) b.close();
 await browser.close();
