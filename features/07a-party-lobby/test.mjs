@@ -46,7 +46,7 @@ async function step(name, fn) {
 }
 
 // ---------------------------------------------------------------- browser helpers (real input only)
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: (process.env.GOLF_SWIFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu']) });
 const consoleErrors = [];
 const tabs = [];
 async function openTab(label, url = BASE) {
@@ -361,7 +361,7 @@ await step('ping', async () => {
   const srv = spawn(process.execPath, [path.join(ROOT, 'server.js'), '--port', String(freePort), '--lag', '100', '--jitter', '10'], { stdio: 'ignore' });
   try {
     await new Promise((r) => setTimeout(r, 1200));
-    const b2 = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    const b2 = await chromium.launch({ args: (process.env.GOLF_SWIFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu']) });
     const pg = await (await b2.newContext()).newPage();
     await pg.goto(`http://localhost:${freePort}/?island=party`);
     await pg.waitForFunction(() => window.game?.party?.state.connected && window.game.party.state.rttMs != null, null, { timeout: 30000 });

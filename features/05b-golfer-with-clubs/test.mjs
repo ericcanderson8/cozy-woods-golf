@@ -399,7 +399,7 @@ const shotLog = [];
 if (!SKIP_BROWSER) {
   console.log('\nPART B: ?island=golfer in headless Chromium, real mouse and keyboard');
   const { chromium } = await import(pathToFileURL(path.join(ROOT, 'playtest/node_modules/playwright/index.mjs')).href);
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ args: (process.env.GOLF_SWIFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu']) });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' && !/GPU stall|ReadPixels/.test(m.text())) errors.push(m.text()); });

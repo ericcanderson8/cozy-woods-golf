@@ -318,7 +318,7 @@ console.log('\nPART B: ?island=putt in headless Chromium (real mouse/keyboard)')
 const { chromium } = await import(path.join(ROOT, 'playtest/node_modules/playwright/index.mjs'));
 // GPU (Metal) when available so the fps number means something; falls back to software
 let browser, gpuName = '';
-for (const args of [['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'], ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']]) {
+for (const args of [['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'], (process.env.GOLF_SWIFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'])]) {
   try { browser = await chromium.launch({ args }); break; } catch { /* try next */ }
 }
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -518,7 +518,10 @@ const browserShots = [];
   const moving = fr.filter((f) => !f.rest);
   const lags = moving.map((f) => hyp(f.bx - f.tx, f.by - f.ty, f.bz - f.tz));
   const tSteps = []; for (let i = 1; i < fr.length; i++) tSteps.push(hyp(fr[i].tx - fr[i - 1].tx, fr[i].ty - fr[i - 1].ty, fr[i].tz - fr[i - 1].tz));
-  const jerk = []; for (let i = 2; i < fr.length; i++) jerk.push(Math.abs(tSteps[i - 1] - tSteps[i - 2]));
+  // jerk = change in target SPEED between frames, expressed per 60 Hz frame. Measured per frame time so one late
+  // browser frame (a 33 ms frame doubles that frame's step) isn't mistaken for a camera jerk (backlog #26/#34/#41)
+  const fdt = (i) => Math.max(1, fr[i].t - fr[i - 1].t) / 1000;
+  const jerk = []; for (let i = 2; i < fr.length; i++) jerk.push(Math.abs(tSteps[i - 1] / fdt(i) - tSteps[i - 2] / fdt(i - 1)) / 60);
   const camSteps = []; for (let i = 1; i < fr.length; i++) camSteps.push(hyp(fr[i].cx - fr[i - 1].cx, fr[i].cy - fr[i - 1].cy, fr[i].cz - fr[i - 1].cz));
   const last = fr[fr.length - 1];
   const settle = hyp(last.bx - last.tx, last.by - last.ty, last.bz - last.tz);

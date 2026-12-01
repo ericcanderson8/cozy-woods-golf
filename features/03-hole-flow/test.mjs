@@ -297,7 +297,7 @@ for (const hole of HOLES) {
 // ================================================================= PART B: the island in the browser, real input only
 console.log('\nPART B: ?island=hole in headless Chromium, real mouse and keyboard');
 const { chromium } = await import(path.join(ROOT, 'playtest/node_modules/playwright/index.mjs'));
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: (process.env.GOLF_SWIFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu']) });
 const consoleErrors = [];
 async function openPage(routeExtraHole) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });

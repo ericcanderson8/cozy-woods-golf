@@ -552,7 +552,7 @@ let CHAIN;
 console.log('\nPART B: ?island=terrain in headless Chromium (real mouse/keyboard)');
 const { chromium } = await import(path.join(ROOT, 'playtest/node_modules/playwright/index.mjs'));
 let browser, gpuName = '';
-for (const args of [['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'], ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']]) {
+for (const args of [['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'], (process.env.GOLF_SWIFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'])]) {
   try { browser = await chromium.launch({ args }); break; } catch { /* try next */ }
 }
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });

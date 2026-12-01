@@ -329,7 +329,7 @@ const steadySpeed = (world, start, yaw, sprint, from, to, axis = 'x', steps = 12
 if (!SKIP_BROWSER) {
   console.log('\nPART B: ?island=golfer in headless Chromium, real mouse + keyboard');
   const { chromium } = await import(path.join(ROOT, 'playtest/node_modules/playwright/index.mjs'));
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ args: (process.env.GOLF_SWIFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu']) });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });

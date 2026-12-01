@@ -277,7 +277,7 @@ console.log('\nPART A: shared club code in Node');
 // =========================================================================================== PART B
 console.log('\nPART B: ?island=clubs in headless Chromium, real mouse and keyboard');
 const { chromium } = await import(path.join(ROOT, 'playtest/node_modules/playwright/index.mjs'));
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: (process.env.GOLF_SWIFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu']) });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
