@@ -52,7 +52,7 @@ const fmtM = (d) => `${d < 10 ? d.toFixed(1) : Math.round(d)} m`;
 export function mountPlayHud(app, S, { backToLobby }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   app.hud.insertAdjacentHTML('beforeend', `
-    <div class="mp-help" id="mp-help"><b>Party game</b> (feature 07, greybox)<br>
+    <div class="mp-help" id="mp-help"><b>Party game</b> (feature 07)<br>
       <b>Click</b> to capture the mouse · <b>Esc</b> frees it<br>
       <b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump<br>
       <b>E</b> by your ball: address it · <b>1/2/3</b>: club · <b>scroll</b>: zoom<br>
