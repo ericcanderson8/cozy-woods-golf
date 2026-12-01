@@ -42,7 +42,9 @@ function tintFor(name, player) {
   if (!m) return null;
   const h = parseInt(m[1], 16), r = (h >> 16) & 255, g = (h >> 8) & 255, b = h & 255;
   if (!(Math.abs(r - b) <= 4 && g < r * 0.5 && r > 20)) return null;
-  const p = new THREE.Color(player); // sRGB in
+  // read the player colour's sRGB components (new THREE.Color(hex) stores LINEAR values; using those as sRGB
+  // below converted twice and drew every colour too dark, backlog #37)
+  const p = new THREE.Color(player).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
   const ps = [p.r, p.g, p.b];
   let out;
   if (r < 254) { const f = r / SENT[0]; out = ps.map((v) => v * f); }

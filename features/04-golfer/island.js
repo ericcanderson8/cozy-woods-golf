@@ -116,7 +116,7 @@ export default async function mount(app) {
   // ---- HUD
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   app.hud.innerHTML = `
-    <div class="gf-help"><b>Golfer island</b> (features 04 + 05, greybox)<br>
+    <div class="gf-help"><b>Golfer island</b> (features 04 + 05)<br>
       <b>Click</b> to capture the mouse: it looks around · <b>Esc</b> frees it<br>
       <b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump<br>
       <b>E</b> by your ball: address it (the club that fits is picked) · mouse turns the aim<br>
