@@ -33,6 +33,15 @@ bpy.ops.import_scene.gltf(filepath=G1)
 root = next(o for o in bpy.context.selected_objects if o.parent is None)
 for o in bpy.data.objects:
     if o.name in ('club_chipper', 'club_putter'): o.hide_render = True
+# G1 ships with the magenta "player colour" sentinel (#FF00FE and its darker shading steps); tint it to a normal
+# player blue (#3C78D8) for these renders, keeping each step's brightness
+for m in bpy.data.materials:
+    bn = m.node_tree.nodes.get('Principled BSDF') if m.use_nodes else None
+    if not bn: continue
+    c = bn.inputs['Base Color'].default_value
+    if c[1] < 0.01 and c[0] > 0.3 and abs(c[0] - c[2]) < 0.05:
+        k = C.lin_to_srgb(c[0]) if hasattr(C, 'lin_to_srgb') else (c[0] ** (1 / 2.2))
+        bn.inputs['Base Color'].default_value = (*C.lin('#%02X%02X%02X' % tuple(int(round(v * 255 * k)) for v in C.srgb('#3C78D8'))), 1)
 root.location = (-2.2, -2.6, 0); root.rotation_euler = (0, 0, math.radians(200))
 
 # grass ground: rough colour with soft patches (big plane) + a lighter mown strip in front

@@ -41,6 +41,12 @@ def params(option, kind, seed):
     p['seed'] = seed
     p['leafShape'] = 'rect'; p['showLeaves'] = True; p['bevel'] = True
     p['useArm'] = False; p['armAnim'] = False; p['leafAnim'] = False; p['previewArm'] = False; p['makeMesh'] = False
+    if option == 4:
+        p.update(levels=2, bevelRes=1, resU=1, curveRes=(6, 3, 2, 1), leaves=6, leafScaleX=1.0)
+        if kind == 'round': p.update(branches=(0, 24, 8, 0), ratio=0.03)
+        if kind == 'autumn': p.update(branches=(0, 20, 8, 0), ratio=0.026)
+        if kind == 'pine': p.update(branches=(0, 38, 4, 0), leaves=0, showLeaves=False, ratio=0.045)
+        return p
     if option == 1:
         # chunky: a trunk and a couple of levels of main branches, cross sections of 4 sides
         p.update(levels=2 if kind != 'pine' else 2, bevelRes=0, resU=1, curveRes=(4, 3, 2, 1), leaves=6, leafScaleX=1.0)
@@ -68,6 +74,10 @@ def grow(p):
     leaves = next((o for o in new if o.type == 'MESH' and o.name.startswith('leaves')), None)
     for o in new:
         if o not in (tree, leaves): bpy.data.objects.remove(o, do_unlink=True)
+    global LAST_SPLINES
+    mw = tree.matrix_world
+    LAST_SPLINES = [[mw @ bp.co for bp in sp.bezier_points] for sp in tree.data.splines]
+    LAST_SPLINES = [(pts, [bp.radius for bp in sp.bezier_points]) for pts, sp in zip(LAST_SPLINES, tree.data.splines)]
     bpy.ops.object.select_all(action='DESELECT')
     bpy.context.view_layer.objects.active = tree; tree.select_set(True)
     bpy.ops.object.convert(target='MESH')
@@ -172,7 +182,9 @@ def build(option, kind, seed=1, name=None):
     name = name or f'tree{option}_{kind}'
     bark_key = 'birch' if kind == 'autumn' else ('bark_dk' if kind == 'pine' else 'bark')
 
-    if option == 1:
+    if option == 4:
+        ob = _painterly(kind, trunk, leaves, name, rng, seed)
+    elif option == 1:
         # ── richer stylized: flat-shaded branches + a few dozen faceted clumps where Sapling put its leaves
         for poly in trunk.data.polygons: poly.use_smooth = False
         trunk.data.materials.clear(); trunk.data.materials.append(C.mat(bark_key))
@@ -278,4 +290,109 @@ def stats(ob):
 HEIGHT = {'round': 6.0, 'autumn': 6.4, 'pine': 6.6}
 KINDS = ['round', 'autumn', 'pine']
 LABELS = {'round': 'broadleaf', 'autumn': 'autumn birch', 'pine': 'pine'}
-OPTIONS = {1: 'Richer stylized', 2: 'Semi-realistic', 3: 'Realistic'}
+OPTIONS = {1: 'Richer stylized', 4: 'Stylized painterly', 2: 'Semi-realistic', 3: 'Realistic'}
+
+
+# ───────── option 4: stylized painterly ─────────
+PAINT = {   # dark core -> mid -> light tip (sRGB)
+    'round':  ('#24521F', '#4E9A34', '#B9D257'),
+    'autumn': ('#8A3E1A', '#D98A2E', '#F7D468'),
+    'pine':   ('#173F27', '#2F7438', '#9CC24C'),
+}
+def _ramp(cols, t):
+    a, b, c = (_srgb(x) for x in cols)
+    t = max(0.0, min(1.0, t))
+    return _mix(a, b, t / 0.55) if t < 0.55 else _mix(b, c, (t - 0.55) / 0.45)
+
+def _foliage_mat():
+    name = 'o4_foliage'
+    if name in _M: return _M[name]
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    vc = nt.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'Col'
+    nt.links.new(vc.outputs['Color'], b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = 0.85
+    try: b.inputs['Specular IOR Level'].default_value = 0.2
+    except Exception: pass
+    _M[name] = m
+    return m
+
+def _painterly(kind, trunk, leaves, name, rng, seed):
+    """Sapling trunk + limbs with a painted bark texture; foliage = smooth soft pads coloured by vertex colour
+    (dark core, light tips, darker inside the canopy). Two materials per tree."""
+    img = 'birch_paint.png' if kind == 'autumn' else 'bark_paint.png'
+    bmat = tex_mat(f'o4_{"birch" if kind == "autumn" else "bark"}', img, rough=0.9)
+    bark_uvs(trunk, tile_m=1.6)
+    trunk.data.materials.clear(); trunk.data.materials.append(bmat)
+    for poly in trunk.data.polygons: poly.use_smooth = True
+    if trunk.data.uv_layers: trunk.data.uv_layers[0].name = 'UVMap'
+    bm = bmesh.new(); col = bm.loops.layers.color.new('Col')
+    pal = PAINT[kind]
+    splines = LAST_SPLINES
+    trunk_pts = max(splines, key=lambda s: s[1][0])[0]
+    ztop = max(p.z for p in trunk_pts)
+    axis = Vector((trunk_pts[0].x, trunk_pts[0].y))
+
+    def blob(center, length, width, thick, segs, rings, shade_fn, droop=0.0, fwd=Vector((1, 0, 0)), hump=0.0, lumpy=0.0):
+        """A soft pad: a UV sphere stretched along fwd, optionally drooping toward its tip; shade_fn(unit, along) -> 0..1."""
+        res = bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=1.0)
+        f = Vector((fwd.x, fwd.y, 0)).normalized(); sd = Vector((-f.y, f.x, 0))
+        shade = {}
+        for v in res['verts']:
+            u = v.co.copy()
+            k = 1 + rng.uniform(-lumpy, lumpy)
+            along = (u.x + 1) / 2
+            lz = u.z * thick * k + hump * thick * (1 - abs(u.y)) * max(0, -u.x) - droop * along ** 2
+            v.co = center + f * (u.x * length * k) + sd * (u.y * width * k) + Vector((0, 0, lz))
+            shade[v] = shade_fn(u, along, v.co)
+        for fc in {fc for v in res['verts'] for fc in v.link_faces}:
+            fc.smooth = True
+            for l in fc.loops:
+                l[col] = (*_ramp(pal, shade[l.vert][0]), 1.0) if False else (*[x * shade[l.vert][1] for x in _ramp(pal, shade[l.vert][0])], 1.0)
+
+    if kind == 'pine':
+        branches = [s for s in splines if s[0] is not trunk_pts]
+        crown_r = max(((pts[-1].xy - axis).length for pts, _ in branches), default=2.0)
+        for pts, rad in branches:
+            L = sum((pts[i + 1] - pts[i]).length for i in range(len(pts) - 1))
+            if L < 0.2: continue
+            base, tip = pts[0], pts[-1]
+            d = tip - base; fwd = Vector((d.x, d.y, 0))
+            if fwd.length < 1e-3: continue
+            hf = base.z / ztop
+            for (a, ln, w, lift) in ((0.5, 0.62, 0.36, 0.18), (0.8, 0.42, 0.28, 0.02)):   # inner tier pad + a lower, outer one
+                c = base + d * a + Vector((0, 0, lift * L))
+                def sh(u, along, co, hf=hf):
+                    up = max(0.0, u.z)
+                    t = 0.08 + 0.92 * along ** 1.3 + 0.3 * up - 0.3 * max(0.0, -u.z)
+                    r = (co.xy - axis).length / max(0.6, crown_r)
+                    ao = (0.62 + 0.38 * min(1.0, r)) * (0.85 + 0.15 * hf)
+                    return t, ao
+                blob(c, L * ln, max(0.22, L * w), max(0.1, L * 0.12), 8, 4, sh, droop=L * 0.34 * ln / 0.62, fwd=fwd.normalized(), hump=0.6)
+        tp = Vector((trunk_pts[-1].x, trunk_pts[-1].y, ztop - 0.55))
+        blob(tp, 0.38, 0.38, 0.9, 8, 6, lambda u, a, co: (0.35 + 0.6 * (u.z * 0.5 + 0.5), 1.0))
+    else:
+        pts = [leaves.matrix_world @ p.center for p in leaves.data.polygons] if leaves else []
+        if leaves: bpy.data.objects.remove(leaves, do_unlink=True)
+        chosen = _spread(pts, 26 if kind == 'round' else 22, rng)
+        cen = sum(chosen, Vector()) / len(chosen)
+        crown_r = max((c - cen).length for c in chosen) or 2.0
+        sp = _mean_nn(chosen)
+        for c in chosen:
+            r = sp * rng.uniform(0.72, 0.9)
+            out = (c - cen); out = out.normalized() if out.length > 1e-3 else Vector((0, 0, 1))
+            depth = (c - cen).length / crown_r
+            tint = rng.uniform(-0.06, 0.06)
+            def sh(u, along, co, out=out, depth=depth, tint=tint):
+                n = u.normalized()
+                t = 0.02 + 0.6 * (n.z * 0.5 + 0.5) + 0.5 * max(0.0, n.dot(out)) + tint
+                ao = 0.6 + 0.4 * min(1.0, ((co - cen).length / crown_r))
+                return t, ao
+            blob(c, r * 1.15, r, r * 0.8, 8, 6, sh, fwd=Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)) + Vector((1e-3, 0, 0)), lumpy=0.08)
+    me = bpy.data.meshes.new(name + '_foliage'); bm.to_mesh(me); bm.free()
+    me.materials.append(_foliage_mat())
+    for poly in me.polygons: poly.use_smooth = True
+    fol = bpy.data.objects.new(name + '_foliage', me); bpy.context.scene.collection.objects.link(fol)
+    ta = trunk.data.color_attributes.new('Col', 'BYTE_COLOR', 'CORNER')
+    for d in ta.data: d.color = (1, 1, 1, 1)
+    return _join(trunk, fol, name)

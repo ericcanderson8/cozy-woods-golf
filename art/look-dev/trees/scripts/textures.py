@@ -159,6 +159,19 @@ def _dilate_rgb(img, steps=6):
     rgb[~filled] = rgb[filled].mean(0)
     return np.concatenate([rgb, img[..., 3:]], -1)
 
+def painted_bark(n, base, dark, light, seed, birch_marks=False):
+    """Hand-painted look: long vertical strokes in a few flat value steps, darker at the bottom of each stroke."""
+    f = _field(n, n / 70, n / 5, seed) * 0.7 + _field(n, n / 30, n / 3, seed + 1) * 0.3
+    v = np.clip(f * 0.5 + 0.5, 0, 1)
+    steps = np.floor(v * 4) / 3                                      # 4 flat value bands = brush strokes
+    soft = steps * 0.75 + v * 0.25
+    t = soft[..., None]
+    col = np.where(t < 0.5, dark + (base - dark) * (t / 0.5), base + (light - base) * ((t - 0.5) / 0.5))
+    if birch_marks:
+        m = np.clip((np.abs(_field(n, n / 5, n / 80, seed + 2)) - 0.5) * 5, 0, 1)[..., None]
+        col = col * (1 - m) + _srgb('#4A403A') * m
+    return np.concatenate([np.clip(col, 0, 1), np.ones((n, n, 1))], -1)
+
 def make_all(out):
     os.makedirs(out, exist_ok=True)
     files = {}
@@ -175,6 +188,9 @@ def make_all(out):
     a, nm, _ = birch(1024, 32, detail=1.0); save('birch_real.png', a); save('birch_real_n.png', nm)
     save('leaf_real.png', leaf_card(1024, 41, n_leaves=9, leaf_len=0.27, width=0.40, serrate=0.12, hue_var=0.10, vein=0.35))
     save('needle_real.png', needle_card(1024, 42, rows=40, needle_len=0.16, thick=0.0045, hue_var=0.06))
+    # option 4: painterly (256 px, no normal maps)
+    save('bark_paint.png', painted_bark(256, _srgb('#8A4E30'), _srgb('#4E2A1A'), _srgb('#B77548'), 51))
+    save('birch_paint.png', painted_bark(256, _srgb('#E4DCC8'), _srgb('#B8AE98'), _srgb('#F6F0E2'), 52, birch_marks=True))
     return files
 
 if __name__ == '__main__':

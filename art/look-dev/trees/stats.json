@@ -130,5 +130,42 @@
     "o3_needle"
    ]
   }
+ },
+ "4": {
+  "round": {
+   "tris": 3616,
+   "materials": 2,
+   "alpha": false,
+   "height": 6.0,
+   "width": 5.65,
+   "mats": [
+    "o4_bark",
+    "o4_foliage"
+   ],
+   "glb": "tree-4.glb",
+   "glb_kb": 160
+  },
+  "autumn": {
+   "tris": 2804,
+   "materials": 2,
+   "alpha": false,
+   "height": 6.4,
+   "width": 5.67,
+   "mats": [
+    "o4_birch",
+    "o4_foliage"
+   ]
+  },
+  "pine": {
+   "tris": 6692,
+   "materials": 2,
+   "alpha": false,
+   "height": 6.6,
+   "width": 4.63,
+   "mats": [
+    "o4_bark",
+    "o4_foliage"
+   ]
+  }
  }
 }
