@@ -136,7 +136,7 @@ export default async function mount(app) {
     if (mode === 'end') {
       const n = strokes[index], d = n - h.par;
       head = `<div class="result" style="color:${RESULT_COLOR(d)}">${scoreName(n, h.par)}!</div>
-        <div class="sub">${h.name}: ${n} stroke${n === 1 ? '' : 's'} on a par ${h.par}${flow.penalties ? ` (incl. ${flow.penalties} penalty)` : ''}</div>`;
+        <div class="sub">${h.name}: ${n} stroke${n === 1 ? '' : 's'} on a par ${h.par}${flow.penalties ? ` (incl. ${flow.penalties} ${flow.penalties === 1 ? 'penalty' : 'penalties'})` : ''}</div>`;
     } else head = `<div class="result" style="font-size:28px">Scorecard</div><div class="sub">${h.name}, stroke ${flow.strokes}</div>`;
     const rows = holes.map((hh, i) => {
       const n = strokes[i], d = n === null ? null : n - hh.par;

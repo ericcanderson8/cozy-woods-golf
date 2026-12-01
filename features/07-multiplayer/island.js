@@ -166,7 +166,12 @@ export default async function mount(app) {
     S.log.push(e);
     const p = S.players.get(e.id);
     const nm = p ? p.name : e.name || '?';
-    if (e.type === 'sunk') hud.toast(e.id === S.me ? 'In the hole!' : `${nm} is in!`, e.place === 1 ? 'First in: 45 seconds for everyone else' : `#${e.place} in`, '#1f7a34', 2.4);
+    if (e.type === 'sunk' && e.place === 1) hud.firstIn(e.id === S.me ? 'You' : nm);
+    if (e.type === 'bump' && (e.a === S.me || e.b === S.me)) { const o = S.players.get(e.a === S.me ? e.b : e.a); hud.toast('Bump!', o ? `Your ball hit ${o.name}'s` : '', '#8a5a00', 1.4); }
+    else if (e.type === 'sunk') { // "Cy is in! #4"; the first one in starts the hole timer
+      const secs = e.timerEnd ? Math.max(0, Math.round((e.timerEnd - net.serverTime()) / 1000)) : 45;
+      hud.toast(e.id === S.me ? `You're in! #${e.place}` : `${nm} is in! #${e.place}`, e.place === 1 ? (e.id === S.me ? `${secs} s for the others to finish the hole` : `${secs} s to finish the hole`) : '', '#1f7a34', 2.4, e.id === S.me ? null : nm);
+    }
     else if (e.type === 'away') hud.toast(`${nm} dropped out`, 'Their place is held for 1 minute', '#8a5a00', 2.4);
     else if (e.type === 'back') hud.toast(`${nm} is back`, '', '#1f7a34', 1.6);
     else if (e.type === 'released') { hud.toast(`${nm} left the game`, '', '#8a5a00', 2); removePlayer(e.id); }
@@ -447,7 +452,7 @@ export default async function mount(app) {
     app.sun.target.position.copy(gRender);
     view.label.setText(S.serverStatus === 'sunk' ? 'In!' : `${Math.round(flow.distanceToCup())} m`);
 
-    hud.update(dt, { flow, golfer, gc, look, pulling, flyover, near, bRender, gRender, strokes: S.serverStrokes + (S.shotId > S.serverShotId ? 1 : 0) });
+    hud.update(dt, { flow, golfer, gc, look, pulling, flyover, near, bRender, gRender, cupLabel: view.label, view, strokes: S.serverStrokes + (S.shotId > S.serverShotId ? 1 : 0) });
   });
 
   // ---- test / debug handle: window.game.play (read it; drive the game with real input)
@@ -456,6 +461,7 @@ export default async function mount(app) {
     S, net, cam, look, history,
     get me() { return S.me; },
     get phase() { return S.phase; },
+    get helpOpen() { return hud.help.open; },
     get holeIndex() { return S.holeIndex; },
     get board() { return S.board; },
     get flow() { return flow; },

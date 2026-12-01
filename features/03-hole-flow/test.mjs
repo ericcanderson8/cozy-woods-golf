@@ -592,7 +592,7 @@ await step('hole 2', async () => {
   const txt = await G(() => document.getElementById('hf-card-box').innerText);
   const name = scoreName(s.strokes, 5), pen = s.penalties;
   const tot = h1.strokes + s.strokes, td = tot - 8, tsg = td === 0 ? 'E' : td > 0 ? `+${td}` : `${td}`;
-  check('end', txt.includes(`${name}!`) && txt.includes(`${s.strokes} strokes on a par 5`) && txt.includes(`incl. ${pen} penalty`) && new RegExp(`Total\\s+8\\s+${tot}\\s+${tsg.replace('+', '\\+')}`).test(txt),
+  check('end', txt.includes(`${name}!`) && txt.includes(`${s.strokes} strokes on a par 5`) && (pen === 0 || txt.includes(`incl. ${pen} ${pen === 1 ? 'penalty' : 'penalties'}`)) && new RegExp(`Total\\s+8\\s+${tot}\\s+${tsg.replace('+', '\\+')}`).test(txt),
     `browser hole 2: holed in ${s.strokes} (incl. ${pen} penalties) on a par 5 -> "${txt.split('\n')[0]}" / "${txt.split('\n')[1]}", total ${tot} (${tsg}) over both holes (qa-h12-hole2-card.png)`);
 });
 

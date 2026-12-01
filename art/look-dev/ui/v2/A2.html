@@ -1,0 +1,122 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>UI v2 A2: Walnut trail, lighter</title>
+<!-- Variant A2: owner's pick A, revised. Medium-dark walnut (wood-walnut-mid), stroke back to the guide's rounded plank + round sunken badge,
+     no H hint, bare pinned scorecard, free-standing banner, arrow-shaped pin sign pointing down at the flag.
+     Rule: no supports that would have to attach to something off-screen. ?help shows the H overlay. -->
+<style>
+  :root { --cream:#f6ead0; --cream-dim:#cdbb98; --brass:#e2b45c; --ink:#2b1c12; --paper:#efe3c6; --flag:#e4503a; --leaf:#2f7a2a;
+    --sign:Rockwell,"Rockwell Nova",Georgia,serif; --hand:Noteworthy,"Bradley Hand",cursive; }
+  *{box-sizing:border-box} html,body { margin:0; width:1600px; height:900px; overflow:hidden; background:#000; }
+  .stage { position:relative; width:1600px; height:900px; background:url(bg-fairway.png) center/cover; font-family:var(--sign); color:var(--cream); }
+  /* walnut plank: baked grain + a top-lit bevel, inset edge, a 5 px board thickness and a soft drop shadow */
+  .plank { position:absolute; border-radius:9px; padding:10px 22px;
+    background:linear-gradient(180deg,rgba(255,225,180,.12),rgba(0,0,0,.10) 70%,rgba(0,0,0,.24)), url(wood-walnut-mid.png) 0 0/512px 256px;
+    box-shadow:inset 0 2px 0 rgba(255,214,160,.22), inset 0 -3px 0 rgba(0,0,0,.45), inset 0 0 0 2px rgba(20,10,4,.55), inset 0 0 18px rgba(0,0,0,.35),
+      0 5px 0 #3a2414, 0 10px 22px rgba(0,0,0,.45);
+    text-shadow:0 2px 0 rgba(0,0,0,.6); white-space:nowrap; }
+  .nails::before, .nails::after { content:""; position:absolute; top:50%; width:9px; height:9px; margin-top:-4.5px; border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#b9a27a,#6d5a3c 55%,#3a2c1a); box-shadow:0 1px 0 rgba(255,220,170,.2), 0 0 0 1px rgba(0,0,0,.5); }
+  .nails::before { left:9px } .nails::after { right:9px }
+  .nails.top::before, .nails.top::after { top:14px }
+  .post { position:absolute; width:14px; border-radius:3px; background:linear-gradient(90deg,#3a2414,#5e3e26,#3a2414); box-shadow:2px 3px 6px rgba(0,0,0,.4); }
+  .small { font-size:14px; letter-spacing:2.5px; text-transform:uppercase; color:var(--cream-dim); }
+
+  .hole { left:34px; top:28px; width:292px; height:112px; padding:0; }
+  .hole .num { position:absolute; left:26px; top:20px; /* ink centred top-to-bottom on the plank (owner) */ font-size:80px; font-weight:bold; line-height:104px; }
+  .hole .meta { position:absolute; left:110px; top:20px; line-height:1.22 }
+  .hole .meta b { font-size:30px; display:block }
+  /* stroke: the guide's rounded plank, number in a round sunken wooden badge; hung on the two posts under the hole sign */
+  .stroke { left:34px; top:178px; width:292px; height:92px; padding:0 14px 0 36px; border-radius:46px; display:flex; align-items:center; justify-content:space-between; }
+  .stroke.nails::after { display:none }
+  .stroke .lbl { font-size:32px; font-weight:bold; letter-spacing:1px; position:relative; top:6px; /* ink centred on the plank (owner) */ }
+  .badge { width:70px; height:70px; border-radius:50%; text-align:center; line-height:86px; font-size:40px; /* digit ink centred in the circle (owner) */ font-weight:bold;
+    background:radial-gradient(circle at 50% 40%,rgba(0,0,0,.15),rgba(0,0,0,.45)), url(wood-walnut-mid.png) 40px 90px/512px 256px;
+    box-shadow:inset 0 4px 8px rgba(0,0,0,.65), inset 0 -1px 0 rgba(255,214,160,.15), 0 0 0 3px rgba(30,16,8,.55), 0 1px 0 4px rgba(255,214,160,.12); }
+
+  .banner-wrap { position:absolute; left:50%; top:176px; transform:translateX(-50%); width:600px; height:120px; }
+  .banner { left:0; right:0; top:10px; text-align:center; padding:12px 30px 14px; transform:rotate(-1.2deg); white-space:normal; }
+  .banner .msg { font-size:32px; display:block; line-height:1.2 } .banner .sub { font-size:17px; color:var(--cream-dim); display:block; margin-top:3px }
+  .banner em { font-style:normal; color:var(--brass) }
+
+  /* flag distance: an arrow-shaped plank floating above the flag, its point aimed down at it (no stake) */
+  .pin { position:absolute; left:755px; top:84px; transform:translate(-50%,-100%); filter:drop-shadow(0 4px 0 #3a2414) drop-shadow(0 8px 10px rgba(0,0,0,.4)); }
+  .pin .arrow { position:relative; width:118px; height:66px; padding-top:7px; text-align:center; font-size:24px; color:var(--cream); text-shadow:0 2px 0 rgba(0,0,0,.6);
+    clip-path:polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% 42px, 50% 100%, 0 42px, 0 8px);
+    background:linear-gradient(180deg,rgba(255,225,180,.14),rgba(0,0,0,.2)), url(wood-walnut-mid.png) 0 0/512px 256px; }
+  .pin .arrow::after { content:""; position:absolute; left:50%; top:47px; width:7px; height:7px; margin-left:-3.5px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#b9a27a,#6d5a3c 55%,#3a2c1a); }
+  .flagico { color:var(--flag); }
+
+  .club { left:34px; bottom:34px; width:232px; height:158px; padding:0; }
+  .club .label { position:absolute; left:26px; top:16px }
+  .club .name { position:absolute; left:26px; top:40px; font-size:38px; font-weight:bold }
+  .club .keys { position:absolute; left:26px; bottom:18px; display:flex; gap:8px }
+  .key { width:36px; height:36px; border-radius:7px; background:rgba(0,0,0,.4); box-shadow:inset 0 2px 3px rgba(0,0,0,.6); text-align:center; line-height:36px; font-size:18px; color:rgba(246,234,208,.55); text-shadow:none }
+  .key.on { background:var(--cream); color:var(--ink); box-shadow:0 2px 0 #8a7650 }
+
+  .power { position:absolute; right:40px; bottom:44px; width:430px; height:58px; border-radius:29px;
+    background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.1)), url(wood-walnut-mid.png) 0 0/512px 256px;
+    box-shadow:inset 0 5px 9px rgba(0,0,0,.65), inset 0 0 0 2px rgba(0,0,0,.5), 0 4px 0 #1b0f08, 0 9px 18px rgba(0,0,0,.45); }
+  .power .fill { position:absolute; left:9px; top:9px; bottom:9px; width:62%; border-radius:20px; background:linear-gradient(180deg,#ffd987,#f0962e 60%,#c8601c); box-shadow:inset 0 2px 0 rgba(255,255,255,.5), 0 0 14px rgba(255,170,60,.35) }
+  .power .notch { position:absolute; top:7px; bottom:7px; width:3px; background:rgba(246,234,208,.28); border-radius:2px; }
+  .power .tag { position:absolute; right:-4px; top:-50px; padding:3px 26px; font-size:21px; }
+  .power .hint { position:absolute; left:20px; top:-34px; font-size:17px; color:var(--cream); text-shadow:0 2px 4px rgba(0,0,0,.85) }
+
+  .board { position:absolute; right:34px; top:30px; }
+  .card { position:relative; width:268px; background:var(--paper); color:var(--ink); font-family:var(--hand); padding:14px 16px 10px; border-radius:2px;
+    box-shadow:0 10px 22px rgba(30,15,5,.45), 0 2px 4px rgba(30,15,5,.3), 0 0 0 1px rgba(120,90,50,.25); transform:rotate(.8deg);
+    background-image:repeating-linear-gradient(180deg,transparent 0 30px,rgba(80,120,160,.22) 30px 31px); background-position:0 44px; }
+  .card::before { content:""; position:absolute; left:50%; top:-9px; width:17px; height:17px; margin-left:-8px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ff8a70,#b8321e); box-shadow:0 3px 4px rgba(0,0,0,.45) }
+  .card h3 { margin:0 0 4px; font:bold 19px var(--sign); display:flex; justify-content:space-between; }
+  .card table { width:100%; border-collapse:collapse; font-size:18px } .card td { height:30px; padding:0 3px }
+  .card td.n { text-align:center } .card td.p { text-align:right; color:var(--leaf); font-weight:bold }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; border:1px solid rgba(0,0,0,.35) }
+  .circ { display:inline-block; border:2px solid #c23c26; border-radius:50%; width:24px; height:24px; line-height:21px; text-align:center }
+  .you { font-size:12px; opacity:.6 }
+
+  /* help: only at the start and on H. A free-standing walnut board over a dimmed scene */
+  .help-dim { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 50%,rgba(10,6,3,.35),rgba(10,6,3,.7)); display:none; }
+  .help { left:50%; top:50%; transform:translate(-50%,-48%); width:760px; padding:28px 44px 26px; white-space:normal; display:none; }
+  .help h2 { margin:0 0 4px; font-size:34px; display:flex; justify-content:space-between; align-items:baseline }
+  .help .rule { height:2px; background:linear-gradient(90deg,transparent,rgba(226,180,92,.6),transparent); margin:10px 0 14px }
+  .help dl { display:grid; grid-template-columns:auto 1fr; gap:11px 18px; margin:0; font-size:19px; align-items:center }
+  .help dt { text-align:right } .help dd { margin:0; color:var(--cream) }
+  .help kbd { font:bold 16px var(--sign); background:var(--cream); color:var(--ink); border-radius:5px; padding:2px 8px; box-shadow:0 2px 0 #8a7650; text-shadow:none; margin-left:3px }
+  .help .foot { margin-top:16px; font-size:15px; color:var(--cream-dim); text-align:center }
+  .helpon .help, .helpon .help-dim { display:block; } .helpon .banner-wrap, .helpon .power, .helpon .pin { display:none; }
+</style></head>
+<body><div class="stage" id="stage">
+  <div class="post" style="left:84px;top:134px;height:52px"></div><div class="post" style="left:268px;top:134px;height:52px"></div>
+  <div class="plank nails hole"><div class="num">2</div><div class="meta"><span class="small">Hole</span><b>Par 4</b><span class="small">160 m</span></div></div>
+  <div class="plank nails stroke"><span class="lbl">STROKE</span><div class="badge">2</div></div>
+
+  <div class="pin"><div class="arrow"><span class="flagico">&#9873;</span> 36 m</div></div>
+
+  <div class="banner-wrap">
+    <div class="plank nails banner"><span class="msg"><em>Mia</em> holed out!</span><span class="sub">30 s to finish the hole</span></div></div>
+
+  <div class="plank club"><span class="small label">Club</span><div class="name">Chipper</div>
+    <div class="keys"><div class="key">1</div><div class="key on">2</div><div class="key">3</div></div></div>
+
+  <div class="power"><div class="hint">Pull back… release to hit</div>
+    <div class="notch" style="left:25%"></div><div class="notch" style="left:50%"></div><div class="notch" style="left:75%"></div>
+    <div class="fill"></div><div class="plank nails tag">&asymp; 34 m</div></div>
+
+  <div class="board"><div class="card"><h3><span>Hole 2</span><span>pts</span></h3><table>
+    <tr><td><span class="dot" style="background:#e4503a"></span>Mia</td><td class="n"><span class="circ">3</span></td><td class="p">3</td></tr>
+    <tr><td><span class="dot" style="background:#3b82c4"></span>Golfer-687 <span class="you">you</span></td><td class="n">1</td><td class="p">0</td></tr>
+    <tr><td><span class="dot" style="background:#e8b23a"></span>Sam</td><td class="n">2</td><td class="p">0</td></tr></table></div></div>
+
+  <div class="help-dim"></div>
+  <div class="plank nails top help">
+    <h2><span>How to play</span><span class="small"><kbd>H</kbd> close</span></h2><div class="rule"></div>
+    <dl><dt><kbd>Click</kbd></dt><dd>capture the mouse to look around · <kbd>Esc</kbd> frees it</dd>
+      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump</dd>
+      <dt><kbd>E</kbd></dt><dd>by your ball: address it (the right club is picked)</dd>
+      <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt><dd>putter, chipper, driver · scroll zooms</dd>
+      <dt><kbd>Hold</kbd></dt><dd>left button, pull the mouse back, release to hit</dd>
+      <dt><kbd>V</kbd><kbd>R</kbd></dt><dd>fly over the hole · restart</dd></dl>
+    <div class="foot">Shown once at the start. <kbd>H</kbd> brings it back any time.</div></div>
+</div>
+<script>
+  if (new URLSearchParams(location.search).has('help')) document.getElementById('stage').classList.add('helpon');
+</script></body></html>
