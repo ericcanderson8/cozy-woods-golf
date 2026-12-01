@@ -18,4 +18,4 @@ Statuses: 📝 designed → 🔨 building → ⏳ needs sign-off → ✅ approve
 | 08 | Knock-downs | 📝 designed (details to decide) | `?island=brawl` | – | 04, 06, 07 | |
 | 09 | Power-ups | 📝 designed (details to decide) | `?island=powerups` | – | 07 | |
 | 10 | Special surfaces | 📝 designed (details to decide) | `?island=special` | – | 02 | |
-| A1 | Art pass (Cozy Woods + characters) | 📝 designed | any island (`&art=0` for greybox) | – | 01–05b | |
+| A1 | Art pass (Cozy Woods + characters) | ⏳ needs sign-off | `?island=golfer&hole=2` (port 8095; `&art=0` greybox, C cycles characters) | 5/7 passed +5 minor in backlog (#37, #39 fixed after QA) | 01–05b | |
