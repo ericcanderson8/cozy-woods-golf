@@ -5,16 +5,58 @@
 //   value and shrinks smoothly to nothing as its tile's density drops below it, so nothing pops
 // - each tile only draws the prefix of its (shuffled) instances that can still be visible (count), so far tiles
 //   cost nothing
+// Three level-of-detail bands (A1b), cross-fading so nothing pops:
+//   1. near (0 to ~30 m): the kit tufts, full density to NEAR, thinning to nothing at FAR
+//   2. middle (~16 to 100 m): cheap clumps of a few flat blades made here (one triangle each), larger and sparser,
+//      fading in as band 1 fades out (MID_IN0..MID_IN1) and out again from MID_NEAR to MID_FAR; they also grow a
+//      little with distance so they still read as grass a few pixels tall
+//   3. far: no geometry; the terrain shader darkens and speckles the rough's ground colour (terrain-look.js)
 // Visual only: never changes physics. Never on fairway, fringe, green, sand, rock or water; 0.5 m off the tee.
 import * as THREE from 'three';
 import { kitMesh } from './kit.js';
 
-export const GRASS = { TILE: 10, NEAR: 14, FAR: 50, DENSITY: 8 }; // per m² at full density
+export const GRASS = {
+  TILE: 10, NEAR: 14, FAR: 30, DENSITY: 8,                                   // band 1: kit tufts per m² at full density
+  MID_IN0: 16, MID_IN1: 28, MID_NEAR: 60, MID_FAR: 100, MID_DENSITY: 1.6,   // band 2: blade clumps per m²
+};
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // density factor at distance d (1 near, 0 at FAR)
 export const densityAt = (d) => (d <= GRASS.NEAR ? 1 : d >= GRASS.FAR ? 0 : 1 - (d - GRASS.NEAR) / (GRASS.FAR - GRASS.NEAR));
+// band 2: 0 inside MID_IN0, rising to 1 at MID_IN1 (while band 1 fades out), 1 to MID_NEAR, 0 again at MID_FAR
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+export const midDensityAt = (d) => Math.min(clamp01((d - GRASS.MID_IN0) / (GRASS.MID_IN1 - GRASS.MID_IN0)), 1 - clamp01((d - GRASS.MID_NEAR) / (GRASS.MID_FAR - GRASS.MID_NEAR)));
+// the most band 2 density anywhere in [a, b] (the curve is a trapezoid)
+const midDensityIn = (a, b) => (b >= GRASS.MID_IN1 && a <= GRASS.MID_NEAR ? 1 : Math.max(midDensityAt(a), midDensityAt(b)));
+
+// band 2 clump: a few flat blades, one triangle each, leaning out from the centre; vertex colours from the style
+// guide's tuft colours (base #2E6223, mid #4E8A30, tip #8DB548); normals mostly up so the clump is lit like the ground
+function bladeClump(seed = 11, blades = 6) {
+  const R = rng(seed);
+  const base = new THREE.Color(0x2e6223), mid = new THREE.Color(0x4e8a30), tipC = new THREE.Color(0x8db548);
+  const pos = [], nor = [], col = [];
+  for (let b = 0; b < blades; b++) {
+    const a = (b / blades) * Math.PI * 2 + R() * 0.8, r = 0.05 + R() * 0.17;
+    const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+    const h = 0.34 + R() * 0.3, lean = 0.07 + R() * 0.16, w = 0.07 + R() * 0.03;
+    const fa = a + Math.PI / 2 + (R() - 0.5) * 0.9;            // blade faces roughly across the lean
+    const wx = Math.cos(fa) * w, wz = Math.sin(fa) * w;
+    const tx = cx + Math.cos(a) * lean, tz = cz + Math.sin(a) * lean;
+    pos.push(cx - wx, 0, cz - wz, cx + wx, 0, cz + wz, tx, h, tz);
+    const t = new THREE.Color().copy(mid).lerp(tipC, 0.35 + R() * 0.5);
+    const bs = new THREE.Color().copy(base).lerp(mid, R() * 0.3);
+    col.push(bs.r, bs.g, bs.b, bs.r, bs.g, bs.b, t.r, t.g, t.b);
+    const n = new THREE.Vector3(Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35).normalize();
+    for (let k = 0; k < 3; k++) nor.push(n.x, n.y, n.z);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  return g;
+}
 
 export async function buildGrass(hole, look, heightAt, seed = 7) {
   const kinds = await Promise.all(['grass_tuft_short', 'grass_tuft_tall', 'grass_tuft_seed'].map(kitMesh));
@@ -39,21 +81,43 @@ export async function buildGrass(hole, look, heightAt, seed = 7) {
     mat.customProgramCacheKey = () => 'art-grass';
     return mat;
   });
+  // band 2 material: the same keep/shrink fade with the trapezoid density, plus a gentle grow with distance
+  const midU = { uIn: { value: new THREE.Vector2(GRASS.MID_IN0, GRASS.MID_IN1) }, uOut: { value: new THREE.Vector2(GRASS.MID_NEAR, GRASS.MID_FAR) } };
+  const midMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  midMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uCam = camPos; sh.uniforms.uIn = midU.uIn; sh.uniforms.uOut = midU.uOut;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aKeep;\nuniform vec3 uCam;\nuniform vec2 uIn;\nuniform vec2 uOut;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  vec3 artBase = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  float artD = distance(artBase.xz, uCam.xz);
+  float artDens = min(clamp((artD - uIn.x) / (uIn.y - uIn.x), 0.0, 1.0), 1.0 - clamp((artD - uOut.x) / (uOut.y - uOut.x), 0.0, 1.0));
+  transformed *= smoothstep(aKeep - 0.12, aKeep, artDens) * (1.0 + 0.35 * smoothstep(30.0, 100.0, artD));`);
+  };
+  midMat.customProgramCacheKey = () => 'art-grass-mid';
+  const clumpGeo = bladeClump();
+  const tint = new THREE.Color(), dry = new THREE.Color(1.18, 1.06, 0.62);
   const tiles = [];
   const R = rng(seed);
   const teeX = hole.tee ? hole.tee[0] : 1e9, teeZ = hole.tee ? hole.tee[1] : 1e9;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-  let total = 0;
+  let total = 0, midTotal = 0;
+  const midTiles = [];
+  const R2 = rng(seed * 31 + 5);
+  const okAt = (x, z) => {
+    if (x > x0 + W - 0.1 || z > z0 + D - 0.1) return false;
+    if (look.at(x, z) !== 'rough') return false;
+    if (look.F.green && look.F.green(x, z) > 0.12) return false;     // keep the fringe clean
+    if (look.F.fairway && look.F.fairway(x, z) > 0.3) return false;  // and the first cut
+    if (Math.hypot(x - teeX, z - teeZ) < 2.5) return false;
+    return true;
+  };
   for (let tz = z0; tz < z0 + D; tz += T) for (let tx = x0; tx < x0 + W; tx += T) {
     const pts = [[], [], []];
     const n = Math.round(T * T * GRASS.DENSITY);
     for (let k = 0; k < n; k++) {
       const x = tx + R() * T, z = tz + R() * T;
-      if (x > x0 + W - 0.1 || z > z0 + D - 0.1) continue;
-      if (look.at(x, z) !== 'rough') continue;
-      if (look.F.green && look.F.green(x, z) > 0.12) continue;     // keep the fringe clean
-      if (look.F.fairway && look.F.fairway(x, z) > 0.3) continue;  // and the first cut
-      if (Math.hypot(x - teeX, z - teeZ) < 2.5) continue;
+      if (!okAt(x, z)) continue;
       const y = heightAt(x, z); if (y == null) continue;
       const r = R(); const kind = r < share[0] ? 0 : r < share[0] + share[1] ? 1 : 2;
       pts[kind].push([x, y, z, R() * Math.PI * 2, 0.75 + R() * 0.5, R()]);
@@ -74,12 +138,43 @@ export async function buildGrass(hole, look, heightAt, seed = 7) {
       im.instanceMatrix.needsUpdate = true;
       im.computeBoundingBox(); im.computeBoundingSphere();
       im.receiveShadow = false; im.castShadow = false;
-      im.userData = { cx: tx + T / 2, cz: tz + T / 2, keep, full: list.length };
+      im.userData = { cx: tx + T / 2, cz: tz + T / 2, keep, full: list.length, band: 1 };
       im.name = 'grass-tile';
       group.add(im); tiles.push(im); total += list.length;
     }
+    // band 2: blade clumps, one InstancedMesh per tile
+    const mid = [];
+    const nm = Math.round(T * T * GRASS.MID_DENSITY);
+    for (let k = 0; k < nm; k++) {
+      const x = tx + R2() * T, z = tz + R2() * T;
+      if (!okAt(x, z)) continue;
+      const y = heightAt(x, z); if (y == null) continue;
+      mid.push([x, y, z, R2() * Math.PI * 2, 0.8 + R2() * 0.5, R2()]);
+    }
+    if (mid.length) {
+      mid.sort((a, b) => a[5] - b[5]);
+      const im = new THREE.InstancedMesh(clumpGeo, midMat, mid.length);
+      const keep = new Float32Array(mid.length);
+      mid.forEach(([x, y, z, rot, scl, kp], i) => {
+        e.set((R2() - 0.5) * 0.15, rot, (R2() - 0.5) * 0.15); q.setFromEuler(e);
+        p.set(x, y - 0.02, z); sc.set(scl, scl * (0.8 + R2() * 0.4), scl);
+        im.setMatrixAt(i, m4.compose(p, q, sc)); keep[i] = kp;
+        const v = 0.88 + R2() * 0.24;
+        if (R2() < 0.15) tint.copy(dry).multiplyScalar(v); else tint.setRGB(v, v, v);
+        im.setColorAt(i, tint);
+      });
+      im.geometry = clumpGeo.clone();
+      im.geometry.setAttribute('aKeep', new THREE.InstancedBufferAttribute(keep, 1));
+      im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+      im.computeBoundingBox(); im.computeBoundingSphere();
+      im.boundingSphere.radius += 0.5; // the shader grows far clumps by up to 1.35x
+      im.receiveShadow = false; im.castShadow = false;
+      im.userData = { cx: tx + T / 2, cz: tz + T / 2, keep, full: mid.length, band: 2 };
+      im.name = 'grass-tile-mid';
+      group.add(im); midTiles.push(im); midTotal += mid.length;
+    }
   }
-  const stats = { tiles: tiles.length, total, drawnTiles: 0, drawnTufts: 0 };
+  const stats = { tiles: tiles.length, total, drawnTiles: 0, drawnTufts: 0, midTiles: midTiles.length, midTotal, drawnMidTiles: 0, drawnClumps: 0 };
   const frustum = new THREE.Frustum(), pm = new THREE.Matrix4();
   // per frame: camera position for the fade, and per tile how many (sorted) instances can still show
   function update(camera, focus) {
@@ -98,6 +193,17 @@ export async function buildGrass(hole, look, heightAt, seed = 7) {
       if (im.visible && frustum.intersectsSphere(im.boundingSphere)) { dt++; dn += c; }
     }
     stats.drawnTiles = dt; stats.drawnTufts = dn;
+    let mt = 0, mn = 0;
+    for (const im of midTiles) {
+      const u = im.userData;
+      const dc = Math.hypot(u.cx - camPos.value.x, u.cz - camPos.value.z);
+      const dens = midDensityIn(Math.max(0, dc - GRASS.TILE * 0.71), dc + GRASS.TILE * 0.71);
+      const k = u.keep; let lo = 0, hi = k.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (k[mid] < dens) lo = mid + 1; else hi = mid; }
+      im.count = lo; im.visible = lo > 0;
+      if (im.visible && frustum.intersectsSphere(im.boundingSphere)) { mt++; mn += lo; }
+    }
+    stats.drawnMidTiles = mt; stats.drawnClumps = mn;
   }
   return { group, update, stats };
 }

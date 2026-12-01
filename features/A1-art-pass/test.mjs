@@ -6,7 +6,8 @@
 //     page is only READ, never written: no teleports, no camera or golfer writes):
 //     - colour map: green corners rounded (no right angles), drawn green / sand edge vs the physics edge, fringe
 //       ring, fairway stripes (autocorrelation across the line of play) and colour patches
-//     - grass: every tuft on physics rough, tiles frustum-culled and ~tile sized, density vs distance
+//     - grass: every tuft on physics rough, tiles frustum-culled and ~tile sized, density vs distance in three bands
+//       (kit tufts, blade clumps to ~100 m, none past ~110 m), grass in view on the rough 60-90 m out
 //     - fps on ?island=golfer&hole=2, art on vs ?art=0, 1280x720 @1x and 1440x900 @2x (retina)
 //     - cup and flag: kit cup + flag at every cup (golfer island holes 1-2, hole island holes 1-2, clubs island)
 //     - scenery: on rough, >= 5 m from any playable surface, >= 10 m off the tee-cup line, both sides of the hole,
@@ -38,7 +39,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 
 const ITEMS = {
   look: 'curved surface edges, stripes, patches and fringe visible; no right angles on greens',
-  grass: 'grass tufts on the rough, only in view, thinning with distance; 60 fps on the golfer island',
+  grass: 'grass on the rough in three bands (tufts, blade clumps to ~100 m, far ground speckle), only in view, thinning with distance; 60 fps on the golfer island',
   cup: 'the real cup and flag at every cup',
   scenery: 'trees, bushes and rocks frame the holes without blocking play',
   chars: 'all four characters playable with smooth walk, run and swing; player colour visible',
@@ -408,18 +409,52 @@ try {
     await d.turnTo(yaw0); await page.waitForTimeout(400);
     check('grass', s0.drawnTiles < G.tiles.length && s1.drawnTiles < G.tiles.length && s0.drawnTufts < G.stats.total * 0.3,
       `in view: facing the hole ${s0.drawnTiles}/${G.tiles.length} tile meshes and ${s0.drawnTufts}/${G.stats.total} tufts drawn (${s0.calls} draw calls); turned round ${s1.drawnTiles} tiles, ${s1.drawnTufts} tufts (${s1.calls} draw calls)`);
-    // thinning: visible share per tile vs distance from the camera
+    // thinning (A1b: three bands): visible share per tile vs tile-centre distance from the camera, per band.
+    // Band 1 = kit tufts (full to ~14 m, gone by ~30 m), band 2 = blade clumps (fade in ~16-28 m as band 1 fades out,
+    // full to ~60 m, gone at ~100 m), band 3 = ground speckle only (no geometry)
     const T2 = await page.evaluate(() => {
       const e = window.game.art.state.holes.find((h) => h.group.parent); const c = window.game.app.camera.position;
-      const out = []; e.grass.group.traverse((o) => { if (o.isInstancedMesh) out.push({ d: Math.hypot(o.userData.cx - c.x, o.userData.cz - c.z), share: o.count / o.userData.full, n: o.userData.full }); });
+      const out = []; e.grass.group.traverse((o) => { if (o.isInstancedMesh) out.push({ band: o.userData.band || 1, d: Math.hypot(o.userData.cx - c.x, o.userData.cz - c.z), share: o.count / o.userData.full, n: o.userData.full }); });
       return out;
     });
-    const bucket = (lo, hi) => { const b = T2.filter((t) => t.d >= lo && t.d < hi && t.n > 20); return b.length ? b.reduce((a, t) => a + t.share, 0) / b.length : null; };
-    const b = [[0, 15], [15, 25], [25, 35], [35, 45], [45, 55], [55, 70], [70, 999]].map(([lo, hi]) => [lo, hi, bucket(lo, hi)]);
-    const shares = b.filter((x) => x[2] != null).map((x) => x[2]);
-    const mono = shares.every((v, k) => k === 0 || v <= shares[k - 1] + 0.02);
-    const far = b.filter((x) => x[0] >= 55 && x[2] != null).every((x) => x[2] < 0.02); // a 10 m tile centred past 55 m can still have a corner just inside 50 m
-    check('grass', mono && far && shares[0] > 0.8, `thinning with distance (share of each tile's tufts drawn, by tile-centre distance from the camera): ${b.map(([lo, hi, v]) => `${lo}-${hi === 999 ? '' : hi} m ${v == null ? '-' : (v * 100).toFixed(1) + '%'}`).join(', ')}`);
+    const bucket = (band, lo, hi, minN) => { const b = T2.filter((t) => t.band === band && t.d >= lo && t.d < hi && t.n > minN); return b.length ? b.reduce((a, t) => a + t.share, 0) / b.length : null; };
+    const fmtB = (b) => b.map(([lo, hi, v]) => `${lo}-${hi === 999 ? '' : hi} m ${v == null ? '-' : (v * 100).toFixed(1) + '%'}`).join(', ');
+    const b1 = [[0, 15], [15, 25], [25, 35], [35, 45], [45, 999]].map(([lo, hi]) => [lo, hi, bucket(1, lo, hi, 20)]);
+    const s1v = b1.filter((x) => x[2] != null).map((x) => x[2]);
+    const mono1 = s1v.every((v, k) => k === 0 || v <= s1v[k - 1] + 0.02);
+    const far1 = b1.filter((x) => x[0] >= 45 && x[2] != null).every((x) => x[2] < 0.02); // a 10 m tile centred past 45 m has no corner inside 30 m
+    check('grass', mono1 && far1 && s1v[0] > 0.8, `band 1 (kit tufts) thins with distance (share of each tile's tufts drawn, by tile-centre distance from the camera): ${fmtB(b1)}`);
+    const b2 = [[0, 15], [15, 25], [25, 40], [40, 55], [55, 70], [70, 85], [85, 100], [100, 110], [110, 999]].map(([lo, hi]) => [lo, hi, bucket(2, lo, hi, 4)]);
+    const present2 = b2.filter((x) => x[0] >= 25 && x[1] <= 100 && x[2] != null);
+    const out2 = b2.filter((x) => x[0] >= 55 && x[2] != null).map((x) => x[2]);
+    const mono2 = out2.every((v, k) => k === 0 || v <= out2[k - 1] + 0.02);
+    const far2 = b2.filter((x) => x[0] >= 110 && x[2] != null).every((x) => x[2] < 0.005);
+    check('grass', present2.length >= 4 && present2.every((x) => x[2] > 0.05) && mono2 && out2.length && out2[0] > out2[out2.length - 1] && far2,
+      `band 2 (blade clumps) present from ~25 to 100 m, thinning on the way out, none past 110 m: ${fmtB(b2)}; ${G.stats.midTotal} clumps in ${G.stats.midTiles} tile meshes`);
+    // the owner's complaint: rough 60-90 m from the camera had no grass. Count instances there that are in view and
+    // drawn at more than a third of their size by the vertex shader's fade (same maths as the shader)
+    const V = await page.evaluate(() => {
+      const e = window.game.art.state.holes.find((h) => h.group.parent); const cam = window.game.app.camera; const c = cam.position; const G = window.game.art.grass;
+      const V3 = c.constructor; const v = new V3();
+      const cl = (x) => Math.min(1, Math.max(0, x)); const ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+      const dens = (band, d) => band === 2 ? Math.min(cl((d - G.MID_IN0) / (G.MID_IN1 - G.MID_IN0)), 1 - cl((d - G.MID_NEAR) / (G.MID_FAR - G.MID_NEAR))) : 1 - cl((d - G.NEAR) / (G.FAR - G.NEAR));
+      const r = { band1: 0, band2: 0, beyond110: 0 };
+      e.grass.group.traverse((o) => {
+        if (!o.isInstancedMesh || !o.visible) return;
+        const a = o.instanceMatrix.array, band = o.userData.band || 1;
+        for (let i = 0; i < o.count; i++) {
+          const x = a[i * 16 + 12], y = a[i * 16 + 13], z = a[i * 16 + 14], d = Math.hypot(x - c.x, z - c.z);
+          const s = ss(o.userData.keep[i] - 0.12, o.userData.keep[i], dens(band, d));
+          if (s < 0.33) continue;
+          if (d > 110) { r.beyond110++; continue; }
+          if (d < 60 || d > 90) continue;
+          v.set(x, y + 0.2, z).project(cam);
+          if (Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z < 1) r['band' + band]++;
+        }
+      });
+      return r;
+    });
+    check('grass', V.band1 + V.band2 >= 300 && V.beyond110 === 0, `rough 60-90 m from the camera has grass in view (tee, facing the hole): ${V.band2} blade clumps + ${V.band1} tufts drawn at > 1/3 size; past 110 m: ${V.beyond110}`);
     const shader = await page.evaluate(() => { const e = window.game.art.state.holes.find((h) => h.group.parent); let src = ''; e.grass.group.traverse((o) => { if (o.isInstancedMesh && !src) src = String(o.material.onBeforeCompile); }); return src; });
     info(`grass fade: per-tuft shrink in the vertex shader (${/smoothstep\(aKeep/.test(shader) ? 'smoothstep on each tuft\'s keep value' : 'NOT FOUND'}), so a tuft scales to nothing before its tile drops it`);
     await snap(page, '04-grass-rough');
