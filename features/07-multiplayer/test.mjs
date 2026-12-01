@@ -407,6 +407,26 @@ if (!has('--skip-browser')) {
     const drawn = await Promise.all(tabs.map((p) => p.waitForFunction((n) => { const g = window.game.play; const v = [...g.S.players.values()]; return v.length === n && v.every((q) => q.golfer && q.golfer.userData.character) ? v.map((q) => [q.name, q.golfer.userData.characterId]) : false; }, 3, { timeout: 20000 }).then((h) => h.jsonValue(), () => null)));
     const drawnOk = drawn.every((d) => d && d.every(([n, c]) => c === chosen[NAMES.indexOf(n)].character));
     check('start', drawnOk, `every tab draws every player as their chosen character model: ${JSON.stringify(drawn)}`);
+    // owner 2026-12-01: other players' name tags wobbled when the camera turned. Turn the camera for 40 frames and
+    // compare each visible tag with where that golfer's head projects through the camera as rendered: within 1.5 px.
+    const wob = await A.evaluate(() => new Promise((res) => {
+      const g = window.game.play, cam = window.game.app.camera, can = window.game.app.canvas, V = cam.position.clone();
+      let n = 0, worst = 0, seen = 0, own = 0;
+      const step = () => {
+        for (const p of g.S.players.values()) {
+          const t = document.querySelector(`.mp-tag[data-id="${p.id}"]`) || null;
+          if (!t || t.style.display !== 'block') continue;
+          if (p.id === g.me) { own++; continue; }
+          const v = V.set(p.golferPos.x, p.golferPos.y + 2.15, p.golferPos.z).project(cam);
+          const x = (v.x + 1) / 2 * can.clientWidth, y = (1 - v.y) / 2 * can.clientHeight;
+          worst = Math.max(worst, Math.hypot(parseFloat(t.style.left) - x, parseFloat(t.style.top) - y)); seen++;
+        }
+        g.cam.look(n < 20 ? 14 : -14, 0); // like moving the mouse sideways
+        if (++n < 40) requestAnimationFrame(step); else res({ worst, seen, own });
+      };
+      requestAnimationFrame(step);
+    }));
+    check('golfers', wob.seen > 20 && wob.worst < 1.5 && wob.own === 0, `name tags stay on the golfers while the camera turns: worst ${wob.worst.toFixed(2)} px over ${wob.seen} tag-frames; own tag shown ${wob.own} times`);
     for (let i = 0; i < 3; i++) await shot(tabs[i], `02-tee-${'ABC'[i]}`);
     const lagNow = s.map((x) => x.fakeLag);
     check('same', lagNow[0] === 0 && lagNow[1] === 50 && lagNow[2] === 150, `fake lag per tab, each way: ${lagNow.join(' / ')} ms (round trips ${s.map((x) => x.rtt).join(' / ')} ms)`);
@@ -699,7 +719,7 @@ if (!has('--skip-browser')) {
     await shot(A, '14-lobby-after-A');
     L.close();
   });
-  { const r = tagsBeforeLobby || await Promise.all(tabs.map(rec)); r[1] = { ...r[1], tags: { ...savedTagsB, ...((r[1] && r[1].tags) || {}) } }; const ok = r.every((x) => NAMES.every((n) => x && x.tags && x.tags[n])); check('golfers', ok, `name tags seen on screen on every tab: ${r.map((x) => Object.keys((x && x.tags) || {}).join('|')).join(' ; ')}`); }
+  { const r = tagsBeforeLobby || await Promise.all(tabs.map(rec)); r[1] = { ...r[1], tags: { ...savedTagsB, ...((r[1] && r[1].tags) || {}) } }; const ok = r.every((x, i) => NAMES.every((n, j) => (j === i ? !(x && x.tags && x.tags[n]) : x && x.tags && x.tags[n]))); check('golfers', ok, `name tags over the OTHER players on every tab, never over your own (owner 2026-12-01): ${r.map((x) => Object.keys((x && x.tags) || {}).join('|')).join(' ; ')}`); }
   console.log(`     shot timing A ${JSON.stringify(timingA)} C ${JSON.stringify(timingC)}; corrections on A ${JSON.stringify(bumpInfo.corrections)}`);
   if (errors.length) console.log('     console errors:\n       ' + errors.slice(0, 15).join('\n       '));
   check('start', errors.filter((e) => /pageerror/.test(e)).length === 0, `no page errors in any tab (${errors.length} console errors)`);
