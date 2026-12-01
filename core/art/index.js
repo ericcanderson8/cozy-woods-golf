@@ -10,6 +10,8 @@ import { createSurfaceLook, bakeColourMap, terrainMaterial, PAL } from './terrai
 import { buildGrass } from './grass.js';
 import { buildScenery } from './scenery.js';
 import { loadKit } from './kit.js';
+import { detectQuality } from './quality.js';
+import { GRASS } from './grass.js';
 
 const SKY = { horizon: 0xffdda6, low: 0xf7c9a0, mid: 0x9cc6ec, zenith: 0x5e93d8 };
 const SUN_DIR = (() => { // 27 degrees high, from behind-left of the usual tee view (holes play toward +x / -z)
@@ -17,10 +19,10 @@ const SUN_DIR = (() => { // 27 degrees high, from behind-left of the usual tee v
   return new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).normalize();
 })();
 
-function buildSky() {
+function buildSky(lite) {
   const geo = new THREE.SphereGeometry(1, 32, 16);
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, defines: { ART_LITE: lite ? 1 : 0 },
     uniforms: {
       cH: { value: new THREE.Color(SKY.horizon) }, cL: { value: new THREE.Color(SKY.low) },
       cM: { value: new THREE.Color(SKY.mid) }, cZ: { value: new THREE.Color(SKY.zenith) },
@@ -36,8 +38,8 @@ function buildSky() {
         vec3 c = y < 0.0 ? cH : y < 0.08 ? mix(cH, cL, y / 0.08) : y < 0.35 ? mix(cL, cM, (y - 0.08) / 0.27) : mix(cM, cZ, min(1.0, (y - 0.35) / 0.65));
         float s = max(0.0, dot(normalize(vDir), normalize(sun)));
         c += vec3(1.0, 0.85, 0.6) * (pow(s, 12.0) * 0.35 + pow(s, 400.0) * 0.8);
-        // sparse low clouds, rosy undersides
-        if (y > 0.02 && y < 0.4) {
+        // sparse low clouds, rosy undersides (not on software renderers: per-pixel noise is too dear there)
+        if (ART_LITE == 0 && y > 0.02 && y < 0.4) {
           vec2 q = vDir.xz / (y + 0.12) * 1.6;
           float k = n(q) * 0.6 + n(q * 2.3) * 0.3 + n(q * 5.1) * 0.1;
           float a = smoothstep(0.62, 0.78, k) * smoothstep(0.02, 0.08, y) * (1.0 - smoothstep(0.25, 0.4, y));
@@ -55,8 +57,28 @@ function buildSky() {
 
 export function enable(app) {
   const { scene, sun, camera } = app;
+  const quality = detectQuality(app.renderer);
+  art.quality = quality;
+  if (quality.lite) {
+    GRASS.FAR = 26; GRASS.NEAR = 8; GRASS.DENSITY = 3;
+    // software rendering is paid per pixel: draw at 0.6 resolution (the canvas is scaled up by the page)
+    app.renderer.setPixelRatio(Math.min(app.renderer.getPixelRatio(), 0.6));
+    app.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    sun.shadow.mapSize.set(1024, 1024);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  }
   scene.background = new THREE.Color(SKY.horizon);
-  const sky = buildSky();
+  const sky = buildSky(quality.lite);
+  if (quality.lite) {
+    // software renderer: a screen-space gradient instead of the sky dome (a full-screen shader pass is dear there)
+    const cv = document.createElement('canvas'); cv.width = 2; cv.height = 128;
+    const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
+    const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+    gr.addColorStop(0, hex(SKY.zenith)); gr.addColorStop(0.45, hex(SKY.mid)); gr.addColorStop(0.8, hex(SKY.low)); gr.addColorStop(1, hex(SKY.horizon));
+    g.fillStyle = gr; g.fillRect(0, 0, 2, 128);
+    const bg = new THREE.CanvasTexture(cv); bg.colorSpace = THREE.SRGBColorSpace;
+    scene.background = bg; sky.visible = false;
+  }
   scene.add(sky);
   scene.fog = new THREE.Fog(0xf3d6b4, 70, 520);
   sun.color.set(0xffe2bc); sun.intensity = 2.3;
@@ -70,7 +92,7 @@ export function enable(app) {
     sun.shadow.camera.far = 120;
   };
   const holes = [];
-  const state = { holes, grassStats: null, scenery: null };
+  const state = { holes, grassStats: null, scenery: null, quality };
   const layer = {
     dressHole(group, hole, flow) { dress(group, hole, flow, holes).catch((e) => console.error('art: dressHole failed', e)); },
   };
@@ -85,9 +107,10 @@ export function enable(app) {
       focus.copy(camera.position);
       h.grass.update(camera, focus);
       state.grassStats = h.grass.stats;
+      if (h.scenery && h.scenery.update) h.scenery.update(camera);
     }
   });
-  app.expose('art', { on: true, state, sky, get holes() { return holes.map((h) => ({ name: h.hole.name, dressed: h.dressed, grass: h.grass && h.grass.stats, scenery: h.scenery && h.scenery.counts })); } });
+  app.expose('art', { on: true, quality, state, sky, get holes() { return holes.map((h) => ({ name: h.hole.name, dressed: h.dressed, grass: h.grass && h.grass.stats, scenery: h.scenery && h.scenery.counts })); } });
   return layer;
 }
 
@@ -103,6 +126,7 @@ async function dress(group, hole, flow, holes) {
   const terrain = group.getObjectByName('terrain');
   if (terrain) {
     const tex = bakeColourMap(hole, look);
+    if (art.quality && art.quality.lite) { tex.anisotropy = 1; tex.minFilter = THREE.LinearMipmapNearestFilter; } // software renderer: cheaper sampling
     terrain.material = terrainMaterial(tex, cup ? [{ x: cup.x, z: cup.z, r: CUP_CUT }] : []);
   }
   const hide = (name) => group.traverse((o) => { if (o.name === name) o.visible = false; });
@@ -149,7 +173,7 @@ async function dress(group, hole, flow, holes) {
   // ---- grass and scenery (heavier: after the first frame)
   await new Promise((r) => setTimeout(r, 0));
   if (hole.tee && cup) {
-    const sc = await buildScenery({ ...hole, cup: [cup.x, cup.z] }, look, heightAt);
+    const sc = await buildScenery({ ...hole, cup: [cup.x, cup.z] }, look, heightAt, (x, z) => flow.sim.surfaceAt(x, z), { shadows: !art.quality?.lite });
     group.add(sc.group); entry.scenery = sc;
   }
   const grass = await buildGrass(hole, look, heightAt);

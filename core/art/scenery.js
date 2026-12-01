@@ -2,9 +2,13 @@
 // seeded script from the hole data. Never on playable surfaces (fairway, green, sand, water, chasm), kept
 // back from them, off the line of play from tee to cup, and clear of the tee and the cup, so they frame the
 // hole without blocking play. Mix per the style guide: ~half broadleaf, a quarter pine, a fifth golden birch.
-// Drawn only: the physics has no trees (golfers walk through them, balls fly through them).
+// Drawn only: the physics has no trees (golfers walk through them, balls fly through them). So they are also
+// kept off the walking routes to the cup (routes.js: e.g. the rough ramp up to the long hole's raised green),
+// and update(camera) hides any tree or bush the camera is inside or that stands between the camera and the
+// point it looks at, so the third-person camera never sits in a crown.
 import * as THREE from 'three';
 import { instanced } from './kit.js';
+import { walkingRoutes } from './routes.js';
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const PLAY = new Set(['fairway', 'green', 'sand', 'water', 'chasm', 'ice', 'mud']);
@@ -37,20 +41,23 @@ function playDistance(t, look) {
   return (x, z) => { const i = Math.floor(x - x0), j = Math.floor(z - z0); return i < 0 || j < 0 || i >= W || j >= D ? 0 : d[j * W + i]; };
 }
 
-export async function buildScenery(hole, look, heightAt, seed = 11) {
+export async function buildScenery(hole, look, heightAt, surfaceAt, { shadows = true, seed = 11 } = {}) {
   const t = hole.terrain, [nx, nz] = t.size, s = t.spacing, [x0, z0] = t.origin;
   const W = nx * s, D = nz * s;
   const R = rng(seed);
   const dist = playDistance(t, look);
+  const routes = surfaceAt ? walkingRoutes(hole, heightAt, surfaceAt) : null;
   const [tx, tz] = hole.tee, [cx, cz] = hole.cup;
   const kinds = { tree_round: [], tree_pine: [], tree_autumn: [], bush_round: [], bush_flower: [], rock_boulder: [], rock_cluster: [], rock_slab: [] };
   const placed = [];
+  const items = []; // { kind, i, x, z, r (drawn crown radius), m }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const tryPlace = (x, z, kind, radius, minPlay, scale, sink = 0) => {
     if (x < x0 + 1 || z < z0 + 1 || x > x0 + W - 1 || z > z0 + D - 1) return false;
     if (look.at(x, z) !== 'rough' && look.at(x, z) !== 'rock') return false;
     if (dist(x, z) < minPlay) return false;
     if (segDist(x, z, tx, tz, cx, cz) < 10 + radius) return false;          // keep the line of play open
+    if (routes && routes.dist(x, z) < radius * scale + (kind.startsWith('tree') ? 4.5 : 2.5)) return false; // and the walk to the cup
     if (Math.hypot(x - tx, z - tz) < 9 || Math.hypot(x - cx, z - cz) < 12) return false;
     for (const p of placed) if (Math.hypot(p[0] - x, p[1] - z) < p[2] + radius) return false;
     // stand on the lowest corner of the footprint so nothing floats on a slope
@@ -60,7 +67,9 @@ export async function buildScenery(hole, look, heightAt, seed = 11) {
     }
     placed.push([x, z, radius]);
     q.setFromAxisAngle(up, R() * Math.PI * 2);
-    kinds[kind].push(m4.compose(new THREE.Vector3(x, y - sink * scale, z), q, new THREE.Vector3(scale, scale * (0.9 + R() * 0.2), scale)).clone());
+    const m = m4.compose(new THREE.Vector3(x, y - sink * scale, z), q, new THREE.Vector3(scale, scale * (0.9 + R() * 0.2), scale)).clone();
+    items.push({ kind, i: kinds[kind].length, x, y, z, r: radius * scale, m, hidden: false });
+    kinds[kind].push(m);
     return true;
   };
   // trees: dense toward the edges of the map, thinning toward the playable surfaces
@@ -85,7 +94,31 @@ export async function buildScenery(hole, look, heightAt, seed = 11) {
   const counts = {};
   for (const [kind, list] of Object.entries(kinds)) {
     counts[kind] = list.length;
-    if (list.length) group.add(await instanced(kind, list, { shadows: kind.startsWith('tree') || kind.startsWith('rock') }));
+    if (list.length) group.add(await instanced(kind, list, { shadows: shadows && (kind.startsWith('tree') || kind.startsWith('rock')) }));
   }
-  return { group, counts, placed };
+  // camera clearance: hide (zero-scale) trees and bushes the camera is in, or that block its view of the
+  // point it looks at (the golfer, ~6 m ahead); shown again as soon as the camera has moved on
+  const meshes = {};
+  group.children.forEach((g) => { meshes[g.name.replace(/^kit-/, '')] = g.children; });
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const fwd = new THREE.Vector3();
+  const clearable = items.filter((it) => !it.kind.startsWith('rock'));
+  const update = (camera) => {
+    const c = camera.position;
+    camera.getWorldDirection(fwd);
+    const fl = Math.hypot(fwd.x, fwd.z) || 1, LOOK = 7;
+    const ex = c.x + (fwd.x / fl) * LOOK, ez = c.z + (fwd.z / fl) * LOOK;
+    let hiddenNow = 0;
+    for (const it of clearable) {
+      const tall = it.kind.startsWith('tree') ? 6 * it.r / 2.4 + 1 : 2;
+      const near = Math.abs(c.y - it.y) < tall + 2 && (Math.hypot(c.x - it.x, c.z - it.z) < it.r + 1.2 || segDist(it.x, it.z, c.x, c.z, ex, ez) < it.r * 0.8 + 0.4);
+      if (near) hiddenNow++;
+      if (near === it.hidden) continue;
+      it.hidden = near;
+      for (const im of meshes[it.kind] || []) { im.setMatrixAt(it.i, near ? zero : it.m); im.instanceMatrix.needsUpdate = true; }
+    }
+    stats.hidden = hiddenNow;
+  };
+  const stats = { hidden: 0, routeCells: routes ? routes.routeCells : 0 };
+  return { group, counts, placed, items, routes, update, stats };
 }

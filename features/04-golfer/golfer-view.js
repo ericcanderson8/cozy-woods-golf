@@ -101,8 +101,9 @@ export function buildGolfer(_opts, { character, color } = {}) {
   root.userData.club = 'driver';
   root.userData.ready = setCharacter(wanted);
   root.userData.update = (g, pos, dt) => {
+    // the hidden grey golfer keeps posing too (cheap): older tests read its arms as the swing's drawn state
+    grey.userData.update(g, pos, dt);
     if (model) model.update(g, pos, dt, root.userData.club);
-    else grey.userData.update(g, pos, dt);
   };
   return root;
 }
