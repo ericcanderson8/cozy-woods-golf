@@ -417,7 +417,7 @@ if (!has('--skip-browser')) {
           const t = document.querySelector(`.mp-tag[data-id="${p.id}"]`) || null;
           if (!t || t.style.display !== 'block') continue;
           if (p.id === g.me) { own++; continue; }
-          const v = V.set(p.golferPos.x, p.golferPos.y + 2.15, p.golferPos.z).project(cam);
+          const v = V.set(p.golferPos.x, p.golferPos.y + ((p.golfer.userData.height || 1.85) + 0.3), p.golferPos.z).project(cam);
           const x = (v.x + 1) / 2 * can.clientWidth, y = (1 - v.y) / 2 * can.clientHeight;
           worst = Math.max(worst, Math.hypot(parseFloat(t.style.left) - x, parseFloat(t.style.top) - y)); seen++;
         }

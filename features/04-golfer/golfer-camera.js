@@ -12,7 +12,9 @@ import * as THREE from 'three';
 export const CAMERA_TUNING = {
   lookSens: 0.0032,  // rad per pixel
   dist: 4.0,         // m behind the golfer (closer, owner 2026-11-30; the wheel zooms 2.5-14 m and is remembered)
-  headY: 2.05,       // looks at this height above the feet (the golfer sits low in the frame)
+  headY: 1.55,       // looks at this height above the feet when the island doesn't set rig.headY from the character's height
+  headOfHeight: 0.92, // islands aim at the character's height x this (owner 2026-12-01: the camera sat too high)
+  shoulder: 0.45, shoulderFrom: 5, // zoomed in closer than shoulderFrom m, the camera slides right up to this far (over the right shoulder)
   minPitch: -0.35, maxPitch: 1.2,
   clearance: 0.45,   // m the camera keeps above the ground along its line of sight
   follow: 12,        // 1/s target follow
@@ -82,7 +84,7 @@ export function createGolferCamera(camera, heightAt, opts = {}) {
   const T = { ...CAMERA_TUNING, ...(opts.tuning || {}) };
   try { const z = Number(localStorage.getItem('golf.camDist')); if (z >= 2.5 && z <= 14) T.dist = z; } catch {} // the player's zoom
   const rig = {
-    yaw: opts.yaw ?? 0, pitch: 0.28, mode: 'follow',
+    yaw: opts.yaw ?? 0, pitch: 0.2, mode: 'follow', headY: null,
     target: new THREE.Vector3(), dist: T.dist, tuning: T,
     flyover: opts.flyover || null, // { center: Vector3, height, back }
   };
@@ -135,7 +137,7 @@ export function createGolferCamera(camera, heightAt, opts = {}) {
     } else {
       // follow: behind the golfer's head at (yaw, pitch)
       const k = 1 - Math.exp(-T.follow * dt);
-      const head = tmp.set(golferPos.x, golferPos.y + T.headY, golferPos.z);
+      const head = tmp.set(golferPos.x, golferPos.y + (rig.headY ?? T.headY), golferPos.z);
       if (first) rig.target.copy(head); else rig.target.lerp(head, k);
       const cp = Math.cos(rig.pitch);
       const dir = new THREE.Vector3(Math.sin(rig.yaw) * cp, Math.sin(rig.pitch), Math.cos(rig.yaw) * cp);
@@ -144,6 +146,9 @@ export function createGolferCamera(camera, heightAt, opts = {}) {
       rig.dist = d < rig.dist ? d : rig.dist + (d - rig.dist) * (1 - Math.exp(-3 * dt));
       wantPos.copy(rig.target).addScaledVector(dir, rig.dist);
       wantLook.copy(rig.target);
+      // over the right shoulder when zoomed in: slide camera and aim right together (golfer sits a little left)
+      const side = T.shoulder * Math.min(1, Math.max(0, (T.shoulderFrom - rig.dist) / (T.shoulderFrom - 2.5)));
+      if (side > 0) { const rx = Math.cos(rig.yaw), rz = -Math.sin(rig.yaw); wantPos.x += rx * side; wantPos.z += rz * side; wantLook.x += rx * side; wantLook.z += rz * side; }
     }
     const enteredBall = rig.mode === 'ball' && lastMode !== 'ball';
     if (rig.mode !== lastMode) { lastMode = rig.mode; transT = 0.9; }

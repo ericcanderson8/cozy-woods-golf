@@ -87,6 +87,8 @@ export function mountPlayHud(app, S, { backToLobby }) {
     t.dataset.id = p.id;
     return t;
   }
+  // just above this character's head (owner 2026-12-01: 2.15 m floated far above the shorter characters)
+  const tagY = (p) => (p.golfer && p.golfer.userData.height ? p.golfer.userData.height : 1.85) + 0.3;
   function untag(p) { const t = tags.get(p.id); if (t) { t.remove(); tags.delete(p.id); } }
 
   function boardHtml(final) {
@@ -142,7 +144,7 @@ export function mountPlayHud(app, S, { backToLobby }) {
       const t = tags.get(p.id); if (!t) continue;
       const pos = p.golferPos;
       if (p.id === S.me || !pos || !p.golfer || !p.golfer.visible) { t.style.display = 'none'; continue; }
-      v3.set(pos.x, pos.y + 2.15, pos.z).project(app.camera);
+      v3.set(pos.x, pos.y + tagY(p), pos.z).project(app.camera);
       if (v3.z > 1 || v3.x < -1.1 || v3.x > 1.1 || v3.y < -1.1 || v3.y > 1.1) { t.style.display = 'none'; continue; }
       const away = p.away ? ` · away ${Math.max(0, Math.ceil((p.awayUntil - now) / 1000))} s` : '';
       const txt = `<span class="mp-dot" style="background:${esc(p.color)}"></span>${esc(p.name)}${away}`;
@@ -183,5 +185,5 @@ export function mountPlayHud(app, S, { backToLobby }) {
     if (el.prompt.innerHTML !== prompt) el.prompt.innerHTML = prompt;
   }
 
-  return { toast, tagFor, untag, update, showBoard(on) { tabBoard = on; } };
+  return { toast, tagFor, untag, update, tagY, showBoard(on) { tabBoard = on; } };
 }
