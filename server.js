@@ -297,7 +297,7 @@ function lanAddresses() {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Golf server on http://localhost:${PORT}/  (islands: /?island=putt, lobby: /?island=party)${LAG || JITTER ? `  fake lag ${LAG} ms + jitter ${JITTER} ms each way` : ''}`);
+  console.log(`Golf server on http://localhost:${PORT}/  (the game: this address; test islands: /?island=putt, golfer, ...)${LAG || JITTER ? `  fake lag ${LAG} ms + jitter ${JITTER} ms each way` : ''}`);
   for (const ip of lanAddresses()) console.log(`  LAN: http://${ip}:${PORT}/?island=party`);
 });
 function shutdown() { wss.close(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 500).unref(); }

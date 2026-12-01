@@ -9,4 +9,4 @@ export const ISLANDS = {
   party: '/features/07a-party-lobby/island.js',
   play: '/features/07-multiplayer/island.js',
 };
-export const DEFAULT_ISLAND = 'putt';
+export const DEFAULT_ISLAND = 'party'; // the plain address opens the real game (the lobby); test islands stay at ?island=...
