@@ -12,44 +12,33 @@ import { buildBall } from '../01-ball-and-putt/view.js';
 import { createGolfer, golferWorld, knockDown, enterCart, exitCart } from './golfer-physics.js';
 import { buildGolfer } from './golfer-view.js';
 import { createGolferCamera, createMouseLook } from './golfer-camera.js';
+import { useTrail, esc, tally, holeSign, strokeSign, banner, pinSign, powerRod, helpSign, foldable, rodWidth } from '../../core/ui/trail.js';
 import { createGolferClubs, LONG_HOLE_URL } from '../05b-golfer-with-clubs/golfer-clubs.js';
 
 export const HOLE_URL = '/features/04-golfer/golfer-hole.json';
 export const HOLE_URLS = [HOLE_URL, LONG_HOLE_URL]; // N cycles through these
 export const PULL_PX = 260; // pulling the mouse back this many pixels = full power
 
+// HUD in the D1 "trail signs" look (feature A2): the shared signs come from core/ui/trail.js; only island extras here
 const CSS = `
-  .gf-help { position:absolute; left:12px; top:12px; background:rgba(255,255,255,.88); padding:8px 12px; border-radius:6px; font-size:13px; line-height:1.5; max-width:290px; }
-  .gf-top { position:absolute; left:50%; top:12px; transform:translateX(-50%); display:flex; gap:6px; }
-  .gf-chip { background:rgba(29,35,41,.88); color:#fff; padding:6px 14px; border-radius:16px; font-size:15px; font-weight:600; white-space:nowrap; }
-  .gf-chip b { font-size:19px; }
-  .gf-chip.strokes { background:#fff; color:#1d2329; border:2px solid rgba(29,35,41,.88); }
-  .gf-prompt { position:absolute; left:50%; bottom:96px; transform:translateX(-50%); font-size:17px; font-weight:700; color:#fff; background:rgba(29,35,41,.8); padding:7px 16px; border-radius:10px; white-space:nowrap; }
-  .gf-prompt:empty { display:none; }
-  .gf-prompt kbd { background:#ffd21f; color:#1d2329; border-radius:5px; padding:1px 8px; font:inherit; }
-  .gf-fps { position:absolute; right:12px; top:12px; font:12px ui-monospace, monospace; background:rgba(255,255,255,.7); padding:3px 7px; border-radius:4px; }
-  .gf-surf { position:absolute; right:12px; bottom:24px; background:rgba(29,35,41,.85); color:#fff; padding:8px 12px; border-radius:8px; font-size:15px; font-weight:700; display:flex; align-items:center; gap:8px; }
-  .gf-surf .sw { width:16px; height:16px; border-radius:4px; border:2px solid #fff; display:inline-block; }
-  .gf-toast { position:absolute; left:50%; top:60px; transform:translateX(-50%); padding:10px 20px; border-radius:10px; font-size:20px; font-weight:800; opacity:0; transition:opacity .25s; color:#fff; text-align:center; }
-  .gf-toast small { display:block; font-size:14px; font-weight:600; opacity:.9; }
-  .gf-power { position:absolute; left:50%; bottom:30px; transform:translateX(-50%); width:340px; text-align:center; transition:opacity .12s; }
-  .gf-power .bar { height:20px; background:rgba(29,35,41,.75); border:2px solid #fff; border-radius:11px; overflow:hidden; position:relative; }
-  .gf-power .fill { height:100%; width:0%; background:#ffd21f; }
-  .gf-power .cap { position:absolute; top:0; bottom:0; border-left:3px solid #c0392b; }
-  .gf-power .label { margin-top:4px; font-size:15px; font-weight:700; color:#1d2329; text-shadow:0 1px 0 #fff; }
-  .gf-capture { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:rgba(29,35,41,.86); color:#fff; padding:14px 24px; border-radius:12px; font-size:18px; font-weight:700; text-align:center; }
-  .gf-capture small { display:block; font-size:13px; font-weight:500; opacity:.85; margin-top:4px; }
-  .gf-cross { position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; background:rgba(255,255,255,.85); box-shadow:0 0 0 1px rgba(29,35,41,.6); }
-  .gf-marker { position:absolute; left:0; top:0; transform:translate(-50%,-100%); display:none; flex-direction:column; align-items:center; }
-  .gf-marker .tag { background:#fff; color:#1d2329; border:2px solid #1d2329; border-radius:10px; padding:2px 9px; font-size:13px; font-weight:800; white-space:nowrap; }
-  .gf-marker .pin { width:0; height:0; border-left:7px solid transparent; border-right:7px solid transparent; border-top:10px solid #1d2329; }
+  .gf-fps { position:absolute; right:.8em; top:.6em; font:11px ui-monospace, monospace; color:rgba(251,242,220,.85); background:rgba(60,30,10,.45); padding:2px 6px; border-radius:4px; }
+  .gf-surf { right:2.4em; top:2.4em; font-size:1.25em; padding:.4em 1.6em; display:flex; align-items:center; gap:.5em; }
+  .gf-surf:empty { display:none; }
+  .gf-surf .sw { width:.9em; height:.9em; border-radius:.2em; border:2px solid var(--tr-cream); display:inline-block; }
+  .gf-cross { position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; background:rgba(251,242,220,.9); box-shadow:0 0 0 1px rgba(60,30,10,.7); }
+  .gf-marker { position:absolute; left:0; top:0; transform:translate(-50%,-100%); display:none; flex-direction:column; align-items:center; pointer-events:none; }
+  .gf-marker .tag { position:relative; font-size:1.15em; padding:.15em .9em; border-radius:.5em; }
+  .gf-marker .pin { width:.35em; height:1.2em; background:#6e4a2a; border-radius:2px; }
   .gf-marker.edge .pin { display:none; }
-  .gf-marker .arrow { display:none; width:0; height:0; border-top:9px solid transparent; border-bottom:9px solid transparent; border-left:14px solid #1d2329; margin-bottom:3px; }
+  .gf-marker .arrow { display:none; width:0; height:0; border-top:.65em solid transparent; border-bottom:.65em solid transparent; border-left:1em solid #6e4a2a; margin-bottom:3px; }
   .gf-marker.edge .arrow { display:block; }
-  .gf-card { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(29,35,41,.35); }
-  .gf-card .box { background:#fff; border-radius:14px; padding:20px 30px; min-width:340px; box-shadow:0 10px 40px rgba(0,0,0,.3); text-align:center; }
-  .gf-card .result { font-size:40px; font-weight:900; }
-  .gf-card .sub { font-size:16px; margin:6px 0 10px; color:#4a535c; }
+  .gf-card { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(40,22,8,.3); }
+  .gf-card .tr-card { min-width:24em; text-align:center; transform:rotate(-1deg); font-size:1.1em; }
+  .gf-card .result { font-size:3.4em; line-height:1.2; }
+  .gf-card .result .tr-circle { min-width:1.3em; height:1.3em; line-height:1.15em; border-width:3px; margin-right:.2em; }
+  .gf-card .line { font-size:1.4em; margin:.2em 0; }
+  .gf-card .foot { text-align:center; }
+  .tr-hud.gf-carded > :not(#gf-card):not(.gf-fps) { visibility:hidden; }
 `;
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const fmtM = (d) => `${d < 10 ? d.toFixed(1) : Math.round(d)} m`;
@@ -115,36 +104,43 @@ export default async function mount(app) {
 
   // ---- HUD
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
+  useTrail(app.hud);
   app.hud.innerHTML = `
-    <div class="gf-help"><b>Golfer island</b> (features 04 + 05)<br>
-      <b>Click</b> to capture the mouse: it looks around · <b>Esc</b> frees it<br>
-      <b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump<br>
-      <b>E</b> by your ball: address it (the club that fits is picked) · mouse turns the aim<br>
-      <b>1 / 2 / 3</b>: putter, chipper, driver · <b>scroll</b>: zoom<br>
-      <b>Hold left button, pull the mouse back</b>, release to hit<br>
-      <b>Esc</b> or walk away: stop addressing<br>
-      <b>V</b> fly over · <b>R</b> restart · <b>N</b> next hole</div>
-    <div class="gf-top"><div class="gf-chip" id="gf-hole"></div><div class="gf-chip strokes" id="gf-strokes"></div><div class="gf-chip" id="gf-dist"></div></div>
-    <div class="gf-toast" id="gf-toast"></div>
+    ${holeSign({ num: 'gf-holeno', par: 'gf-hole', len: 'gf-len' })}
+    ${strokeSign({ sign: 'gf-strokesign', n: 'gf-strokes', ticks: 'gf-ticks' })}
+    ${banner('gf-toast', '<span class="msg" id="gf-msg"></span><span class="sub" id="gf-sub"></span>')}
+    ${pinSign('gf-pin', 'gf-dist')}
+    ${helpSign('gf-help', 'Golfer island', [
+      '<b>Click</b> to capture the mouse: it looks around · <b>Esc</b> frees it',
+      '<b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump',
+      '<b>E</b> by your ball: address it (the club that fits is picked)',
+      '<b>1 / 2 / 3</b>: putter, chipper, driver · <b>scroll</b>: zoom',
+      '<b>Hold left button, pull the mouse back</b>, release to hit',
+      '<b>Esc</b> or walk away: stop addressing',
+      '<b>V</b> fly over · <b>R</b> restart · <b>N</b> next hole'])}
     <div class="gf-fps" id="gf-fps">-- fps</div>
-    <div class="gf-surf" id="gf-surf"></div>
+    <div class="tr-plank nails gf-surf" id="gf-surf"></div>
     <div class="gf-cross" id="gf-cross"></div>
-    <div class="gf-marker" id="gf-marker"><div class="arrow" id="gf-marker-arrow"></div><div class="tag" id="gf-marker-tag">Ball</div><div class="pin"></div></div>
-    <div class="gf-marker" id="gf-you"><div class="tag" style="background:#1d2329;color:#fff">You</div><div class="pin"></div></div>
-    <div class="gf-prompt" id="gf-prompt"></div>
-    <div class="gf-power" id="gf-power" style="opacity:0"><div class="bar"><div class="fill" id="gf-fill"></div><div class="cap" id="gf-cap"></div></div><div class="label" id="gf-label"></div></div>
-    <div class="gf-capture" id="gf-capture">Click to play<small>the mouse looks around · Esc frees the cursor</small></div>
-    <div class="gf-card" id="gf-card"><div class="box" id="gf-card-box"></div></div>`;
+    <div class="gf-marker" id="gf-marker"><div class="arrow" id="gf-marker-arrow"></div><div class="tr-plank tag" id="gf-marker-tag">Ball</div><div class="pin"></div></div>
+    <div class="gf-marker" id="gf-you"><div class="tr-plank tag">You</div><div class="pin"></div></div>
+    <div class="tr-plank nails tr-prompt" id="gf-prompt"></div>
+    ${powerRod({ rod: 'gf-power', hint: 'gf-hint', fill: 'gf-fill', cap: 'gf-cap', tag: 'gf-est', label: 'gf-label' })}
+    <div class="tr-plank tr-capture" id="gf-capture"><b>Click to play</b><small>the mouse looks around · Esc frees the cursor · <kbd>H</kbd> help</small></div>
+    <div class="gf-card" id="gf-card"><div class="tr-card" id="gf-card-box"></div></div>`;
   const $ = (id) => document.getElementById(id);
   const el = {
-    hole: $('gf-hole'), strokes: $('gf-strokes'), dist: $('gf-dist'), toast: $('gf-toast'), fps: $('gf-fps'), surf: $('gf-surf'),
+    hole: $('gf-hole'), holeNo: $('gf-holeno'), len: $('gf-len'), strokes: $('gf-strokes'), ticks: $('gf-ticks'), dist: $('gf-dist'), pin: $('gf-pin'),
+    msg: $('gf-msg'), sub: $('gf-sub'), est: $('gf-est'), hint: $('gf-hint'), help: $('gf-help'), toast: $('gf-toast'), fps: $('gf-fps'), surf: $('gf-surf'),
     prompt: $('gf-prompt'), power: $('gf-power'), fill: $('gf-fill'), cap: $('gf-cap'), label: $('gf-label'), capture: $('gf-capture'),
     cross: $('gf-cross'), you: $('gf-you'), marker: $('gf-marker'), markerTag: $('gf-marker-tag'), markerArrow: $('gf-marker-arrow'), card: $('gf-card'), box: $('gf-card-box'),
   };
-  let toastT = 0;
+  foldable(el.help);
+  const bannerPlank = el.toast.querySelector('.tr-banner');
+  let toastT = 0, strokesShown = -1;
   function toast(text, sub, color, secs = 2.4) {
-    el.toast.innerHTML = `${text}${sub ? `<small>${sub}</small>` : ''}`;
-    el.toast.style.background = color; el.toast.style.opacity = '1'; toastT = secs;
+    el.msg.textContent = text; el.sub.textContent = sub || '';
+    bannerPlank.classList.toggle('bad', /c0392b|b23a2b/i.test(color || ''));
+    el.toast.style.opacity = '1'; toastT = secs;
   }
 
   // ---- state
@@ -190,7 +186,7 @@ export default async function mount(app) {
     golfer.place(startXZ(), teeYaw);
     cam.yaw = teeYaw; cam.pitch = 0.28; cam.mode = 'follow'; cam.snap();
     pulling = false; endT = -1; flyover = false;
-    el.card.style.display = 'none'; cardShown = false;
+    el.card.style.display = 'none'; cardShown = false; app.hud.classList.remove('gf-carded');
     syncAll();
     toast(`${hole.name}: par ${hole.par}`, `${hole.subtitle || ''} · ${Math.round(flow.distanceToCup())} m`, 'rgba(29,35,41,.88)', 2.4);
   }
@@ -329,11 +325,12 @@ export default async function mount(app) {
   }
 
   function showCard() {
-    const n = flow.strokes, par = hole.par, dd = n - par;
-    el.box.innerHTML = `<div class="result" style="color:${dd < 0 ? '#1f7a34' : dd === 0 ? '#1d2329' : '#b23a2b'}">${scoreName(n, par)}!</div>
-      <div class="sub">${hole.name}: ${n} stroke${n === 1 ? '' : 's'} on a par ${par}${flow.penalties ? ` (incl. ${flow.penalties} penalty)` : ''}</div>
-      <div class="sub">Press <b>R</b> to play the hole again</div>`;
-    el.card.style.display = 'flex'; cardShown = true;
+    const n = flow.strokes, par = hole.par, dd = n - par, pen = flow.penalties || 0;
+    el.box.innerHTML = `<h3><span>${esc(hole.name)}</span><span>Par ${par}</span></h3>
+      <div class="result" style="color:${dd < 0 ? '#2f7a2a' : dd === 0 ? '#3a2616' : '#b23a2b'}"><span class="tr-circle">${n}</span> ${scoreName(n, par)}!</div>
+      <div class="line">${n} stroke${n === 1 ? '' : 's'} on a par ${par}${pen ? ` (incl. ${pen} ${pen === 1 ? 'penalty' : 'penalties'})` : ''}</div>
+      <div class="foot">Press <b>R</b> to play the hole again · <b>N</b> next hole</div>`;
+    el.card.style.display = 'flex'; cardShown = true; app.hud.classList.add('gf-carded');
   }
 
   loadHole(holeIndex);
@@ -402,30 +399,44 @@ export default async function mount(app) {
 
     const dc = flow.distanceToCup();
     view.label.setText(flow.status === 'sunk' ? 'In!' : fmtM(dc));
+    // feature A2: the distance shows on a pin sign over the flag (DOM) instead of the 3D sprite
+    view.label.visible = false;
+    {
+      const W = app.canvas.clientWidth, H = app.canvas.clientHeight;
+      v3.copy(view.label.position).project(app.camera);
+      const on = v3.z < 1 && Math.abs(v3.x) < 0.95 && v3.y < 0.9 && v3.y > -0.9 && !flyover;
+      el.pin.style.display = on ? 'block' : 'none';
+      if (on) { const t = `⚑ ${flow.status === 'sunk' ? 'In!' : fmtM(dc)}`; if (el.dist.textContent !== t) el.dist.textContent = t; el.pin.style.left = `${(v3.x + 1) / 2 * W}px`; el.pin.style.top = `${(1 - v3.y) / 2 * H}px`; }
+    }
     if (endT > 0) { endT -= dt; if (endT <= 0) showCard(); }
     updateMarker();
 
     // HUD
-    el.hole.innerHTML = `${hole.name} <span style="opacity:.75">· Par ${hole.par}</span>`;
-    el.strokes.innerHTML = `Strokes <b>${flow.strokes}</b>`;
-    el.dist.textContent = flow.status === 'sunk' ? 'In the hole' : `Ball ${fmtM(dc)} from the cup`;
+    if (el.hole.dataset.h !== String(holeIndex)) {
+      el.hole.dataset.h = String(holeIndex);
+      el.holeNo.textContent = String(holeIndex + 1); el.hole.textContent = `Par ${hole.par}`;
+      el.len.textContent = `${Math.round(Math.hypot(hole.cup[0] - hole.tee[0], hole.cup[1] - hole.tee[1]))} m`;
+    }
+    if (flow.strokes !== strokesShown) { strokesShown = flow.strokes; el.strokes.textContent = String(flow.strokes); el.ticks.innerHTML = tally(flow.strokes); }
     el.capture.style.display = look.active || cardShown ? 'none' : 'block';
     el.cross.style.display = look.active && golfer.state !== 'addressing' && !flyover ? 'block' : 'none';
     const kept = sset ? sset.powerKept : 1;
     if (golfer.state === 'addressing' || golfer.state === 'swinging') {
       const p = golfer.state === 'swinging' ? golfer.swing.power : golfer.power;
       el.power.style.opacity = '1';
-      el.fill.style.width = `${Math.round(p * kept * 100)}%`;
-      el.fill.style.background = p > 0.85 ? '#ff7a1f' : '#ffd21f';
+      el.fill.style.width = rodWidth(p * kept);
+      el.fill.classList.toggle('hot', p > 0.85);
       el.cap.style.left = `${kept * 100}%`; el.cap.style.display = kept < 1 ? 'block' : 'none';
       const cl = gc.current, est = p > 0 ? ` · ${gc.estimate(p, kept)}` : '';
+      el.est.textContent = p > 0 ? gc.estimate(p, kept).replace(/^lands /, '') : '';
+      const hint = golfer.state === 'swinging' ? '' : !look.active ? 'Click to capture the mouse, then aim' : pulling ? 'Pull back, release to hit' : kept < 1 ? `${sset.label} keeps ${Math.round(kept * 100)}% power` : 'Hold the left button and pull back';
+      if (el.hint.textContent !== hint) el.hint.textContent = hint;
       el.label.textContent = (kept < 1 ? `Power ${Math.round(p * kept * 100)}% (${sset.label.toLowerCase()} keeps ${Math.round(kept * 100)}%)` : `Power ${Math.round(p * 100)}%`) + ` · ${cl.name}${est}`;
     } else el.power.style.opacity = '0';
     let prompt = '';
     const gd = Math.hypot(flow.ball.position.x - golfer.position.x, flow.ball.position.z - golfer.position.z);
     if (flow.status === 'sunk' || flyover) prompt = flyover ? 'Fly-over: <kbd>V</kbd> or move to go back' : '';
-    else if (golfer.state === 'addressing') prompt = !look.active ? 'Click to capture the mouse, then aim' : pulling ? 'Pull back for power, release to hit (right-click cancels)' : 'Mouse turns the aim · hold left button and pull back';
-    else if (golfer.state === 'swinging') prompt = '';
+    else if (golfer.state === 'addressing' || golfer.state === 'swinging') prompt = ''; // the power rod's hint says it
     else if (!flow.ball.atRest) prompt = gc.inFlight ? 'Ball in the air…' : 'Ball rolling…';
     else if (near) prompt = 'Press <kbd>E</kbd> to address the ball';
     else prompt = `Run to your ball: ${fmtM(gd)}`;
