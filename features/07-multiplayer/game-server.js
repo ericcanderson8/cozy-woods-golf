@@ -56,6 +56,10 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
     p.flow = createHoleFlow(holeForSlot(hole, p.slot));
     p.clubs = createClubs(p.flow);
     p.seq = 0;
+    // every golfer exists from the start of the hole, standing behind their ball facing the cup, so other players
+    // see them even before their own screen sends a position (a background browser tab sends none: owner, 2026-11-30)
+    { const b = p.flow.ball.position, c = p.flow.cup || b, dx = c.x - b.x, dz = c.z - b.z, L = Math.hypot(dx, dz) || 1;
+      p.golfer = { p: [r3(b.x - dx / L * 1.2), r3(b.y), r3(b.z - dz / L * 1.2)], f: r3(Math.atan2(-dx, -dz)), st: 'walking', sp: 0, gr: true, sa: 0 }; }
     p.flow.on('outOfBounds', (e) => event(game, { type: 'oob', id: p.id, cause: e.cause, strokes: e.strokes }));
     p.flow.on('sunk', (e) => {
       game.finishers.push({ id: p.id, strokes: e.strokes });

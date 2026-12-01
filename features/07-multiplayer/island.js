@@ -83,7 +83,7 @@ export default async function mount(app) {
   const gc = createGolferClubs(app, {
     canSwitch: () => golfer && golfer.state !== 'swinging',
     onSwitch: () => { if (pulling) { pulling = false; golfer.setPower(0); } },
-    zoom: (dy) => { cam.tuning.dist = clamp(cam.tuning.dist * (1 + dy * 0.0012), 2.5, 14); },
+    zoom: (dy) => { cam.tuning.dist = clamp(cam.tuning.dist * (1 + dy * 0.0012), 2.5, 14); try { localStorage.setItem('golf.camDist', cam.tuning.dist.toFixed(2)); } catch {} },
   });
   const AIM_N = 24;
   const aimGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: AIM_N }, () => new THREE.Vector3()));
@@ -318,6 +318,13 @@ export default async function mount(app) {
     const has = (...ks) => ks.some((k) => keys.has(k));
     return { z: (has('w', 'arrowup') ? 1 : 0) - (has('s', 'arrowdown') ? 1 : 0), x: (has('d', 'arrowright') ? 1 : 0) - (has('a', 'arrowleft') ? 1 : 0), sprint: keys.has('shift'), jump: keys.has('space') || jumpQueued, yaw: cam.yaw };
   }
+
+  // a hidden tab gets no animation frames, so keep telling the server where my golfer stands (1 per second)
+  setInterval(() => {
+    if (!document.hidden || !S.me || !flow) return;
+    const g = golfer;
+    net.sendServer('g_golfer', { p: [g.position.x, g.position.y, g.position.z], f: g.facing, st: g.state, sp: g.speed, gr: g.grounded, sa: g.swing ? g.swing.angle : 0 });
+  }, 1000);
 
   // ---- others: drawn INTERP_MS behind the server clock
   function sample(buf, t) {

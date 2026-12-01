@@ -55,7 +55,7 @@ export function mountPlayHud(app, S, { backToLobby }) {
     <div class="mp-help" id="mp-help"><b>Party game</b> (feature 07, greybox)<br>
       <b>Click</b> to capture the mouse · <b>Esc</b> frees it<br>
       <b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump<br>
-      <b>E</b> by your ball: address it · <b>1/2/3</b> or <b>scroll</b>: club<br>
+      <b>E</b> by your ball: address it · <b>1/2/3</b>: club · <b>scroll</b>: zoom<br>
       <b>Hold left button, pull back</b>, release to hit<br>
       <b>V</b> fly over · hold <b>Tab</b>: scoreboard</div>
     <div class="mp-top"><div class="mp-chip" id="mp-hole"></div><div class="mp-chip light" id="mp-strokes"></div><div class="mp-chip" id="mp-dist"></div><div class="mp-chip timer" id="mp-timer"></div></div>
