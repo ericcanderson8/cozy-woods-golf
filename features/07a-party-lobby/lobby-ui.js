@@ -237,7 +237,10 @@ export function mountLobbyUI(hud, net, { onChange, onGameStart, stage = null, de
   }
   function listHtml(inParty) {
     if (!S.parties.length) return '<div class="empty" id="pl-list">No parties yet. Create one!</div>';
-    return `<table id="pl-list"><tbody>${S.parties.map((q) => {
+    // open parties first (newest on top), then full ones, then those playing: the board is short on small screens
+    const rank = (q) => (q.state !== 'lobby' ? 2 : q.players >= q.max ? 1 : 0);
+    const list = S.parties.map((q, i) => [q, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1]).map((x) => x[0]);
+    return `<table id="pl-list"><tbody>${list.map((q) => {
       const full = q.players >= q.max, ing = q.state !== 'lobby';
       const mineQ = inParty && S.party && S.party.id === q.id;
       return `<tr data-id="${esc(q.id)}"><td class="nm"><b>${esc(q.name)}</b><span>host ${esc(q.host)}</span></td>
