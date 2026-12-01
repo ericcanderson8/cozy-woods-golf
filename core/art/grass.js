@@ -17,7 +17,7 @@ import { kitMesh } from './kit.js';
 
 export const GRASS = {
   TILE: 10, NEAR: 14, FAR: 30, DENSITY: 10, TUFT_WIDE: 1.3,                 // band 1: kit tufts per m² at full density, x/z widening
-  MID_IN0: 16, MID_IN1: 28, MID_NEAR: 60, MID_FAR: 100, MID_DENSITY: 0.6,   // band 2: blade clumps per m² (matched on screen to band 1)
+  MID_IN0: 14, MID_IN1: 28, MID_NEAR: 60, MID_FAR: 100, MID_DENSITY: 1.1,   // band 2: blade clumps per m² (matched on screen to band 1)
 };
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -30,15 +30,39 @@ export const midDensityAt = (d) => Math.min(clamp01((d - GRASS.MID_IN0) / (GRASS
 // the most band 2 density anywhere in [a, b] (the curve is a trapezoid)
 const midDensityIn = (a, b) => (b >= GRASS.MID_IN1 && a <= GRASS.MID_NEAR ? 1 : Math.max(midDensityAt(a), midDensityAt(b)));
 
-// band 2 clump: a few short, broad flat blades (one triangle each, both windings so every face keeps its up-ish
-// normal: three's double-sided flip would light the back of half the blades from below and turn them dark).
-// Vertex colours from the style guide's tuft colours (base #2E6223, mid #4E8A30, tip #8DB548), weighted toward
-// mid and tip so a clump reads as light on screen as the kit tufts do.
-export const CLUMP = { blades: 5, h: [0.24, 0.42], halfW: [0.07, 0.1], lean: [0.05, 0.13], spread: 0.16, baseMix: 0.55, tip: [0.3, 0.7], tilt: 0.6 };
-function bladeClump(seed = 11) {
+// The kit tufts' mean colour as drawn: each triangle's vertex colours (linear) weighted by its area, each kind
+// weighted by its share of tufts, seed stalks included (they are part of what the eye averages near the seam).
+function tuftMeanColour(kinds, share) {
+  const out = [0, 0, 0]; let wsum = 0;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  kinds.forEach((m, k) => {
+    const g = m.geometry, P = g.attributes.position, C = g.attributes.color, I = g.index;
+    if (!C) return;
+    const n = I ? I.count : P.count, at = (i) => (I ? I.getX(i) : i);
+    const acc = [0, 0, 0]; let area = 0;
+    for (let i = 0; i < n; i += 3) {
+      const i0 = at(i), i1 = at(i + 1), i2 = at(i + 2);
+      a.fromBufferAttribute(P, i0); b.fromBufferAttribute(P, i1); c.fromBufferAttribute(P, i2);
+      const A = b.sub(a).cross(c.sub(a)).length() / 2;
+      for (let ch = 0; ch < 3; ch++) acc[ch] += A * (C.getComponent(i0, ch) + C.getComponent(i1, ch) + C.getComponent(i2, ch)) / 3;
+      area += A;
+    }
+    for (let ch = 0; ch < 3; ch++) out[ch] += share[k] * acc[ch];
+    wsum += share[k] * area;
+  });
+  return wsum ? out.map((v) => v / wsum) : [0.07, 0.2, 0.03];
+}
+
+// band 2 clump: a few short, broad flat blades (one triangle each) - a different grass from the kit tufts, but
+// drawn the same way (double-sided, normals mostly sideways like the tufts' blades) and coloured so its mean
+// colour per area equals the tufts' mean colour: darker at the base, lighter at the tip, averaging to `target`.
+export const CLUMP = { blades: 5, h: [0.24, 0.42], halfW: [0.07, 0.1], lean: [0.05, 0.13], spread: 0.16, base: 0.75, tip: 1.5, up: 0.35, gain: 1, sat: 1.2 };
+function bladeClump(target, seed = 11) {
   const R = rng(seed), C = CLUMP, rr = ([lo, hi]) => lo + R() * (hi - lo);
-  const base = new THREE.Color(0x2e6223), mid = new THREE.Color(0x4e8a30), tipC = new THREE.Color(0x8db548);
   const pos = [], nor = [], col = [];
+  // saturation: the tufts' lit faces are more saturated than their plain area mean (measured on screen at the seam)
+  const ty = 0.2126 * target[0] + 0.7152 * target[1] + 0.0722 * target[2], tc = target.map((v) => Math.max(0, ty + (v - ty) * C.sat));
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), fn = new THREE.Vector3();
   for (let b = 0; b < C.blades; b++) {
     const a = (b / C.blades) * Math.PI * 2 + R() * 0.8, r = 0.03 + R() * C.spread;
     const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
@@ -46,15 +70,13 @@ function bladeClump(seed = 11) {
     const fa = a + Math.PI / 2 + (R() - 0.5) * 0.9;            // blade faces roughly across the lean
     const wx = Math.cos(fa) * w, wz = Math.sin(fa) * w;
     const tx = cx + Math.cos(a) * lean, tz = cz + Math.sin(a) * lean;
-    const t = new THREE.Color().copy(mid).lerp(tipC, rr(C.tip));
-    const bs = new THREE.Color().copy(base).lerp(mid, C.baseMix + R() * (1 - C.baseMix));
-    const n = new THREE.Vector3(Math.cos(a) * C.tilt, 1, Math.sin(a) * C.tilt).normalize();
     const v0 = [cx - wx, 0, cz - wz], v1 = [cx + wx, 0, cz + wz], v2 = [tx, h, tz];
-    for (const tri of [[v0, v1, v2], [v1, v0, v2]]) {
-      for (const v of tri) pos.push(...v);
-      col.push(bs.r, bs.g, bs.b, bs.r, bs.g, bs.b, t.r, t.g, t.b);
-      for (let k = 0; k < 3; k++) nor.push(n.x, n.y, n.z);
-    }
+    pos.push(...v0, ...v1, ...v2);
+    e1.set(v1[0] - v0[0], 0, v1[2] - v0[2]); e2.set(v2[0] - v0[0], v2[1], v2[2] - v0[2]);
+    fn.crossVectors(e1, e2).normalize(); fn.y = Math.abs(fn.y) + C.up; fn.normalize();
+    for (let k = 0; k < 3; k++) nor.push(fn.x, fn.y, fn.z);
+    const j = 0.9 + R() * 0.2;                                  // a little variation per blade
+    for (const f of [C.base, C.base, C.tip]) col.push(...tc.map((v) => v * f * j * C.gain));
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -89,7 +111,7 @@ export async function buildGrass(hole, look, heightAt, seed = 7) {
   });
   // band 2 material: the same keep/shrink fade with the trapezoid density, plus a gentle grow with distance
   const midU = { uIn: { value: new THREE.Vector2(GRASS.MID_IN0, GRASS.MID_IN1) }, uOut: { value: new THREE.Vector2(GRASS.MID_NEAR, GRASS.MID_FAR) } };
-  const midMat = new THREE.MeshLambertMaterial({ vertexColors: true }); // front side only: the clump has both windings
+  const midMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   midMat.onBeforeCompile = (sh) => {
     sh.uniforms.uCam = camPos; sh.uniforms.uIn = midU.uIn; sh.uniforms.uOut = midU.uOut;
     sh.vertexShader = sh.vertexShader
@@ -101,8 +123,9 @@ export async function buildGrass(hole, look, heightAt, seed = 7) {
   transformed *= smoothstep(aKeep - 0.12, aKeep, artDens) * (1.0 + 0.15 * smoothstep(30.0, 100.0, artD));`);
   };
   midMat.customProgramCacheKey = () => 'art-grass-mid';
-  const clumpGeo = bladeClump();
-  const tint = new THREE.Color(), dry = new THREE.Color(1.18, 1.06, 0.62);
+  const tuftMean = tuftMeanColour(kinds, share);
+  const clumpGeo = bladeClump(tuftMean);
+  const tint = new THREE.Color();
   const tiles = [];
   const R = rng(seed);
   const teeX = hole.tee ? hole.tee[0] : 1e9, teeZ = hole.tee ? hole.tee[1] : 1e9;
@@ -166,7 +189,7 @@ export async function buildGrass(hole, look, heightAt, seed = 7) {
         p.set(x, y - 0.02, z); sc.set(scl, scl * (0.8 + R2() * 0.4), scl);
         im.setMatrixAt(i, m4.compose(p, q, sc)); keep[i] = kp;
         const v = 0.88 + R2() * 0.24;
-        if (R2() < 0.15) tint.copy(dry).multiplyScalar(v); else tint.setRGB(v, v, v);
+        tint.setRGB(v, v, v);
         im.setColorAt(i, tint);
       });
       im.geometry = clumpGeo.clone();

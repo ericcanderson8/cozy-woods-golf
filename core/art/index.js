@@ -64,7 +64,7 @@ export function enable(app) {
   if (quality.lite) {
     GRASS.FAR = 26; GRASS.NEAR = 8; GRASS.DENSITY = 3;
     // grass band 2 (blade clumps) sparser and shorter-reaching; band 3 (ground speckle) starts nearer to match
-    Object.assign(GRASS, { MID_IN0: 12, MID_IN1: 22, MID_NEAR: 35, MID_FAR: 60, MID_DENSITY: 0.3 });
+    Object.assign(GRASS, { MID_IN0: 12, MID_IN1: 22, MID_NEAR: 35, MID_FAR: 60, MID_DENSITY: 0.5 });
     // software rendering is paid per pixel: draw at 0.6 resolution (the canvas is scaled up by the page)
     app.renderer.setPixelRatio(Math.min(app.renderer.getPixelRatio(), 0.6));
     app.renderer.setSize(window.innerWidth, window.innerHeight, false);

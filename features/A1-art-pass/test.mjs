@@ -455,65 +455,89 @@ try {
       return r;
     });
     check('grass', V.band1 + V.band2 >= 150 && V.beyond110 === 0, `rough 60-90 m from the camera has grass in view (tee, facing the hole): ${V.band2} blade clumps + ${V.band1} tufts drawn at > 1/3 size; past 110 m: ${V.beyond110}`);
-    // owner's criterion (2026-12-01): "in a screenshot both should look pretty similar". From a few viewpoints the
-    // frame is drawn three times in one task (as is, without the grass, and with the terrain coded as distance +
-    // rough mask and everything else black; the page is restored right after) and the rough pixels whose ground lies
-    // where band 1 is full (3-13 m) are compared with those where band 2 is full (32-60 m): mean sRGB luminance and
-    // hue, and coverage (share of those pixels the grass changes). Only viewpoints where both regions fill >= 2%
-    // of the screen are judged.
-    const bandLook = () => page.evaluate(async () => {
+    // owner's criterion (2026-12-01, v3): near and far grass are different grasses but blend seamlessly.
+    // From four viewpoints the frame is drawn in one task (the page is restored right after): as is, band 1 alone,
+    // band 2 alone, with no grass, with no grass and no far speckle, and with the terrain coded as distance + rough
+    // mask (everything else black). Pixels are binned by the distance of the rough ground behind them.
+    //  - seam: in the overlap where both bands draw, the mean colour (linear RGB) of the pixels each band covers,
+    //    as CIE Lab: dE76 <= 5 and luminance within 4%, pooled over the viewpoints (each viewpoint printed)
+    //  - distance curve: rough luminance as seen (grass, ground, speckle) over the bare rough at the same pixels,
+    //    in 5 m bins (pooled): from 20 m on no step over 4% between neighbours, never lighter than the near
+    //    rough (5-15 m) by more than 3%, at most 15% darker
+    const grassLook = () => page.evaluate(async () => {
       const THREE = await import('three');
       const g = window.game, app = g.app, r = app.renderer, scene = app.scene, cam = app.camera;
       const gl = r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
       const read = () => { const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
       const e = g.art.state.holes.find((x) => x.group.parent);
       const terrain = e.group.getObjectByName('terrain');
-      r.render(scene, cam); const A = read();
-      e.grass.group.visible = false; r.render(scene, cam); const B = read();
+      const tiles = []; e.grass.group.traverse((o) => { if (o.isInstancedMesh) tiles.push([o, o.visible]); });
+      const show = (band) => { for (const [o, v] of tiles) o.visible = v && (band === 0 || (o.userData.band || 1) === band); };
+      const fg = terrain.material.userData.farGrass, fgv = fg && fg.value.clone();
       const coder = new THREE.ShaderMaterial({ uniforms: { uMask: { value: terrain.material.map.userData.roughMask } },
         vertexShader: 'varying vec3 vW; varying vec2 vUv; void main() { vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }',
         fragmentShader: 'uniform sampler2D uMask; varying vec3 vW; varying vec2 vUv; void main() { gl_FragColor = vec4(distance(vW.xz, cameraPosition.xz) / 200.0, texture2D(uMask, vUv).r, 1.0, 1.0); }' });
       const black = new THREE.MeshBasicMaterial({ color: 0, fog: false });
       const saved = []; const bg = scene.background, fog = scene.fog;
+      let A, A1, A2, B, B0, C;
       try {
+        show(0); r.render(scene, cam); A = read();
+        show(1); r.render(scene, cam); A1 = read();
+        show(2); r.render(scene, cam); A2 = read();
+        e.grass.group.visible = false; r.render(scene, cam); B = read();
+        if (fg) fg.value.set(1e4, 1e4 + 1); r.render(scene, cam); B0 = read(); if (fg) fg.value.copy(fgv);
         scene.traverse((o) => { if (o === terrain) { saved.push([o, 'material', o.material]); o.material = coder; } else if (o.isMesh) { saved.push([o, 'material', o.material]); o.material = black; } else if (o.isLine || o.isPoints || o.isSprite) { saved.push([o, 'visible', o.visible]); o.visible = false; } });
         scene.background = new THREE.Color(0); scene.fog = null;
-        r.render(scene, cam);
+        r.render(scene, cam); C = read();
       } finally {
-        var C = read();
-        for (const [o, k, v] of saved) o[k] = v; scene.background = bg; scene.fog = fog; e.grass.group.visible = true; coder.dispose(); black.dispose();
+        for (const [o, k, v] of saved) o[k] = v; scene.background = bg; scene.fog = fog; e.grass.group.visible = true; show(0); if (fg) fg.value.copy(fgv); coder.dispose(); black.dispose();
       }
-      const out = {};
-      for (const [z, [lo, hi]] of Object.entries({ b1: [3, 13], b2: [32, 60] })) {
-        let n = 0, cov = 0, sr = 0, sg = 0, sb = 0, sy = 0;
-        for (let i = 0; i < w * h * 4; i += 4) {
-          if (C[i + 2] < 200 || C[i + 1] < 128) continue; // terrain on rough only
-          const d = C[i] / 255 * 200; if (d < lo || d >= hi) continue;
-          n++; sr += A[i]; sg += A[i + 1]; sb += A[i + 2]; sy += 0.2126 * A[i] + 0.7152 * A[i + 1] + 0.0722 * A[i + 2];
-          if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 12) cov++;
+      const lin = new Float32Array(256); for (let i = 0; i < 256; i++) { const v = i / 255; lin[i] = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+      const G = g.art.grass, seam = [G.MID_IN0 + 2, G.FAR - 4]; // where both bands are drawn at a fair share
+      const s1 = [0, 0, 0, 0], s2 = [0, 0, 0, 0];
+      const bins = []; for (let d = 5; d < 100; d += 5) bins.push({ d, n: 0, y: 0, y0: 0 });
+      const changed = (X, i) => Math.abs(X[i] - B[i]) + Math.abs(X[i + 1] - B[i + 1]) + Math.abs(X[i + 2] - B[i + 2]) > 12;
+      const Y = (X, i) => 0.2126 * lin[X[i]] + 0.7152 * lin[X[i + 1]] + 0.0722 * lin[X[i + 2]];
+      for (let i = 0; i < w * h * 4; i += 4) {
+        if (C[i + 2] < 200 || C[i + 1] < 128) continue; // rough terrain behind this pixel
+        const d = C[i] / 255 * 200;
+        if (d >= seam[0] && d < seam[1]) {
+          if (changed(A1, i)) { s1[0] += lin[A1[i]]; s1[1] += lin[A1[i + 1]]; s1[2] += lin[A1[i + 2]]; s1[3]++; }
+          if (changed(A2, i)) { s2[0] += lin[A2[i]]; s2[1] += lin[A2[i + 1]]; s2[2] += lin[A2[i + 2]]; s2[3]++; }
         }
-        let hue = null;
-        if (n) { const R = sr / n / 255, G = sg / n / 255, Bb = sb / n / 255, mx = Math.max(R, G, Bb), dd = mx - Math.min(R, G, Bb); hue = dd === 0 ? 0 : mx === R ? 60 * (((G - Bb) / dd) % 6) : mx === G ? 60 * ((Bb - R) / dd + 2) : 60 * ((R - G) / dd + 4); if (hue < 0) hue += 360; }
-        out[z] = { share: n / (w * h), lum: n ? sy / n : null, hue, cover: n ? cov / n : null };
+        const b = d >= 5 ? bins[Math.floor((d - 5) / 5)] : null;
+        if (b) { b.n++; b.y += Y(A, i); b.y0 += Y(B0, i); }
       }
-      return out;
+      return { seam, px: w * h, s1, s2, bins };
     });
-    const looks = [];
-    const views = [['tee, facing the hole', 0, 0, 0], ['tee, facing the right rough', 0, 0, -Math.PI / 2], ['in the right rough, looking up the slope', -Math.PI / 2, 1800, -Math.PI / 4], ['in the left rough, looking up the slope', Math.PI / 2, 3600, Math.PI / 4]];
-    for (const [name, wy, walk, ly] of views) {
-      if (walk) { await d.turnTo(wrap(yaw0 + wy)); await page.keyboard.down('w'); await page.waitForTimeout(walk); await page.keyboard.up('w'); await page.waitForTimeout(800); }
-      await d.turnTo(wrap(yaw0 + ly)); await page.waitForTimeout(600);
-      const m = await bandLook();
-      const judged = m.b1.share >= 0.02 && m.b2.share >= 0.02;
-      const dLum = judged ? (m.b2.lum - m.b1.lum) / m.b1.lum : null, cRatio = judged ? m.b2.cover / m.b1.cover : null;
-      looks.push({ name, judged, dLum, cRatio, dHue: judged ? Math.abs(m.b2.hue - m.b1.hue) : null });
-      const f = (o) => `lum ${f1(o.lum)}, hue ${o.hue == null ? '-' : o.hue.toFixed(0)}, grass on ${o.cover == null ? '-' : (o.cover * 100).toFixed(0)}% (${(o.share * 100).toFixed(1)}% of screen)`;
-      info(`grass bands look (${name}): band 1 region ${f(m.b1)} | band 2 region ${f(m.b2)}${judged ? ` | luminance ${dLum >= 0 ? '+' : ''}${(dLum * 100).toFixed(1)}%, coverage x${cRatio.toFixed(2)}` : ' | not judged (a region under 2% of the screen)'}`);
-      if (name.startsWith('in the right')) await snap(page, '04b-grass-bands-rough');
+    const toS = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
+    const lab = ([r, g, b]) => { const X = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, Yv = 0.2126 * r + 0.7152 * g + 0.0722 * b, Z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883; const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116); return [116 * f(Yv) - 16, 500 * (f(X) - f(Yv)), 200 * (f(Yv) - f(Z)), Yv]; };
+    const seamCmp = (s1, s2) => { const m1 = s1.slice(0, 3).map((v) => v / s1[3]), m2 = s2.slice(0, 3).map((v) => v / s2[3]); const L1 = lab(m1), L2 = lab(m2);
+      return { dE: Math.hypot(L1[0] - L2[0], L1[1] - L2[1], L1[2] - L2[2]), dY: (L2[3] - L1[3]) / L1[3], txt: `band 1 sRGB ${m1.map(toS).map(Math.round)} Lab ${L1.slice(0, 3).map((v) => v.toFixed(1)).join('/')} (${s1[3]} px) vs band 2 sRGB ${m2.map(toS).map(Math.round)} Lab ${L2.slice(0, 3).map((v) => v.toFixed(1)).join('/')} (${s2[3]} px)` }; };
+    const seamAll = [0, 0, 0, 0, 0, 0, 0, 0], pool = {};
+    let seamRange = null;
+    const looks = [['tee, facing the hole', null, yaw0], ['in the right rough, looking up the slope', [-2, 7], wrap(yaw0 - Math.PI / 4)],
+      ['in the left rough, looking up the slope', [-2, -7], wrap(yaw0 + Math.PI / 4)], ["on the fairway edge beside the right rough slope (owner's view)", [18, 10.5], wrap(yaw0 - 0.92)]];
+    for (const [name, at, look] of looks) {
+      if (at) await d.runTo(at[0], at[1], 1.0, 20000, false);
+      await d.turnTo(look); await page.waitForTimeout(700);
+      const m = await grassLook(); seamRange = m.seam;
+      for (let k = 0; k < 4; k++) { seamAll[k] += m.s1[k]; seamAll[4 + k] += m.s2[k]; }
+      for (const b of m.bins) { const q = (pool[b.d] ||= { n: 0, y: 0, y0: 0 }); q.n += b.n; q.y += b.y; q.y0 += b.y0; }
+      if (m.s1[3] > m.px * 0.002 && m.s2[3] > m.px * 0.002) { const c = seamCmp(m.s1, m.s2); info(`grass seam (${name}): ${c.txt}: dE ${c.dE.toFixed(1)}, luminance ${c.dY >= 0 ? '+' : ''}${(c.dY * 100).toFixed(1)}%`); }
+      else info(`grass seam (${name}): too few seam pixels (${m.s1[3]}, ${m.s2[3]})`);
+      if (name.startsWith('on the fairway')) await snap(page, '04b-grass-owner-view');
     }
-    const judged = looks.filter((l) => l.judged);
-    check('grass', judged.length >= 2 && judged.some((l) => l.name.startsWith('in the')) && judged.every((l) => Math.abs(l.dLum) <= 0.08 && l.cRatio >= 0.6 && l.cRatio <= 1.5 && l.dHue <= 8),
-      `near (band 1) and middle (band 2) grass look alike on screen: ${judged.map((l) => `${l.name}: luminance ${l.dLum >= 0 ? '+' : ''}${(l.dLum * 100).toFixed(1)}%, coverage x${l.cRatio.toFixed(2)}, hue ${l.dHue.toFixed(0)} deg`).join('; ')} (limits: luminance within 8%, coverage x0.6-1.5, hue within 8 deg; ${judged.length} of ${looks.length} viewpoints judged)`);
+    const sc = seamCmp(seamAll.slice(0, 4), seamAll.slice(4));
+    check('grass', sc.dE <= 5 && Math.abs(sc.dY) <= 0.04, `seam: blade colour where both bands draw (${seamRange[0]}-${seamRange[1]} m, pooled over ${looks.length} viewpoints): ${sc.txt}: dE ${sc.dE.toFixed(1)} (limit 5), luminance ${sc.dY >= 0 ? '+' : ''}${(sc.dY * 100).toFixed(1)}% (limit 4%)`);
+    const P = Object.entries(pool).map(([dd, q]) => ({ d: +dd, n: q.n, rel: q.y / q.y0 })).filter((q) => q.n > 3000).sort((x, y) => x.d - y.d);
+    const nearP = P.filter((q) => q.d < 15), ref = nearP.reduce((a, q) => a + q.rel * q.n, 0) / nearP.reduce((a, q) => a + q.n, 0);
+    const after = P.filter((q) => q.d >= 20);
+    let step = 0; for (let k = 1; k < after.length; k++) if (after[k].d - after[k - 1].d === 5) step = Math.max(step, Math.abs(after[k].rel / after[k - 1].rel - 1));
+    const lighter = Math.max(...after.map((q) => q.rel / ref - 1)), darker = Math.min(...after.map((q) => q.rel / ref - 1));
+    info(`grass distance curve (rough as seen / bare rough, pooled; 5 m bins by ground distance): ${P.map((q) => `${q.d}:${((q.rel - 1) * 100).toFixed(1)}%`).join(' ')}`);
+    check('grass', nearP.length && after.length >= 8 && step < 0.04 && lighter <= 0.03 && darker >= -0.15,
+      `no step with distance after the seam: biggest change between neighbouring 5 m bins from 20 m ${(step * 100).toFixed(1)}% (limit 4%); vs the near rough (5-15 m) at most ${(lighter * 100).toFixed(1)}% lighter (limit 3%) and ${(-darker * 100).toFixed(1)}% darker (limit 15%), bins ${after[0]?.d}-${after[after.length - 1]?.d + 5} m`);
     const shader = await page.evaluate(() => { const e = window.game.art.state.holes.find((h) => h.group.parent); let src = ''; e.grass.group.traverse((o) => { if (o.isInstancedMesh && !src) src = String(o.material.onBeforeCompile); }); return src; });
     info(`grass fade: per-tuft shrink in the vertex shader (${/smoothstep\(aKeep/.test(shader) ? 'smoothstep on each tuft\'s keep value' : 'NOT FOUND'}), so a tuft scales to nothing before its tile drops it`);
     await snap(page, '04-grass-rough');
