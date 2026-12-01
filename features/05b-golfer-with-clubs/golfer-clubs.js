@@ -1,12 +1,12 @@
 // Feature 05b: the golfer (04) plays with clubs (05). Browser-only glue for ?island=golfer:
-// club cards with the "suggested" tag, 1/2/3 and scroll to switch (Shift+scroll zooms), the air-shot preview
+// club cards with the "suggested" tag, 1/2/3 to switch (the wheel zooms the camera, owner 2026-11-30), the air-shot preview
 // (flight arc, landing ring, post, label and a side view) while pulling back, and a trail behind long shots.
 // The shot itself is clubs.shoot() at the swing's impact; the game rules stay in shared code (02, 03, 05).
 //
 //   const gc = createGolferClubs(app, { canSwitch, onSwitch, zoom })
 //     canSwitch()      -> false while the club can't change (mid-swing)
 //     onSwitch(club, reason)  called after the club changed (the island cancels a pull in progress)
-//     zoom(deltaY)     Shift+scroll
+//     zoom(deltaY)     mouse wheel / trackpad scroll
 //   gc.setHole(flow, hole)   a new hole (or the first): fresh clubs on that flow, fresh preview sim
 //   gc.stepUp()              stepping up to the ball: pre-select the club that fits; returns its id
 //   gc.shoot(dir, power)     the impact: hit with the current club (false if the ball is moving)
@@ -195,7 +195,7 @@ export function createGolferClubs(app, opts = {}) {
     trailGeo.attributes.position.needsUpdate = true;
   }
 
-  // ---- switching: 1/2/3 and scroll (decision 5); Shift+scroll zooms (as in 05)
+  // ---- switching: 1/2/3 (decision 5, revised 2026-11-30: the wheel now zooms the camera instead of switching clubs)
   function switched(reason) { drawClubs(); hidePreview(); opts.onSwitch?.(clubs.current, reason); }
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !clubs) return;
@@ -204,20 +204,11 @@ export function createGolferClubs(app, opts = {}) {
       if (clubs.current.key !== Number(e.key)) { clubs.select(Number(e.key), 'key'); switched('key'); }
     }
   });
-  let wheelAcc = 0, wheelT = 0;
+  // the wheel / trackpad zooms (deltaX too: macOS turns Shift+wheel into a sideways scroll)
   window.addEventListener('wheel', (e) => {
     if (!clubs) return;
     e.preventDefault();
-    const d = e.deltaY || e.deltaX;
-    if (e.shiftKey) { opts.zoom?.(d); return; }
-    if (!canSwitch()) return;
-    wheelAcc += e.deltaY;
-    const now = performance.now();
-    if (Math.abs(wheelAcc) >= 40 && now - wheelT > 120) {
-      clubs.cycle(wheelAcc > 0 ? 1 : -1, 'scroll');
-      wheelAcc = 0; wheelT = now;
-      switched('scroll');
-    }
+    opts.zoom?.(e.deltaY || e.deltaX);
   }, { passive: false });
 
   const api = {

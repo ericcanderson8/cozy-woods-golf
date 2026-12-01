@@ -503,12 +503,11 @@ if (!SKIP_BROWSER) {
       }
       check('step', !seq.includes('MISMATCH'), `keys 1/2/3 switch while addressing, the HUD highlights exactly that card: ${seq.join(' ')}`);
       const ws = [];
-      for (const dy of [100, 100, 100, -100, -100]) { await page.mouse.wheel(0, dy); await page.waitForTimeout(220); ws.push((await S()).club); }
-      check('step', ws.join(',') === 'chipper,driver,putter,driver,chipper', `scroll cycles clubs: down, down, down, up, up -> ${ws.join(', ')}`);
+      await page.keyboard.press('2'); await page.waitForTimeout(150);
       const d0 = (await S()).dist;
-      await page.keyboard.down('Shift'); await page.mouse.wheel(0, 200); await page.waitForTimeout(220); await page.keyboard.up('Shift');
+      for (const dy of [200, -100]) { await page.mouse.wheel(0, dy); await page.waitForTimeout(220); ws.push((await S()).dist); }
       const t = await S();
-      check('step', t.club === 'chipper' && t.dist > d0, `Shift+scroll zooms (camera distance ${f2(d0)} -> ${f2(t.dist)}) and does not switch the club (still ${t.club})`);
+      check('step', t.club === 'chipper' && ws[0] > d0 && ws[1] < ws[0], `the wheel zooms (owner 2026-11-30: camera distance ${f2(d0)} -> ${f2(ws[0])} -> ${f2(ws[1])}) and never switches the club (still ${t.club})`);
       // the club in the power bar
       await page.mouse.down(); await moveRel(0, 90, 6); await page.waitForTimeout(200);
       const pl = await S();
