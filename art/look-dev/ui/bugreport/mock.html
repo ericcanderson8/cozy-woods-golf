@@ -188,6 +188,35 @@ const CSS = `
   .ib-detail .btns { display:flex; gap:${U(10)}; margin-top:${U(12)}; justify-content:flex-end; }
   .ib-detail .btns button { font-size:${U(17)}; }
 
+  /* ---------- Esc menu ("Settings"): a free-standing walnut board like the H board ---------- */
+  .mn { left:50%; top:50%; transform:translate(-50%,-50%); width:min(${U(880)}, calc(100vw - 2em)); padding:${U(26)} ${U(34)} ${U(24)}; white-space:normal; z-index:7; }
+  .mn h2 { margin:0 0 ${U(4)}; font-size:${U(36)}; display:flex; justify-content:space-between; align-items:baseline; }
+  .mn h2 kbd, .mbtn kbd { font:bold ${U(14)} var(--tr-sign); background:var(--tr-cream); color:var(--tr-ink); border-radius:${U(5)}; padding:${U(2)} ${U(8)}; box-shadow:0 ${U(2)} 0 #8a7650; text-shadow:none; }
+  .mn .rule { height:${U(2)}; background:linear-gradient(90deg,transparent,rgba(226,180,92,.6),transparent); margin:${U(10)} 0 ${U(18)}; }
+  .mn .cols { display:grid; grid-template-columns:${U(340)} 1fr; gap:${U(34)}; align-items:start; }
+  .mbtn { display:flex; align-items:center; justify-content:space-between; width:100%; margin:0 0 ${U(12)}; padding:${U(13)} ${U(18)}; border:0; border-radius:${U(9)}; cursor:pointer;
+    font:bold ${U(23)} var(--tr-sign); color:var(--tr-cream); text-shadow:0 ${U(2)} 0 rgba(0,0,0,.6); text-align:left;
+    background:rgba(0,0,0,.28); box-shadow:inset 0 ${U(2)} ${U(4)} rgba(0,0,0,.5), 0 1px 0 rgba(255,214,160,.12); }
+  .mbtn .ic2 { display:inline-block; width:${U(30)}; text-align:center; margin-right:${U(10)}; }
+  .mbtn .bug { width:${U(24)}; height:${U(24)}; }
+  .mbtn.primary { background:var(--tr-cream); color:var(--tr-ink); text-shadow:none; box-shadow:0 ${U(4)} 0 #8a7650, 0 ${U(8)} ${U(14)} rgba(0,0,0,.35); }
+  .mbtn.primary kbd { background:var(--tr-ink); color:var(--tr-cream); box-shadow:none; }
+  .mbtn.hover { outline:${U(3)} solid var(--tr-brass); outline-offset:${U(2)}; }
+  .mbtn.quiet { font-size:${U(18)}; font-weight:normal; color:var(--tr-cream-dim); background:none; box-shadow:inset 0 0 0 ${U(2)} rgba(246,234,208,.18); padding:${U(9)} ${U(18)}; }
+  .mn .sep { height:1px; background:rgba(246,234,208,.15); margin:${U(16)} 0 ${U(14)}; }
+  .mn .live { font-size:${U(14)}; color:var(--tr-cream-dim); margin-top:${U(8)}; }
+  .mn .live i { display:inline-block; width:${U(8)}; height:${U(8)}; border-radius:50%; background:#6fd05f; margin-right:${U(7)}; vertical-align:${U(1)}; box-shadow:0 0 ${U(6)} #6fd05f; }
+  .sets { position:relative; transform:rotate(.8deg); font-size:${U(15)}; padding:${U(16)} ${U(22)} ${U(14)}; background-image:none; }
+  .sets h3 { font-size:${U(24)}; margin:0 0 ${U(10)}; align-items:center; }
+  .soon { font:bold ${U(13)} var(--tr-sign); letter-spacing:${U(2)}; text-transform:uppercase; color:#b23a2b; border:${U(2.5)} solid #b23a2b; border-radius:${U(4)}; padding:${U(1)} ${U(8)}; transform:rotate(-4deg); opacity:.85; }
+  .srow { display:grid; grid-template-columns:${U(170)} 1fr ${U(46)}; gap:${U(12)}; align-items:center; padding:${U(9)} 0; border-bottom:1px solid rgba(80,120,160,.22); opacity:.42; filter:grayscale(1); }
+  .srow .nm { font:normal ${U(17)} var(--tr-sign); }
+  .srow .track { position:relative; height:${U(8)}; border-radius:${U(4)}; background:rgba(43,28,18,.25); }
+  .srow .track::after { content:""; position:absolute; left:var(--v); top:50%; width:${U(18)}; height:${U(18)}; margin:${U(-9)} 0 0 ${U(-9)}; border-radius:50%; background:#8a7650; }
+  .srow .val { font:${U(17)} var(--tr-hand); text-align:right; }
+  .sets .hand { font-family:var(--tr-hand); font-size:${U(19)}; color:#1d3f7a; margin-top:${U(12)}; line-height:1.3; }
+  .mn .thanks { position:absolute; left:${U(300)}; bottom:${U(-58)}; margin:0; z-index:3; transform:rotate(-1.8deg); }
+
   /* ---------- designer notes (not game UI) ---------- */
   .ann { position:absolute; z-index:20; font:600 ${U(14)}/1.35 -apple-system, "Helvetica Neue", Arial, sans-serif; color:#fff; background:rgba(18,32,48,.9); border:1.5px solid #6fd3ff;
     border-radius:8px; padding:${U(7)} ${U(11)}; max-width:${U(300)}; box-shadow:0 4px 14px rgba(0,0,0,.4); }
@@ -220,13 +249,13 @@ function playHud({ tag = true, under = '' } = {}) {
   inkSigns(hud);
 }
 const HELP_ROWS = [
-  [kbd('Click'), `capture the mouse to look around · ${kbd('Esc')} frees it`],
+  [kbd('Click'), 'capture the mouse to look around'],
   [kbd('W', 'A', 'S', 'D'), `walk · ${kbd('Shift')} run · ${kbd('Space')} jump`],
   [kbd('E'), 'by your ball: address it (the right club is picked)'],
   [kbd('1', '2', '3'), 'putter, chipper, driver · scroll zooms'],
   [kbd('Hold'), 'left button, pull the mouse back, release to hit'],
   [kbd('V', 'Tab'), 'fly over the hole · hold Tab for the scoreboard'],
-  [kbd('F8'), 'report a bug: a note to the host, with a picture']];
+  [kbd('Esc'), 'settings &amp; report a bug (frees the mouse)']];
 
 // designer-note helpers: an annotation box at (x,y) in mock-up pixels (1600x900 frame, scaled with --tu)
 const P = (n) => `calc(${n} * var(--tu))`;
@@ -234,7 +263,7 @@ function ann(x, y, html, { w, n } = {}) { stage.insertAdjacentHTML('beforeend', 
 function ring(x, y, w, h) { stage.insertAdjacentHTML('beforeend', `<div class="ring" style="left:${P(x)};top:${P(y)};width:${P(w)};height:${P(h)}"></div>`); }
 function ringEl(el, pad = 8) { const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect(); stage.insertAdjacentHTML('beforeend', `<div class="ring" style="left:${r.left - s.left - pad}px;top:${r.top - s.top - pad}px;width:${r.width + 2 * pad}px;height:${r.height + 2 * pad}px"></div>`); }
 
-const SHOT = '../v2/bg-fairway.png'; // what canvas.toBlob gives at F8: the 3D view only (the HUD is DOM; its numbers go in the data)
+const SHOT = '../v2/bg-fairway.png'; // what canvas.toBlob gives at Esc: the 3D view only (the HUD is DOM; its numbers go in the data)
 const SENT = `<b>Sent with it:</b> this picture · hole 2, where you and your ball are, club &amp; strokes · the last 30 s of game events and errors ·
   browser, screen &amp; lag (24 ms) · your name, <b>Golfer-687</b>. Saved only on the host's Mac; nothing leaves it.`;
 const TEXT = 'Hit a chip off the slope and my ball rolled straight through the rock wall, then dropped under the green';
@@ -242,18 +271,18 @@ const CATS = ['Ball / physics', 'Golfer / controls', 'Camera', 'Looks', 'Multipl
 
 function noteA({ error = false } = {}) {
   return `<div class="br-dim"></div>
-  <div class="tr-card bn" id="note"><h2><span>Report a bug${BUG()}</span><span class="esc"><kbd>Esc</kbd> cancel</span></h2>
+  <div class="tr-card bn" id="note"><h2><span>Report a bug${BUG()}</span><span class="esc"><kbd>Esc</kbd> back to the menu</span></h2>
     <div class="lede">Something odd? Say what happened in a sentence or two. <span class="live"><i></i>the game keeps going for the others</span></div>
     <div class="grid">
       <div><div class="photo"><div class="tape"></div><img src="${SHOT}" alt=""><div class="cap">hole 2 · just now</div></div>
-        <div class="photo-note">Taken when you pressed F8.<br><u>Leave the picture out</u></div></div>
+        <div class="photo-note">Taken when you pressed Esc.<br><u>Leave the picture out</u></div></div>
       <div><div class="lbl">What went wrong?<small>${TEXT.length} / 500</small></div>
         <div class="write ${error ? '' : 'focus'}" id="write">${TEXT}${error ? '' : '<span class="caret"></span>'}</div>
         <div class="lbl" style="margin-top:${U(16)}">What kind? <small>optional, pick one</small></div>
         <div class="chips">${CATS.map((c) => `<span class="chip${c === 'Ball / physics' ? ' on' : ''}">${c}</span>`).join('')}</div></div>
     </div>
     <div class="sent"><div class="what">${SENT}</div>
-      <div class="btns"><button class="ghost">Cancel</button><button class="tr-btn" id="send">${error ? 'Try again' : 'Send'}<small>⌘↵</small></button></div></div>
+      <div class="btns"><button class="ghost">Back</button><button class="tr-btn" id="send">${error ? 'Try again' : 'Send'}<small>⌘↵</small></button></div></div>
     ${error ? `<div class="err">Couldn't send: the host isn't answering.<small>Your note is kept. Check the host's game is still running, then press Try again.</small></div>` : ''}
   </div>`;
 }
@@ -278,39 +307,61 @@ function noteB() {
 }
 
 // ---- views ----
+function menu({ lobby = false, hover = '', thanks = false } = {}) {
+  return `<div class="br-dim"></div>
+  <div class="tr-plank nails top mn" id="menu"><h2><span>Settings</span><span class="tr-small"><kbd>Esc</kbd> ${lobby ? 'close' : 'resume'}</span></h2><div class="rule"></div>
+    <div class="cols"><div>
+      <button class="mbtn primary">${lobby ? 'Close' : 'Resume'}<kbd>Esc</kbd></button>
+      <button class="mbtn${hover === 'bug' ? ' hover' : ''}" id="m-bug"><span><span class="ic2">${BUG('#f6ead0', '#e4503a')}</span>Report a bug</span></button>
+      <button class="mbtn"><span><span class="ic2">?</span>How to play</span><kbd>H</kbd></button>
+      ${lobby ? '' : '<div class="sep"></div><button class="mbtn quiet">Back to the lobby</button>'}
+      <div class="live"><i></i>${lobby ? 'your party stays as it is' : 'the game keeps going for the others'}</div></div>
+    <div class="tr-card sets"><h3><span>Your settings</span><span class="soon">coming soon</span></h3>
+      <div class="srow"><span class="nm">Mouse sensitivity</span><span class="track" style="--v:50%"></span><span class="val">1.0</span></div>
+      <div class="srow"><span class="nm">Camera distance</span><span class="track" style="--v:62%"></span><span class="val">6 m</span></div>
+      <div class="srow"><span class="nm">Sound</span><span class="track" style="--v:80%"></span><span class="val">80</span></div>
+      <div class="hand">Nothing here works yet. More settings are coming soon.</div></div></div>
+    ${thanks ? `<div class="thanks"><span class="tick">✓</span><b>Thanks! Report #12 saved</b><small>on the host's Mac · hole 2 · Ball / physics</small></div>` : ''}
+  </div>`;
+}
 if (V === 'entry') {
-  playHud();
+  playHud({ tag: false });
   hud.insertAdjacentHTML('beforeend', `<div class="help-inset">${helpBoard('hb', HELP_ROWS)}</div>`);
   const rows = hud.querySelectorAll('.help-inset dt, .help-inset dd'); rows[rows.length - 1].classList.add('new'); rows[rows.length - 2].classList.add('new');
   requestAnimationFrame(() => {
-    ringEl(document.getElementById('br-tag'), 7);
     const last = hud.querySelectorAll('.help-inset dd'); const l = last[last.length - 1], k = hud.querySelectorAll('.help-inset dt'); const kk = k[k.length - 1];
     const a = kk.getBoundingClientRect(), b = l.getBoundingClientRect(); const s = stage.getBoundingClientRect();
     stage.insertAdjacentHTML('beforeend', `<div class="ring" style="left:${a.left - s.left - 6}px;top:${a.top - s.top - 5}px;width:${b.right - a.left + 12}px;height:${b.bottom - a.top + 10}px"></div>`);
   });
-  ann(1090, 262, `<span class="n">1</span><b>Report sign</b>: a small paper slip pinned just under the scorecard. It moves down when the card grows (8 golfers) and never sits on the hole, stroke, club or power signs. Click it when the cursor is free (Esc), or just press F8.`, { w: 330 });
-  ann(34, 556, `<span class="n">2</span><b>H board</b> (shown small here): one new last line, <b>F8 report a bug</b>.`, { w: 420 });
-  ann(1090, 470, `<span class="n">3</span><b>F8 works any time</b>, while walking, aiming or flying over. On a Mac laptop the F-keys are media keys, so the line could read “F8 (fn F8 on a Mac)”.`, { w: 330 });
+  ann(34, 556, `<span class="n">1</span><b>H board</b> (shown small here): the first line loses “Esc frees it”; a new last line reads <b>Esc · settings &amp; report a bug</b>.`, { w: 420 });
+  ann(1090, 262, `<span class="n">2</span><b>Nothing new on the HUD</b>: no report sign and no F8. Bug reports live in the Esc menu.`, { w: 330 });
 }
-if (V === 'lobby') {
+if (V === 'menu' || V === 'menu-hover') {
+  playHud({ tag: false });
+  hud.insertAdjacentHTML('beforeend', menu({ hover: V === 'menu-hover' ? 'bug' : '' }));
+  ann(16, 300, `<b>Esc</b> frees the mouse (the browser does that) and this board opens on the same frame. The picture for a report is taken right then, before the board covers the view. Esc again or Resume closes it; the next click captures the mouse.`, { w: 300 });
+  ann(1268, 640, `<b>Settings</b> is an honest placeholder: greyed, not clickable, stamped “coming soon”. Rows are examples only.`, { w: 310 });
+  ann(16, 650, `<b>Back to the lobby</b> uses the game's existing leave action (the final board's button). Suggest it asks “Leave this game?” first.`, { w: 300 });
+}
+if (V === 'menu-lobby') {
   stage.style.background = '#e7c99a url(shots/a2v2-lobby.jpg) center/cover';
-  hud.insertAdjacentHTML('beforeend', `<div class="br-tag lobby-tag" id="br-tag" style="left:${U(400)};top:${U(62)};margin:0">${BUG()}Report a bug<kbd>F8</kbd></div>`);
-  requestAnimationFrame(() => ringEl(document.getElementById('br-tag'), 7));
-  ann(600, 52, `<span class="n">1</span><b>Lobby</b>: the same paper slip, pinned in the party panel's header next to “online · ping”. F8 works here too; the picture is the lobby and the data says “lobby, party Sunday Cozy Wood, 8 golfers”.`, { w: 380 });
+  hud.insertAdjacentHTML('beforeend', menu({ lobby: true }));
+  ann(16, 760, `<b>Lobby</b>: the same board. Close instead of Resume, no Back to the lobby. A report from here is tagged “lobby, party Sunday Cozy Wood, 8 golfers” and the picture is the lobby.`, { w: 420 });
 }
 if (V === 'A-note' || V === 'A-error') {
   playHud({ tag: false });
   hud.insertAdjacentHTML('beforeend', noteA({ error: V === 'A-error' }));
   if (V === 'A-note') {
-    ann(1290, 520, `<b>Typing is safe</b>: while the note is open the game ignores W A S D, E, 1 2 3, H, Tab, V and Space; the mouse is freed (pointer lock off). <b>Esc</b> closes it, <b>⌘/Ctrl + Enter</b> sends.`, { w: 290 });
-    ann(20, 160, `<b>Nothing pauses</b>: the others keep playing; your golfer just stands. The picture was taken when F8 was pressed, before the note covered the view.`, { w: 290 });
+    ann(1290, 520, `<b>Typing is safe</b>: the mouse is already free, and while the note is open the game ignores W A S D, E, 1 2 3, H, Tab, V and Space. <b>Esc</b> or <b>Back</b> returns to the menu, <b>⌘/Ctrl + Enter</b> sends.`, { w: 290 });
+    ann(20, 160, `<b>Opened from Esc → Report a bug.</b> Nothing pauses: the others keep playing; your golfer just stands. The picture is from the moment Esc was pressed.`, { w: 290 });
   } else {
-    ann(1290, 560, `<b>Host can't be reached</b>: the note stays open with the text kept (also in this browser, so a reload keeps it). Send turns into <b>Try again</b>. Esc still closes it.`, { w: 290 });
+    ann(1290, 560, `<b>Host can't be reached</b>: the note stays open with the text kept (also in this browser, so a reload keeps it). Send turns into <b>Try again</b>. Esc still goes back to the menu.`, { w: 290 });
   }
 }
 if (V === 'A-thanks') {
-  playHud({ tag: false, under: `<div class="thanks"><span class="tick">✓</span><b>Thanks! Report #12 saved</b><small>on the host's Mac · hole 2 · Ball / physics</small></div>` });
-  ann(1090, 340, `<b>After Send</b>: the note closes at once and this slip takes the report sign's place for about 3 s, then fades and the sign comes back. Play never stops.`, { w: 330 });
+  playHud({ tag: false });
+  hud.insertAdjacentHTML('beforeend', menu({ thanks: true }));
+  ann(1250, 640, `<b>After Send</b>: the note closes and you are back on the menu with this slip pinned on it; it fades after about 3 s. Resume (or Esc) to play.`, { w: 330 });
 }
 if (V === 'B-note') {
   playHud({ tag: false });
@@ -345,7 +396,7 @@ if (V === 'inbox') {
         <dt>Lag</dt><dd>24 ms · fake lag off</dd><dt>Party</dt><dd>Sunday Cozy Wood · 3</dd></dl>
       <div class="log"><span class="t">−29.8s</span> hole 2 start, ball on tee<br><span class="t">−14.2s</span> address · club chipper<br><span class="t">−11.0s</span> hit · power 0.62 · aim 184°<br>
         <span class="t">−10.4s</span> ball contact rock-wall-03<br><span class="w">−10.3s</span> <span class="w">warn: ball speed clamp 31→18 m/s</span><br><span class="e">−9.1s</span> <span class="e">ball y −2.4 below terrain</span><br>
-        <span class="t">−6.0s</span> Mia holed out (3)<br><span class="t">−0.0s</span> F8 · report opened</div>
+        <span class="t">−6.0s</span> Mia holed out (3)<br><span class="t">−0.0s</span> Esc · menu, picture taken</div>
       <div class="btns"><button class="tr-btn" style="font-size:${U(15)};opacity:.8">Open folder</button><button class="tr-btn">Mark done ✓</button></div></div></div>`);
   ann(1036, 830, `<b>Bug inbox</b> at <b>?island=reports</b>, served only to the host Mac (localhost). Click a card for the details and the last 30 s; the tick or “Mark done” moves it to Done.`, { w: 520 });
 }

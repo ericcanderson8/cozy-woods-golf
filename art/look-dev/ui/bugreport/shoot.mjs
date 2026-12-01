@@ -10,7 +10,7 @@ const BASE = (process.argv[2] || 'http://127.0.0.1:9451') + '/art/look-dev/ui/bu
 const only = process.argv[3];
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] });
 const shots = [
-  ['A-entry', 'entry'], ['lobby-entry', 'lobby'], ['A-note', 'A-note'], ['A-thanks', 'A-thanks'], ['A-error', 'A-error'],
+  ['A-entry', 'entry'], ['menu', 'menu'], ['menu-lobby', 'menu-lobby'], ['menu-720', 'menu&ann=0', 1280, 720], ['A-note', 'A-note'], ['A-thanks', 'A-thanks'], ['A-error', 'A-error'],
   ['B-note', 'B-note'], ['B-thanks', 'B-thanks'], ['inbox', 'inbox'], ['A-note-720', 'A-note&ann=0', 1280, 720],
 ];
 for (const [name, v, w = 1600, h = 900] of shots) {

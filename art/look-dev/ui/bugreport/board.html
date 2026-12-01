@@ -16,37 +16,37 @@
   .card { background:var(--paper); color:var(--ink); padding:18px 22px; border-radius:3px; box-shadow:0 8px 18px rgba(0,0,0,.5); position:relative; font-size:15.5px; line-height:1.5; }
   .card::before { content:""; position:absolute; left:50%; top:-8px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ff8a70,#b8321e); }
   .card h3 { margin:0 0 8px; font-size:20px; } .card ul { margin:0; padding-left:20px; } .card .h { font-family:var(--hand); font-size:18px; color:#1d3f7a; }
-  .card li { margin:2px 0; } .card code { font-size:13px; }
+  .card li { margin:2px 0; }
+  .flow { display:flex; gap:10px; align-items:center; font-size:20px; color:var(--dim); margin:0 0 8px; } .flow span { background:var(--paper); color:var(--ink); padding:6px 14px; border-radius:3px; box-shadow:0 4px 10px rgba(0,0,0,.4); } .card code { font-size:13px; }
 </style></head><body>
-<h1>Bug reports · design round</h1>
-<div class="sub">Cozy Woods Golf · decision 32 · in the A2 trail-signs look · mock-ups only (the blue boxes are designer notes, not game UI)</div>
+<h1>Bug reports · design round 2</h1>
+<div class="sub">Cozy Woods Golf · decision 32, revised by the owner: bug reports live in an <b>Esc settings menu</b>, not on F8 · option A (pinned paper note) · the blue boxes are designer notes, not game UI</div>
+<div class="flow"><span>Esc</span>→<span>Settings menu</span>→<span>Report a bug</span>→<span>the note</span>→<span>Send</span>→<span>Thanks slip, back on the menu</span></div>
 
-<h2>1 · How you find it <small>F8 any time · a small pinned slip · one line on the H board · the lobby</small></h2>
+<h2>1 · The Esc menu <small>Esc frees the mouse and opens it · Resume / Esc closes it · the game keeps going for everyone</small></h2>
 <div class="row">
-  <figure><img src="A-entry.png"><figcaption><b>A-entry</b> · play HUD: the “Report a bug F8” slip pinned under the scorecard; the H board gains one line (shown small here).</figcaption></figure>
-  <figure><img src="lobby-entry.png"><figcaption><b>lobby-entry</b> · the same slip in the party panel's header; F8 works in the lobby too.</figcaption></figure>
-</div>
-
-<h2>2 · Option A · pinned paper note <small>matches the scorecard: paper, red pin, handwriting</small></h2>
-<div class="row">
-  <figure><img src="A-note.png"><figcaption><b>A-note</b> · over a dimmed scene. Picture, one text box, optional kind, what gets sent, Cancel / Send.</figcaption></figure>
-  <figure><img src="A-error.png"><figcaption><b>A-error</b> · host can't be reached: a red slip pinned on, text kept, Send becomes Try again.</figcaption></figure>
+  <figure><img src="menu.png"><figcaption><b>menu</b> · walnut board: Resume, Report a bug, How to play, Back to the lobby; a pinned “Your settings” card, greyed and stamped coming soon.</figcaption></figure>
+  <figure><img src="menu-lobby.png"><figcaption><b>menu-lobby</b> · same board in the lobby: Close instead of Resume, no Back to the lobby.</figcaption></figure>
 </div>
 <div class="row" style="margin-top:22px">
-  <figure><img src="A-thanks.png"><figcaption><b>A-thanks</b> · “Thanks! Report #12 saved” takes the slip's place for about 3 s, then fades.</figcaption></figure>
-  <figure><img src="A-note-720.png"><figcaption><b>A-note-720</b> · 1280×720 check: everything fits, nothing cut off (sizes follow the HUD's --tu scale).</figcaption></figure>
+  <figure><img src="menu-720.png"><figcaption><b>menu-720</b> · 1280×720 check: everything fits.</figcaption></figure>
+  <figure><img src="A-entry.png"><figcaption><b>A-entry</b> · the play HUD is unchanged (no report sign, no F8); the H board's new last line reads “Esc · settings &amp; report a bug”.</figcaption></figure>
 </div>
 
-<h2>3 · Option B · wooden clipboard <small>walnut board, brass clip, the picture as a taped polaroid, a ledger-style form</small></h2>
+<h2>2 · Report a bug → the note → thanks <small>option A, the pinned paper note</small></h2>
 <div class="row">
-  <figure><img src="B-note.png"><figcaption><b>B-note</b> · Who / Where filled in, tick boxes for the kind. Same keys and same data as A.</figcaption></figure>
-  <figure><img src="B-thanks.png"><figcaption><b>B-thanks</b> · a small plank with a red FILED stamp under the scorecard, then it fades.</figcaption></figure>
+  <figure><img src="A-note.png"><figcaption><b>A-note</b> · picture from the moment Esc was pressed, one text box, optional kind, what gets sent. Esc / Back returns to the menu.</figcaption></figure>
+  <figure><img src="A-thanks.png"><figcaption><b>A-thanks</b> · back on the menu with “Thanks! Report #12 saved” pinned on; it fades after about 3 s.</figcaption></figure>
+</div>
+<div class="row" style="margin-top:22px">
+  <figure><img src="A-error.png"><figcaption><b>A-error</b> · host can't be reached: a red slip, text kept, Send becomes Try again.</figcaption></figure>
+  <figure><img src="A-note-720.png"><figcaption><b>A-note-720</b> · 1280×720 check: everything fits.</figcaption></figure>
 </div>
 
-<h2>4 · Bug inbox (optional, for the owner) <small>?island=reports, on the host Mac only</small></h2>
+<h2>3 · Bug inbox (optional, for the owner) <small>?island=reports, on the host Mac only</small></h2>
 <div class="row"><figure><img src="inbox.png"><figcaption><b>inbox</b> · every report as a pinned card; click one for the picture, the data and the last 30 s; tick or “Mark done”.</figcaption></figure>
   <div class="card" style="align-self:start"><h3>What one report saves</h3><ul>
-      <li>the picture: the 3D view at the moment F8 was pressed (PNG; the signs are DOM, so their numbers go in the data)</li>
+      <li>the picture: the 3D view at the moment Esc was pressed (PNG; the signs are DOM, so their numbers go in the data)</li>
       <li>the text, and the kind if one was picked</li>
       <li>where: lobby or hole N, par, stroke, club; golfer and ball position; ball state (resting or rolling, speed, surface)</li>
       <li>the last ~30 s of game events (hits, collisions, holes, joins) and any errors or warnings</li>
@@ -56,11 +56,15 @@
 
 <h2>Decisions for you</h2>
 <div class="cards">
-  <div class="card"><h3>A or B?</h3><span class="h">Recommended: A, the pinned note. Same paper as the scorecard, smaller and calmer. B is more of a “moment” but bigger and busier.</span></div>
-  <div class="card"><h3>Kind (categories)?</h3><span class="h">Recommended: yes, optional, one tap. It sorts the inbox; never required.</span></div>
-  <div class="card"><h3>Bug inbox page?</h3><span class="h">Recommended: yes. One page, host only, and it beats opening JSON files in Finder.</span></div>
-  <div class="card"><h3>Players see their own past reports?</h3><span class="h">Recommended: no, for now. The thank-you slip with the report number is enough.</span></div>
-  <div class="card"><h3>F8 in the lobby?</h3><span class="h">Recommended: yes. Lobby bugs (joining, Ready, the locker) happen too, and it's the same note.</span></div>
-  <div class="card"><h3>Mac F-keys</h3><span class="h">On a Mac laptop F8 is play/pause unless fn is held. Keep F8 plus the clickable slip, and write “fn F8 on a Mac” on the H board?</span></div>
+  <div class="card"><h3>Esc while aiming</h3><span class="h">Today Esc while addressing the ball just cancels the aim. Suggest: the first Esc cancels the aim and opens the menu too (the browser frees the mouse anyway).</span></div>
+  <div class="card"><h3>Back to the lobby</h3><span class="h">The game already has this action (final board). Put it in the menu, with a “Leave this game?” check? Recommended: yes.</span></div>
+  <div class="card"><h3>After Send</h3><span class="h">Back on the menu with the thanks slip (shown), or straight back to play? Recommended: the menu; one Resume click.</span></div>
+  <div class="card"><h3>Kind (categories)?</h3><span class="h">Recommended: yes, optional, one tap.</span></div>
+  <div class="card"><h3>Bug inbox page?</h3><span class="h">Recommended: yes, host Mac only.</span></div>
+  <div class="card"><h3>Settings rows</h3><span class="h">Placeholder only. Mouse sensitivity, camera distance and sound are examples; pick real ones later.</span></div>
 </div>
+
+<h2 style="opacity:.6">Not picked · option B, the wooden clipboard</h2>
+<div class="row" style="opacity:.55"><figure><img src="B-note.png"><figcaption><b>B-note</b> · not picked (round 1).</figcaption></figure>
+  <figure><img src="B-thanks.png"><figcaption><b>B-thanks</b> · not picked.</figcaption></figure></div>
 </body></html>
