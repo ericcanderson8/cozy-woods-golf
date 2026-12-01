@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 export const CAMERA_TUNING = {
   lookSens: 0.0032,  // rad per pixel
-  dist: 5.4,         // m behind the golfer
+  dist: 4.0,         // m behind the golfer (closer, owner 2026-11-30; the wheel zooms 2.5-14 m and is remembered)
   headY: 2.05,       // looks at this height above the feet (the golfer sits low in the frame)
   minPitch: -0.35, maxPitch: 1.2,
   clearance: 0.45,   // m the camera keeps above the ground along its line of sight
@@ -80,6 +80,7 @@ export function createMouseLook(canvas) {
 
 export function createGolferCamera(camera, heightAt, opts = {}) {
   const T = { ...CAMERA_TUNING, ...(opts.tuning || {}) };
+  try { const z = Number(localStorage.getItem('golf.camDist')); if (z >= 2.5 && z <= 14) T.dist = z; } catch {} // the player's zoom
   const rig = {
     yaw: opts.yaw ?? 0, pitch: 0.28, mode: 'follow',
     target: new THREE.Vector3(), dist: T.dist, tuning: T,

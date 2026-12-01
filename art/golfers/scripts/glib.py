@@ -4,7 +4,7 @@
 # into facing +Z, like the greybox golfer). Their left is +X, so a right-handed golfer's target line is +X.
 # Every body part is its own object with its origin at its joint, so it can be rigged or posed later.
 import bpy, bmesh, math, os, sys
-from mathutils import Vector, Matrix, Euler
+from mathutils import Vector, Matrix, Euler, Quaternion
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GOLFERS = os.path.normpath(os.path.join(HERE, '..'))
@@ -177,7 +177,7 @@ def Rx(a): return Matrix.Rotation(math.radians(a), 3, 'X')
 def Ry(a): return Matrix.Rotation(math.radians(a), 3, 'Y')
 def Rz(a): return Matrix.Rotation(math.radians(a), 3, 'Z')
 
-POSES = ('stand', 'address', 'top', 'impact')
+POSES = ('stand', 'address', 'top', 'impact')   # 'finish' (follow-through) is also solved, for the game export
 
 def solve(ch, pose, club, adj=None):
     """World (character-space) matrices for every part of character `ch` in `pose`, holding `club`
@@ -249,27 +249,82 @@ def solve(ch, pose, club, adj=None):
             return Matrix.Translation(c) @ R @ Matrix.Translation(-c)
         # pick the rotation sign that takes the hands away from the target (-X) on the backswing
         sgn = 1 if (rot_about(n, 10, ctr) @ H_lead0).x < H_lead0.x else -1
-        side = G.get('side', -6); poles_local = {'L': Vector((0.5, 1.0, -0.4)), 'R': Vector((-0.5, 1.0, -0.4))}
-        if pose == 'address':
-            yaw, pyaw, pel = 0, 0, pel0.copy(); Cm = C0
-        elif pose == 'top':
-            yaw, pyaw = G.get('turn', -80), G.get('turn', -80) * 0.5
-            pel = pel0 + Vector((-0.03, 0, 0.01)); side = side + 4
-            th, hg = G.get('top_arc', 100), G.get('hinge', 80)
-            d = H_lead0 - ctr; d_in = d - n * d.dot(n)
-            Ht = ctr + Matrix.Rotation(math.radians(sgn * th), 3, n) @ d_in       # hands swing up the plane
-            lf = lift + G.get('lift', 0.0)
-            if lf:   # lift the hands up and out, away from the turned chest
-                out_ = Ht - pel0; out_.z = 0; out_.normalize()
-                Ht = Ht + out_ * lf + Vector((0, 0, lf * 0.6))
-            Rc = Matrix.Rotation(math.radians(sgn * (th + hg)), 4, n)                # club turns with them + wrist hinge
-            Cm = Matrix.Translation(Ht) @ Rc @ Matrix.Translation(-H_lead0) @ C0
-            feet[0] = (feet[0][0], 16, 12)    # lead heel lifts a little
-        else:  # impact
-            yaw, pyaw = G.get('imp_turn', 18) + adj.get('open', 0), 42 + adj.get('open', 0) * 0.5
-            pel = pel0 + Vector((0.07, -0.01, 0.02)); side = side - 6
-            Cm = rot_about(n, -sgn * 6, C0 @ club['face']) @ C0   # shaft leans toward the target, head stays on the ball
-            feet[1] = (Vector((-st + 0.07, -0.03, K['ankle_h'])), 10, 26)   # trail heel up, knee kicks in
+        side0 = G.get('side', -6)
+        def kparams(pz, ad):
+            """The swing key pose `pz` as numbers that can be blended (see 'path' below): body turn, hip shift,
+            hands' arc up the swing plane, wrist hinge, shaft lean, lift, feet, and the elbow poles (torso frame)."""
+            ad = ad or {}; pv_ = ad.get('pole', 0); op = ad.get('open', 0)
+            k = dict(yaw=0.0, pyaw=0.0, pel=pel0.copy(), side=side0, arc=0.0, hinge=0.0, keepn=1.0, lean=0.0, lift=0.0,
+                     push=ad.get('push', 0.0),
+                     feet=[(Vector((st, 0.03, K['ankle_h'])), 16, 0), (Vector((-st, 0.03, K['ankle_h'])), -6, 0)])
+            pl = [{'L': Vector((0.5, 1.0, -0.4)), 'R': Vector((-0.5, 1.0, -0.4))},
+                  {'L': Vector((1.0, 0.6, -0.3)), 'R': Vector((-1.0, 0.6, -0.3))},      # elbows out
+                  {'L': Vector((0.8, 0.2, -1.0)), 'R': Vector((-0.8, 0.2, -1.0))},      # elbows down-out
+                  {'L': Vector((1.0, 0.2, -0.2)), 'R': Vector((-1.0, 0.2, -0.2))}][pv_]  # elbows wide (round bodies)
+            pl = {s: v.copy() for s, v in pl.items()}
+            world = {}
+            if pz == 'top':
+                still = G.get('top_poles') == 'address'   # short strokes: elbows stay as at address
+                k.update(yaw=G.get('turn', -80), pyaw=G.get('turn', -80) * 0.5, side=side0 + 4, keepn=0.0,
+                         arc=sgn * G.get('top_arc', 100), hinge=sgn * G.get('hinge', 80), lift=ad.get('lift', 0.0) + G.get('lift', 0.0))
+                k['pel'] = pel0 + Vector((-0.03, 0, 0.01))
+                k['feet'][0] = (k['feet'][0][0], 16, 12)    # lead heel lifts a little
+                # trail elbow folds and points at the ground; the lead arm stays long across the chest
+                if not still:
+                    world['R'] = [Vector((0.2, 0.4, -1)), Vector((-0.4, 0.6, -1)), Vector((0.5, 0.0, -1)), Vector((-0.8, 0.3, -0.6))][pv_]
+                    pl['L'] = [Vector((0.4, 1.0, -0.2)), Vector((0.2, -0.3, -1.0)), Vector((0.8, 0.4, -0.6)), Vector((0.6, 0.6, 0.4))][pv_].copy()
+            elif pz == 'finish':   # follow-through: the mirror of the top, hands up past the lead shoulder
+                sh_ = G.get('imp_shift', 0.07)
+                th = G.get('fin_arc', G.get('top_arc', 100))
+                k.update(yaw=G.get('fin_turn', 95), pyaw=G.get('fin_turn', 95) * 0.6, side=side0 - G.get('fin_side', 10), keepn=0.0,
+                         arc=-sgn * th, hinge=-sgn * G.get('fin_hinge', G.get('hinge', 80) * 0.6), lift=ad.get('lift', 0.0) + G.get('fin_lift', 0.0))
+                k['pel'] = pel0 + Vector((sh_ * 1.2, -0.01, 0.03))
+                if G.get('fin_heel', True):
+                    k['feet'][1] = (Vector((-st + 0.08, -0.04, K['ankle_h'])), 20, 38)   # trail foot up on its toe
+                # lead elbow folds and points at the ground; the trail arm reaches across
+                world['L'] = [Vector((-0.2, 0.4, -1)), Vector((0.4, 0.6, -1)), Vector((-0.5, 0.0, -1)), Vector((0.8, 0.3, -0.6))][pv_]
+                pl['R'] = [Vector((-0.4, 1.0, -0.2)), Vector((-0.2, -0.3, -1.0)), Vector((-0.8, 0.4, -0.6)), Vector((-0.6, 0.6, 0.4))][pv_].copy()
+            elif pz == 'impact':
+                sh_ = G.get('imp_shift', 0.07)
+                k.update(yaw=G.get('imp_turn', 18) + op, pyaw=G.get('imp_pyaw', 42) + op * 0.5, side=side0 - 6 * sh_ / 0.07,
+                         lean=-sgn * 6)   # shaft leans toward the target, head stays on the ball
+                k['pel'] = pel0 + Vector((sh_, -0.01, 0.02 * sh_ / 0.07))
+                if G.get('imp_heel', True):
+                    k['feet'][1] = (Vector((-st + 0.07, -0.03, K['ankle_h'])), 10, 26)   # trail heel up, knee kicks in
+            # world-fixed poles -> this pose's torso frame, so they can be blended between poses
+            Tk = torso_m(alpha, k['side'], k['yaw'])
+            for s_, v in world.items(): pl[s_] = Tk.transposed() @ v
+            k['poles'] = {s_: v.normalized() for s_, v in pl.items()}
+            return k
+        if pose == 'path':
+            # an in-between of the swing: key poses a and b blended at f (their numbers, not their part matrices,
+            # so the hands swing round the plane and the body turns, instead of the arms cutting through the body)
+            pa, aa, pb, ab, f = adj['path']
+            ka, kb = kparams(pa, aa), kparams(pb, ab)
+            mix = lambda x, y: x + (y - x) * f
+            kp = {key: mix(ka[key], kb[key]) for key in ('yaw', 'pyaw', 'side', 'arc', 'hinge', 'keepn', 'lean', 'lift')}
+            kp['pel'] = ka['pel'].lerp(kb['pel'], f)
+            kp['feet'] = [(fa[0].lerp(fb[0], f), mix(fa[1], fb[1]), mix(fa[2], fb[2])) for fa, fb in zip(ka['feet'], kb['feet'])]
+            # elbow directions turn on the sphere (a plain lerp of two far-apart directions passes near zero and
+            # the elbow flips through the body)
+            def turn(u, v, t): return Quaternion().slerp(u.rotation_difference(v), t) @ u
+            kp['poles'] = {s_: turn(ka['poles'][s_], kb['poles'][s_], f) for s_ in 'LR'}
+            wide = adj.get('wide', 0.0)
+            if wide:   # turn the elbows toward the elbows-wide set (pole 3) to keep them off a round body
+                kw = {s_: turn(kparams(pa, dict(aa, pole=3))['poles'][s_], kparams(pb, dict(ab, pole=3))['poles'][s_], f) for s_ in 'LR'}
+                kp['poles'] = {s_: turn(kp['poles'][s_], kw[s_], wide) for s_ in 'LR'}
+            kp['lift'] += adj.get('lift_x', 0.0)
+        else:
+            kp = kparams(pose, adj)
+        yaw, pyaw, side, pel, feet = kp['yaw'], kp['pyaw'], kp['side'], kp['pel'], kp['feet']
+        # hands swing up (top) or through (finish) the plane by `arc`; the club turns with them plus the wrist hinge
+        d = H_lead0 - ctr; dn = n * d.dot(n); d_in = d - dn
+        Ht = ctr + Matrix.Rotation(math.radians(kp['arc']), 3, n) @ d_in + dn * kp['keepn']
+        if kp['lift']:   # lift the hands up and out, away from the turned chest
+            out_ = Ht - pel0; out_.z = 0; out_.normalize()
+            Ht = Ht + out_ * kp['lift'] + Vector((0, 0, kp['lift'] * 0.6))
+        Rc = Matrix.Rotation(math.radians(kp['arc'] + kp['hinge']), 4, n)
+        Cm = Matrix.Translation(Ht) @ Rc @ Matrix.Translation(-H_lead0) @ rot_about(n, kp['lean'], C0 @ club['face']) @ C0
         T = torso_m(alpha, side, yaw); P = Rz(pyaw) @ Rx(alpha * 0.35)
         shL, shR = shoulders(pel, T)
         hands = {'L': Cm @ grip_lead, 'R': Cm @ grip_trail}
@@ -282,13 +337,7 @@ def solve(ch, pose, club, adj=None):
             mv = (sh - hands[hk]) * (1 - 0.985 / worst)
             Cm = Matrix.Translation(mv) @ Cm; hands = {'L': Cm @ grip_lead, 'R': Cm @ grip_trail}
             info['warn'].append(f'{pose}: slid club {mv.length*100:.1f} cm to keep hands on')
-        if pv == 1: poles_local = {'L': Vector((1.0, 0.6, -0.3)), 'R': Vector((-1.0, 0.6, -0.3))}     # elbows out
-        if pv == 2: poles_local = {'L': Vector((0.8, 0.2, -1.0)), 'R': Vector((-0.8, 0.2, -1.0))}     # elbows down-out
-        poles = {k: T @ v for k, v in poles_local.items()}
-        if pose == 'top':
-            # trail elbow folds and points at the ground; the lead arm stays long across the chest
-            poles['R'] = [Vector((0.2, 0.4, -1)), Vector((-0.4, 0.6, -1)), Vector((0.5, 0.0, -1))][pv]
-            poles['L'] = T @ [Vector((0.4, 1.0, -0.2)), Vector((0.2, -0.3, -1.0)), Vector((0.8, 0.4, -0.6))][pv]
+        poles = {s_: T @ v for s_, v in kp['poles'].items()}
         look = (ball - (pel + T @ Vector((0, 0, K['neck_z'] + 0.12)))); look.z *= 0.85
         head_up = T @ Vector((0, 0, 1))
     info['ball'] = ball
@@ -451,11 +500,34 @@ def _world_bvh(me, M):
     vs = [M @ v.co for v in me.vertices]
     return BVHTree.FromPolygons(vs, [tuple(p.vertices) for p in me.polygons])
 
+_RAYS = [Vector(d).normalized() for d in ((0.0123, 0.0071, 1), (0.71, -0.7, 0.05), (-0.6, -0.79, -0.1))]
+
+def _inside(bvh, p):
+    """Odd number of crossings of the body shell along at least 2 of 3 rays. (The earlier test also required the
+    nearest face's normal to point away from the point; some bodies have faces wound inward - Brock's belly - and
+    that hid an arm 11 cm inside the torso.)"""
+    votes = 0
+    for r in _RAYS:
+        hits, o = 0, p.copy()
+        for _ in range(40):
+            h = bvh.ray_cast(o, r)
+            if h[0] is None: break
+            hits += 1; o = h[0] + r * 1e-4
+        votes += hits % 2
+    return votes >= 2
+
 def penetration(ch, mats, club, detail=False):
-    """Deepest point (metres) of any arm, hand or club vertex inside the torso, pelvis or head.
-    Inside = the nearest body face's normal points away from the vertex. Vertices within the shoulder-ball radius
-    of the shoulder joint are skipped (the shoulder is meant to sit in the torso)."""
-    bodies = [(_world_bvh(ch['parts'][p], mats[p]), p) for p in BODY_PARTS if ch['parts'].get(p) is not None]
+    """Deepest point (metres) of any arm, hand or club vertex inside the torso, pelvis or head: inside by ray parity
+    (_inside), depth = distance to the nearest body surface. Vertices within the shoulder-ball radius of the
+    shoulder joint are skipped (the shoulder is meant to sit in the torso). Same test as the game-side check
+    features/A1-art-pass/swing-clearance.mjs."""
+    bodies = []
+    for p in BODY_PARTS:
+        if ch['parts'].get(p) is None: continue
+        vs = [mats[p] @ v.co for v in ch['parts'][p].vertices]
+        lo = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+        hi = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+        bodies.append((BVHTree.FromPolygons(vs, [tuple(q.vertices) for q in ch['parts'][p].polygons]), p, lo, hi))
     sh = {s: mats[f'upperarm_{s}'].translation for s in 'LR'}
     skip_r = ch['skel'].get('shoulder_skip', 0.12)
     worst, where = 0.0, ''
@@ -465,17 +537,11 @@ def penetration(ch, mats, club, detail=False):
         for v in me.vertices:
             p = M @ v.co
             if part.startswith('upperarm') and (p - sh[part[-1]]).length < skip_r: continue
-            for bvh, bname in bodies:
+            for bvh, bname, lo, hi in bodies:
+                if not (lo.x <= p.x <= hi.x and lo.y <= p.y <= hi.y and lo.z <= p.z <= hi.z): continue
+                if not _inside(bvh, p): continue
                 loc, nrm, _, dist = bvh.find_nearest(p)
-                if loc is None or dist > 0.4: continue
-                if (p - loc).dot(nrm) < 0:
-                    # confirm with a ray: odd number of hits along +Z means inside a closed shell
-                    hits, o = 0, p.copy()
-                    for _ in range(12):
-                        h = bvh.ray_cast(o, Vector((0.0123, 0.0071, 1)))
-                        if h[0] is None: break
-                        hits += 1; o = h[0] + Vector((0.0123, 0.0071, 1)).normalized() * 1e-4
-                    if hits % 2 == 1 and dist > worst: worst, where = dist, f'{part} in {bname}'
+                if loc is not None and dist > worst: worst, where = dist, f'{part} in {bname}'
     return (worst, where) if detail else worst
 
 def solve_clear(ch, pose, club, tol=0.004):
@@ -486,19 +552,22 @@ def solve_clear(ch, pose, club, tol=0.004):
     info['pen_before'] = d0
     if d0 > tol:
         steps = [k * 0.025 for k in range(1, 21)]
-        key = {'top': 'lift', 'stand': 'out'}.get(pose, 'push')
+        key = {'top': 'lift', 'finish': 'lift', 'stand': 'out'}.get(pose, 'push')
         opens = (0, 10, 20) if pose == 'impact' else (0,)
         tries = 0
-        for amt in [0.0] + steps:
-          for op in opens:
-            for pv in (0, 1, 2):
+        # elbows-wide (pole 3) only after everything else failed, so poses the old search cleared stay the same
+        for pvs in ((0, 1, 2), (3,) if pose != 'stand' else ()):
+          if best[0] <= (tol if pvs != (3,) else 0.012): break
+          for amt in [0.0] + steps:
+            for op in opens:
+              for pv in pvs:
                 if amt == 0 and pv == 0 and op == 0: continue
                 a = {key: amt * (0.5 if key == 'out' else 1), 'pole': pv, 'open': op}
                 m2, i2 = solve(ch, pose, club, a); d = penetration(ch, m2, club); tries += 1
                 if d < best[0] - 1e-4: best = (d, m2, i2, a)
                 if d <= tol: break
+              if best[0] <= tol: break
             if best[0] <= tol: break
-          if best[0] <= tol: break
         best[2]['tries'] = tries
     d, mats, info, a = best
     info['pen_after'] = d; info['pen_before'] = d0; info['adj'] = a

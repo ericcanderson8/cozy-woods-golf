@@ -1,7 +1,7 @@
 // ?island=golfer : play a full hole ON FOOT (feature 04) with clubs (feature 05, joined in feature 05b). Solo.
 // Two holes (N switches): feature 02's test landscape with a tee and a cup (golfer-hole.json, 95 m), and
 // feature 05b's 160 m hole (drive over a chasm, chip up to a raised green, putt).
-// Walk / run / jump to your ball, press E to address it (the club that fits is pre-selected; 1/2/3 or scroll
+// Walk / run / jump to your ball, press E to address it (the club that fits is pre-selected; 1/2/3
 // switch), the mouse turns the aim, hold the left button and pull the mouse back for power, release to swing:
 // the ball leaves when the club meets it.
 import * as THREE from 'three';
@@ -72,7 +72,8 @@ export default async function mount(app) {
   app.scene.add(ballMesh);
   // the golfer starts just behind the tee, facing the cup
   const startXZ = () => [hole.tee[0] + Math.sin(teeYaw) * 1.6, hole.tee[1] + Math.cos(teeYaw) * 1.6];
-  const golferMesh = buildGolfer();
+  // feature A1: the character from ?character= (the lobby's pick in multiplayer), C cycles them for testing
+  const golferMesh = buildGolfer(undefined, { character: app.params?.get('character'), color: app.params?.get('color') });
   app.scene.add(golferMesh);
 
   // aim line on the ground while addressing (yellow = interactive)
@@ -97,7 +98,7 @@ export default async function mount(app) {
   }
   const look = createMouseLook(app.canvas);
 
-  // ---- clubs (feature 05, joined in 05b): the club is picked when you step up; 1/2/3 or scroll switch it;
+  // ---- clubs (feature 05, joined in 05b): the club is picked when you step up; 1/2/3 switch it (the wheel zooms);
   // the shot is clubs.shoot() at the moment the club meets the ball (impact); air shots preview their landing.
   // Switching clubs mid-pull CANCELS the pull (power back to 0; pull again with the new club).
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -107,7 +108,7 @@ export default async function mount(app) {
       log.push({ type: 'club', club: club.id, reason, cancelledPull: pulling });
       if (pulling) { pulling = false; golfer.setPower(0); }
     },
-    zoom: (dy) => { cam.tuning.dist = clamp(cam.tuning.dist * (1 + dy * 0.0012), 2.5, 14); },
+    zoom: (dy) => { cam.tuning.dist = clamp(cam.tuning.dist * (1 + dy * 0.0012), 2.5, 14); try { localStorage.setItem('golf.camDist', cam.tuning.dist.toFixed(2)); } catch {} },
   });
   const clubs = gc;
   app.scene.add(aimLine, ring); // after the clubs' preview lines (keeps the aim line the scene's last dashed line)
@@ -115,11 +116,11 @@ export default async function mount(app) {
   // ---- HUD
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   app.hud.innerHTML = `
-    <div class="gf-help"><b>Golfer island</b> (features 04 + 05, greybox)<br>
+    <div class="gf-help"><b>Golfer island</b> (features 04 + 05)<br>
       <b>Click</b> to capture the mouse: it looks around · <b>Esc</b> frees it<br>
       <b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump<br>
       <b>E</b> by your ball: address it (the club that fits is picked) · mouse turns the aim<br>
-      <b>1 / 2 / 3</b> or <b>scroll</b>: putter, chipper, driver · <b>Shift+scroll</b> zoom<br>
+      <b>1 / 2 / 3</b>: putter, chipper, driver · <b>scroll</b>: zoom<br>
       <b>Hold left button, pull the mouse back</b>, release to hit<br>
       <b>Esc</b> or walk away: stop addressing<br>
       <b>V</b> fly over · <b>R</b> restart · <b>N</b> next hole</div>
@@ -237,6 +238,10 @@ export default async function mount(app) {
     if (k === 'v') { flyover = !flyover; if (flyover && golfer.state === 'addressing') leaveAddress('flyover'); }
     if (k === 'r') restart();
     if (k === 'n') loadHole(holeIndex + 1);
+    if (k === 'c' && golferMesh.userData.setCharacter) { // feature A1: cycle the four characters (testing)
+      const ids = ['rambler', 'puddle', 'pro', 'brock'];
+      golferMesh.userData.setCharacter(ids[(ids.indexOf(golferMesh.userData.characterId) + 1) % ids.length]);
+    }
     if (MOVE[k]) { if (golfer.state === 'addressing' && !pulling) leaveAddress('walked'); if (flyover) flyover = false; }
   });
   window.addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k === ' ' ? 'space' : k); });
@@ -374,6 +379,7 @@ export default async function mount(app) {
     const sink = flow.status === 'playing' && flow.sim.grounded && sset ? sset.sink : 0;
     ballMesh.position.set(bRender.x, bRender.y - sink - (flow.overCup ? flow.drop : 0), bRender.z);
     ballMesh.visible = flow.status === 'playing' || endT > 1.0;
+    golferMesh.userData.club = gc.current.id; // feature A1: which club the character holds
     golferMesh.userData.update(golfer, gRender, dt);
 
     const near = canAddressNow();
