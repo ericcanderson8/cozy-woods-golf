@@ -102,6 +102,11 @@ export const TRAIL_CSS = `
   /* prompt: a small plank to the right of the club sign while the rod is down */
   .tr-prompt { left:14.6em; bottom:2.4em; font-size:1.3em; padding:.45em 1.3em; max-width:calc(50vw - 22em); white-space:normal; }
   .tr-prompt:empty { display:none; }
+  /* owner 2026-12-01: things that follow the world (flag arrow, your-ball marker, name tags) pass UNDER the fixed signs */
+  .tr-pin, .tr-marker, .gf-marker, .tr-tag, #mp-tags { z-index:1; }
+  .tr-post { z-index:2; }
+  .tr-hole, .tr-stroke, .tr-club, .tr-card, .tr-power, .tr-prompt, .tr-banner-wrap { z-index:3; }
+  .tr-help-dim, .tr-help, .tr-capture, .mp-board, .gf-card { z-index:5; } /* full-screen boards stay on top of everything */
   .tr-prompt kbd, .tr-capture kbd { font:inherit; font-weight:bold; background:var(--tr-cream); color:var(--tr-ink); text-shadow:none; border-radius:.3em; padding:0 .4em; }
 
   /* club sign (bottom left): CLUB, the club's name and its 1/2/3 keys */

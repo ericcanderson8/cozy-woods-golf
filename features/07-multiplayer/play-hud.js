@@ -238,9 +238,9 @@ export function mountPlayHud(app, S, { backToLobby }) {
     if (S.phase !== 'playing' || aiming) prompt = '';
     else if (f.flyover) prompt = 'Fly-over: <kbd>V</kbd> or move to go back';
     else if (S.serverStatus === 'sunk') prompt = left !== null ? 'You are in! Waiting for the others…' : 'You are in!';
-    else if (!flow.ball.atRest) prompt = gc.inFlight ? 'Ball in the air…' : 'Ball rolling…';
+    // owner 2026-12-01: no "ball in the air / rolling" sign; only "Ball moving…" when you are within E range of it
+    else if (!flow.ball.atRest) prompt = Math.hypot(flow.ball.position.x - golfer.position.x, flow.ball.position.z - golfer.position.z) <= golfer.tuning.addressReach ? 'Ball moving…' : '';
     else if (f.near) prompt = 'Press <kbd>E</kbd> to address the ball';
-    else prompt = `Run to your ball: ${fmtM(Math.hypot(flow.ball.position.x - golfer.position.x, flow.ball.position.z - golfer.position.z))}`;
     if (el.prompt.innerHTML !== prompt) el.prompt.innerHTML = prompt;
   }
 

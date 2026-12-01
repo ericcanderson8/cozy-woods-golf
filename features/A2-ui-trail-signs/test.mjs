@@ -252,6 +252,46 @@ for (const [w, h, tagS, opt] of [[1280, 720, '720', {}], [1920, 1080, '1080', {}
   }
   const sizes = golferRuns.filter((g) => g.tagS !== 'fb').map((g) => `${g.tagS}: ${g.tee.font}`);
   note(`HUD font size per window height: ${sizes.join(', ')}`);
+  // owner 2026-12-01: "the your ball and the hole arrow go over the two side signs make it go under instead";
+  // "remove the sign that says run to your ball ... only have the sign come up to press E when you are close to the ball"
+  {
+    const L = await tab('Glayer', '?island=golfer&hole=2', 1280, 720);
+    await L.waitForFunction(() => window.game && window.game.golfer && window.game.golfer.flow, null, { timeout: 60000 });
+    await L.waitForTimeout(2000); await L.keyboard.press('h'); await L.waitForTimeout(400);
+    await L.addStyleTag({ content: '.tr-hud *{pointer-events:auto !important}' }); // hit-test the HUD itself
+    const lay = await L.evaluate(() => {
+      const out = [];
+      for (const mk of ['#gf-pin', '#gf-marker', '#gf-you']) for (const sg of ['.tr-hole', '.tr-stroke', '.tr-club']) {
+        const m = document.querySelector(mk), sn = document.querySelector(sg); if (!m || !sn) { out.push({ k: `${mk}/${sg}`, ok: false }); continue; }
+        const sr = sn.getBoundingClientRect(), cx = sr.left + sr.width / 2, cy = sr.top + sr.height / 2, prev = m.getAttribute('style');
+        m.style.display = mk === '#gf-pin' ? 'block' : 'flex'; m.style.left = cx + 'px'; m.style.top = (cy + m.getBoundingClientRect().height / 2) + 'px';
+        const mr = m.getBoundingClientRect();
+        const top = document.elementFromPoint(Math.min(Math.max(cx, mr.left + 3), mr.right - 3), Math.min(Math.max(cy, mr.top + 3), mr.bottom - 3));
+        out.push({ k: `${mk} over ${sg}`, ok: sn.contains(top) });
+        m.setAttribute('style', prev || '');
+      }
+      return out;
+    });
+    check('golfer-layering', lay.every((x) => x.ok), `flag arrow, ball marker and You marker pass under the hole, stroke and club signs: ${lay.map((x) => `${x.k} ${x.ok ? 'under' : 'ON TOP'}`).join(', ')}`);
+    const seen = new Set();
+    for (let k = 0; k < 16; k++) { seen.add(await L.$eval('#gf-prompt', (e) => (getComputedStyle(e).display === 'none' ? '(hidden)' : e.textContent))); await L.keyboard.down('s'); await L.waitForTimeout(250); }
+    await L.keyboard.up('s');
+    // a moving ball: no sign when you are far from it; "Ball moving…" only within E range (owner 2026-12-01)
+    const moving = (near) => L.evaluate(async (near) => {
+      const fl = window.game.golfer.flow, b = fl.ball;
+      if (near) { const g = window.game.golfer.golfer || window.game.golfer; const gp = (g.position || g.golfer.position); b.position.x = gp.x + 1; b.position.z = gp.z; }
+      b.velocity.x = 0.6; b.atRest = false;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const e = document.getElementById('gf-prompt');
+      return getComputedStyle(e).display === 'none' ? '(hidden)' : e.textContent;
+    }, near);
+    const farMoving = await moving(false);
+    let nearMoving = null; try { nearMoving = await moving(true); } catch (e) { nearMoving = 'error: ' + e.message; }
+    check('golfer-moving-prompt', farMoving === '(hidden)' && /^Ball moving/.test(nearMoving), `ball moving while you are far: ${farMoving}; ball moving 1 m from you: ${nearMoving} (no "in the air" / "rolling" signs)`);
+    const list = [...seen];
+    check('golfer-prompt', !list.some((t) => /run to/i.test(t)) && list.includes('(hidden)') && list.some((t) => /Press E/.test(t)), `prompt while walking away from the ball: ${list.join(' → ')} (no "Run to your ball"; only "Press E" near the ball)`);
+    await L.close();
+  }
   check('golfer-fps', r.f && r.f.fps >= 55, `golfer island 1280x720 while pulling back (HUD up): ${r.f && r.f.fps} fps, worst frame ${r.f && r.f.worstMs} ms`);
 }
 { // ?art=0: greybox world with the new UI

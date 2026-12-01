@@ -440,12 +440,11 @@ export default async function mount(app) {
       el.label.textContent = (kept < 1 ? `Power ${Math.round(p * kept * 100)}% (${sset.label.toLowerCase()} keeps ${Math.round(kept * 100)}%)` : `Power ${Math.round(p * 100)}%`) + ` · ${cl.name}${est}`;
     } else el.power.style.opacity = '0';
     let prompt = '';
-    const gd = Math.hypot(flow.ball.position.x - golfer.position.x, flow.ball.position.z - golfer.position.z);
     if (flow.status === 'sunk' || flyover) prompt = flyover ? 'Fly-over: <kbd>V</kbd> or move to go back' : '';
     else if (golfer.state === 'addressing' || golfer.state === 'swinging') prompt = ''; // the power rod's hint says it
-    else if (!flow.ball.atRest) prompt = gc.inFlight ? 'Ball in the air…' : 'Ball rolling…';
+    // owner 2026-12-01: no "ball in the air / rolling" sign; only "Ball moving…" when you are within E range of it
+    else if (!flow.ball.atRest) prompt = Math.hypot(flow.ball.position.x - golfer.position.x, flow.ball.position.z - golfer.position.z) <= golfer.tuning.addressReach ? 'Ball moving…' : '';
     else if (near) prompt = 'Press <kbd>E</kbd> to address the ball';
-    else prompt = `Run to your ball: ${fmtM(gd)}`;
     if (el.prompt.innerHTML !== prompt) el.prompt.innerHTML = prompt;
     const name = flow.status === 'sunk' ? 'cup' : golfer.surface || 'none';
     if (name !== lastSurf) {
