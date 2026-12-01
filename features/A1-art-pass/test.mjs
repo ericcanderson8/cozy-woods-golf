@@ -14,6 +14,9 @@
 //     - characters: each of the four via ?character=, walk / run / address / swing with real keys and mouse,
 //       per-frame smoothness, player colour, C cycles; club face to ball at impact for every character x club
 //       in real shots (R, walk up, E, 1/2/3, pull, release), the ball leaving on the impact frame
+//     - swing clearance (swing-clearance.mjs): every character x club, the swing drawn exactly as the game draws
+//       it (backswing at every 5% of pull, downswing, follow-through, stepping up, the relax after the shot):
+//       no arm, hand or club vertex more than 2 cm inside the torso, pelvis or head
 //     - ?art=0: greybox only (no art objects, grey golfer, grey cup)
 //   Part C: runs feature 05b's QA test (which runs 04, 03, 02, 01 and 05) and 07a's with the art layer ON.
 //   Screenshots: playtest/shots/qa-a1-*.png. Results: playtest/shots/qa-a1-results.json. Exit 1 on any failure.
@@ -21,6 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync, execSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { swingClearance, summarize } from './swing-clearance.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -39,6 +43,7 @@ const ITEMS = {
   scenery: 'trees, bushes and rocks frame the holes without blocking play',
   chars: 'all four characters playable with smooth walk, run and swing; player colour visible',
   impact: 'club head within 3 cm of the ball at impact for every character and club (automated)',
+  clear: 'arms, hands and club never more than 2 cm inside the body anywhere in the swing or its fades (automated)',
   off: '`?art=0` still shows the greybox; physics and all feature tests unchanged',
 };
 const results = {};
@@ -753,6 +758,16 @@ try {
     });
     const labels = res.filter((x) => typeof x === 'string'), dists = res.filter((x) => typeof x === 'number');
     check('impact', dists.length === 12 && dists.every((x) => x < 0.04), `the measured "club face" point is on the visible club mesh (nearest club vertex, cm): ${labels.join(', ')}`);
+    await p.context().close();
+  }
+
+  // arms never through the body: sample the whole swing as the game draws it (swing-clearance.mjs)
+  {
+    const p = await newPage();
+    await open(p, 'island=golfer', { art: false });
+    const rows = summarize(await swingClearance(p, { fine: 2 }));
+    for (const r of rows) check('clear', r.depth <= 0.02, `${r.key}: deepest arm / hand / club point inside the body over the whole swing ${f1(r.depth * 100)} cm at ${r.label}${r.where ? ` (${r.where})` : ''} (limit 2 cm)`);
+    check('clear', rows.length === 12, `${rows.length} character x club swings sampled (expected 12)`);
     await p.context().close();
   }
 

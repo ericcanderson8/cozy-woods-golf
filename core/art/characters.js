@@ -1,6 +1,7 @@
 // The four golfers (DESIGN.md decision 23) in the game (feature A1).
 // Models: core/art/assets/golfers/G1..G4.glb, exported by art/golfers/scripts/export_game.py. Every body part
-// is its own node (origin at its joint); one animation 'poses' holds, per club, address / top / impact / finish,
+// is its own node (origin at its joint); one animation 'poses' holds, per club, address / top / impact / finish
+// with every frame of the backswing and the follow-through solved in between (so the arms go round the body),
 // then stand and the walk and run loops. The swing is not played as a clip: it is sampled from the golfer's
 // state, so the backswing follows the power you pull and the club meets the ball on the frame the ball leaves.
 //
@@ -22,6 +23,9 @@ export const DEFAULT_COLOR = '#3c78d8';
 export const BALL_R = 0.05;
 const BACKSWING_MAX_FALLBACK = 2.5; // rad, golfer-physics.js tuning.backswingMax (the swing angle at full power)
 const THROUGH_FALLBACK = 2.2;
+const UNWIND = 0.3, UNWIND_TO = 0.1; // after the shot: s to bring the club down the follow-through to this point
+const BACK_EASE = 0.13; // s
+const DOWN_BLEND = 0.35; // the last 35% of the downswing turns the (reversed) backswing into the impact pose
 
 const infoCache = new Map();
 export function loadCharacter(id) {
@@ -79,6 +83,63 @@ function blendPose(a, b, w, out) {
     o.q.slerpQuaternions(a[name].q, b[name].q, w);
   }
   return out;
+}
+// Joint-space blend between two poses. Every part is its own node under one root, so blending each node's
+// model-space position on its own (blendPose) moves the hands and elbows along straight chords from one pose to
+// the other, and those chords cut through the body while it turns. Here the arms, hands, club and head are
+// blended in their parent's frame (shoulder -> elbow -> wrist -> club, like a skeleton), so they turn with the
+// torso and swing about their joints; both end poses are still hit exactly. Used for the end of the downswing
+// and for the fades between standing / walking and the swing.
+const FK_PARENT = {
+  torso: 'pelvis', head: 'torso',
+  upperarm_L: 'torso', forearm_L: 'upperarm_L', hand_L: 'forearm_L',
+  upperarm_R: 'torso', forearm_R: 'upperarm_R', hand_R: 'forearm_R',
+  club: 'hand_L',
+};
+const FK_ORDER = ['pelvis', 'torso', 'head', 'upperarm_L', 'forearm_L', 'hand_L', 'upperarm_R', 'forearm_R', 'hand_R', 'club'];
+const _qi = new THREE.Quaternion(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
+const _pa = new THREE.Vector3(), _pb = new THREE.Vector3();
+function relTo(par, ch, outP, outQ) { // child in its parent's frame
+  _qi.copy(par.q).invert();
+  outP.copy(ch.p).sub(par.p).applyQuaternion(_qi);
+  outQ.copy(_qi).multiply(ch.q);
+}
+function fkBlend(a, b, w, out, clubIn = 'hand_L') {
+  blendPose(a, b, w, out); // legs, feet and anything else: model space
+  if (!a.pelvis || !b.pelvis) return out;
+  for (const name of FK_ORDER) {
+    const par = name === 'club' ? clubIn : FK_PARENT[name];
+    if (!par || !a[name] || !b[name]) continue;
+    relTo(a[par], a[name], _pa, _qa);
+    relTo(b[par], b[name], _pb, _qb);
+    const o = out[name];
+    o.p.lerpVectors(_pa, _pb, w).applyQuaternion(out[par].q).add(out[par].p);
+    o.q.slerpQuaternions(_qa, _qb, w).premultiply(out[par].q);
+  }
+  return out;
+}
+// During a fade between standing and the swing the hands travel from beside the body to in front of it (or
+// down from the finish): swing both arms forward about the shoulders (the club goes along with the trail hand) by
+// up to FADE_FLEX during the fade, so they pass in front of the body instead of through it.
+const FADE_FLEX = 0.9, FLEX_SKEW = 1.7; // rad; the most forward a little after the middle of the fade
+const _ax = new THREE.Vector3(), _c = new THREE.Vector3(), _rq = new THREE.Quaternion();
+const FLEX_PARTS = ['upperarm_L', 'forearm_L', 'hand_L', 'upperarm_R', 'forearm_R', 'hand_R'];
+const _h0 = new THREE.Vector3();
+function flexArms(pose, ang) {
+  if (!pose.torso || !pose.upperarm_L || !pose.upperarm_R || !pose.hand_R || !ang) return pose;
+  _ax.set(1, 0, 0).applyQuaternion(pose.torso.q);                 // the body's left-right axis
+  _c.addVectors(pose.upperarm_L.p, pose.upperarm_R.p).multiplyScalar(0.5); // through the shoulders
+  _rq.setFromAxisAngle(_ax, -ang);                                 // arms forward (+Z is the character's front)
+  _h0.copy(pose.hand_R.p);
+  for (const n of FLEX_PARTS) {
+    const o = pose[n]; if (!o) continue;
+    o.p.sub(_c).applyQuaternion(_rq).add(_c);
+    o.q.premultiply(_rq);
+  }
+  // the club moves with the trail hand that carries it but keeps its tilt (tilting it would swing its grip end
+  // back into the body)
+  if (pose.club) pose.club.p.add(_h0.sub(pose.hand_R.p).negate());
+  return pose;
 }
 function copyPose(a, out) {
   for (const name in a) {
@@ -143,7 +204,8 @@ export async function createCharacter(id, color = DEFAULT_COLOR) {
   const sampler = buildSampler(gltf.animations[0]);
   const C = info.clubs, clips = info.clips;
   const A = {}, B = {}, cur = {}, from = {};
-  let mode = 'stand', fadeT = 0, phase = 0, lastPhase = null, impacts = [];
+  let mode = 'stand', fadeT = 0, fadeLen = 0.22, phase = 0, lastPhase = null, impacts = [];
+  let throughU = null, lastThroughU = null, unwind = null, uShown = 0;
   const FADE = 0.22;
   const faceLocal = (c) => new THREE.Vector3().fromArray(C[c].faceLocal);
   const tmpQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
@@ -158,24 +220,34 @@ export async function createCharacter(id, color = DEFAULT_COLOR) {
   function poseFor(g, club, dtNow) {
     const cc = C[club] || C.driver;
     const s = g.swing || {};
+    // the swing: the clip keys every frame of the backswing (address -> top) and the follow-through
+    // (impact -> finish), solved in Blender so the hands go round the body (art/golfers/scripts/export_game.py
+    // swing_path); the downswing runs the backswing back down and turns into the impact pose near the bottom
+    const backT = (u) => cc.address + (cc.top - cc.address) * ease(u);
     if (g.state === 'addressing') {
       const u = Math.min(1, Math.max(0, -(s.angle || 0) / ((g.tuning && g.tuning.backswingMax) || BACKSWING_MAX_FALLBACK)));
-      return { mode: 'swing', pose: samplePose(sampler, cc.address + (cc.top - cc.address) * ease(u), A) };
+      // the drawn backswing follows the pull with a short ease (BACK_EASE s), so a fast flick of the mouse
+      // swings the club round its arc over a few frames instead of jumping
+      uShown = dtNow > 0 ? uShown + (u - uShown) * (1 - Math.exp(-dtNow / BACK_EASE)) : u;
+      return { mode: 'swing', pose: samplePose(sampler, backT(uShown), A) };
     }
     if (g.state === 'swinging') {
       if (s.phase === 'down') {
-        const p = Math.max(0.01, s.power || 0.01);
-        const topT = cc.address + (cc.top - cc.address) * ease(p);
+        // start the downswing from where the drawn backswing is
+        const p = Math.max(0.01, uShown || s.power || 0.01);
         const k = s.from ? Math.min(1, Math.max(0, s.angle / s.from)) : 0;
-        samplePose(sampler, topT, A); samplePose(sampler, cc.impact, B);
-        return { mode: 'swing', pose: blendPose(A, B, 1 - k, cur) };
+        samplePose(sampler, cc.address + (backT(p) - cc.address) * k, A); samplePose(sampler, cc.impact, B);
+        const w = 1 - Math.min(1, k / DOWN_BLEND);
+        return { mode: 'swing', pose: fkBlend(A, B, w * w * (3 - 2 * w), cur) };
       }
       if (s.phase === 'through') {
         const u = Math.min(1, Math.max(0, (s.angle || 0) / ((g.tuning && g.tuning.throughAngle) || THROUGH_FALLBACK)));
+        throughU = u;
         return { mode: 'swing', pose: samplePose(sampler, cc.impact + (cc.finish - cc.impact) * u, A) };
       }
       return { mode: 'swing', pose: samplePose(sampler, cc.impact, A) };
     }
+    uShown = 0;
     const moving = (g.state === 'walking' || g.state === 'running') && g.speed > 0.25 && g.grounded;
     if (!moving) return { mode: 'stand', pose: samplePose(sampler, clips.stand, A) };
     const run = g.state === 'running' || g.speed > 4.2;
@@ -193,10 +265,26 @@ export async function createCharacter(id, color = DEFAULT_COLOR) {
     const s = g.swing || {};
     const impactNow = g.state === 'swinging' && s.phase === 'through' && lastPhase === 'down';
     lastPhase = g.state === 'swinging' ? s.phase : null;
+    if (!(g.state === 'swinging' && s.phase === 'through')) lastThroughU = throughU, throughU = null;
     let res = impactNow ? { mode: 'swing', pose: samplePose(sampler, (C[club] || C.driver).impact, A) } : poseFor(g, club, dt);
-    if (res.mode !== mode) { copyPose(Object.keys(out).length ? out : res.pose, from); fadeT = FADE; mode = res.mode; }
-    if (fadeT > 0 && !impactNow) { fadeT = Math.max(0, fadeT - dt); blendPose(from, res.pose, 1 - fadeT / FADE, out); }
-    else copyPose(res.pose, out);
+    if (res.mode !== mode) {
+      copyPose(Object.keys(out).length ? out : res.pose, from);
+      // leaving the swing from high in the follow-through: first bring the club back down the follow-through
+      // path (in front of the body) to UNWIND_TO, then fade to standing / walking
+      unwind = mode === 'swing' && lastThroughU != null && lastThroughU > UNWIND_TO ? { from: lastThroughU, cc: C[club] || C.driver } : null;
+      fadeLen = FADE + (unwind ? UNWIND : 0); fadeT = fadeLen; mode = res.mode;
+    }
+    lastThroughU = null;
+    if (fadeT > 0 && !impactNow) {
+      fadeT = Math.max(0, fadeT - dt);
+      let w = 1 - fadeT / fadeLen;
+      if (unwind) {
+        const uf = UNWIND / fadeLen, cc = unwind.cc, k = Math.min(1, w / uf);
+        samplePose(sampler, cc.impact + (cc.finish - cc.impact) * (unwind.from + (UNWIND_TO - unwind.from) * ease(k)), from);
+        w = Math.max(0, (w - uf) / (1 - uf));
+      }
+      fkBlend(from, res.pose, w, out, 'hand_R'); flexArms(out, Math.sin(Math.PI * Math.pow(w, FLEX_SKEW)) * FADE_FLEX);
+    } else copyPose(res.pose, out);
     apply(out);
     // place the model
     const yaw = g.facing + Math.PI;
