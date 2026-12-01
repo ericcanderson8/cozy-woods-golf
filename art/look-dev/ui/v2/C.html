@@ -1,0 +1,141 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>UI v2 C: Iron and oak</title>
+<!-- Variant C "Iron & oak": weathered dark oak bound with black iron straps and rivets, amber highlights, the most contrast.
+     The stroke is the hero: a big split-flap in an iron case next to the hole sign. Help is a chalk slate. ?help ?still ?n=K -->
+<style>
+  :root { --cream:#f7efdc; --cream-dim:#c9bfa9; --amber:#ffb63d; --ink:#22201c; --paper:#f0e6cc; --flag:#e4503a; --leaf:#2f7a2a;
+    --iron:#1c1d1f; --iron-lt:#4a4c50;
+    --sign:Rockwell,"Rockwell Nova",Georgia,serif; --hand:Noteworthy,"Bradley Hand",cursive; --flapfont:"DIN Condensed","Avenir Next Condensed","Arial Narrow",Impact,sans-serif; }
+  * { box-sizing:border-box }
+  html,body { margin:0; width:1600px; height:900px; overflow:hidden; background:#000; }
+  .stage { position:relative; width:1600px; height:900px; background:url(bg-fairway.png) center/cover; font-family:var(--sign); color:var(--cream); }
+  /* weathered oak, iron straps along the top and bottom edges (with rivets) */
+  .plank { position:absolute; border-radius:5px; padding:12px 24px;
+    background:linear-gradient(180deg,rgba(255,240,210,.06),rgba(0,0,0,.28)), url(wood-oak.png) 0 0/512px 256px;
+    box-shadow:inset 0 1px 0 rgba(255,240,210,.2), inset 0 0 0 2px rgba(0,0,0,.55), inset 0 0 22px rgba(0,0,0,.45), 0 5px 0 #0e0d0c, 0 12px 26px rgba(0,0,0,.55);
+    text-shadow:0 2px 0 rgba(0,0,0,.75); white-space:nowrap; }
+  .strap { position:absolute; left:-3px; right:-3px; height:12px; border-radius:2px;
+    background:linear-gradient(180deg,#55575b,#26272a 45%,#141516);
+    box-shadow:0 2px 3px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.18);
+    -webkit-mask:none; }
+  .strap::before { content:""; position:absolute; inset:0; background:radial-gradient(circle, #8a8d92 0 2.2px, #2a2b2e 2.6px, transparent 3.2px) 0 50%/26px 12px repeat-x; background-position:9px 50%; opacity:.95; }
+  .strap.t { top:8px } .strap.b { bottom:8px }
+  .small { font-size:13px; letter-spacing:3px; text-transform:uppercase; color:var(--cream-dim); }
+
+  .hole { left:30px; top:26px; width:262px; height:150px; padding:0; }
+  .hole .lbl { position:absolute; left:26px; top:27px; }
+  .hole .num { position:absolute; left:24px; top:46px; font-size:62px; font-weight:bold; line-height:70px; }
+  .hole .meta { position:absolute; left:104px; top:52px; line-height:1.2; }
+  .hole .meta b { font-size:30px; display:block; } .hole .meta span { font-size:18px; color:var(--cream-dim); }
+
+  /* the iron case: riveted black steel, a brass-free look, flap tiles big */
+  .case { position:absolute; left:304px; top:26px; height:150px; padding:10px 16px 12px; border-radius:6px;
+    background:linear-gradient(180deg,#36383c,#1b1c1e 60%,#111213);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 2px #0a0a0b, 0 5px 0 #070707, 0 12px 26px rgba(0,0,0,.55); }
+  .case .rv { position:absolute; width:8px; height:8px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#9a9da2,#3a3b3e 60%,#121212); }
+  .case .lbl { display:block; text-align:center; font-size:12px; letter-spacing:4px; color:var(--amber); text-shadow:none; margin-bottom:5px; }
+  #flapC { font-size:96px; --sf-w:72px; --sf-h:104px; --sf-gap:6px; --sf-bg:#141414; --sf-bg-t:#222222; --sf-bg-b:#0e0e0e; --sf-ink:#fff6e2; --sf-nudge:.07em; }
+
+  .banner-wrap { position:absolute; left:50%; top:150px; transform:translateX(-50%); width:620px; }
+  .chain { position:absolute; top:-70px; width:6px; height:80px; background:repeating-linear-gradient(180deg,#6b6e73 0 7px,#1d1e20 7px 10px); }
+  .slate { position:relative; padding:14px; border-radius:6px; background:url(wood-oak.png) 0 60px/512px 256px; box-shadow:inset 0 0 0 2px rgba(0,0,0,.5), 0 5px 0 #0e0d0c, 0 12px 26px rgba(0,0,0,.55); }
+  .slate .face { padding:12px 24px 13px; border-radius:2px; text-align:center;
+    background:radial-gradient(ellipse at 30% 20%,rgba(255,255,255,.06),transparent 60%), linear-gradient(180deg,#2c3236,#1f2427);
+    box-shadow:inset 0 2px 6px rgba(0,0,0,.7); }
+  .slate .msg { display:block; font-size:34px; line-height:1.15; } .slate em { font-style:normal; color:var(--amber); }
+  .slate .sub { display:block; font-size:17px; color:var(--cream-dim); margin-top:2px; }
+  .corner { position:absolute; width:22px; height:22px; border:5px solid #26272a; box-shadow:0 1px 0 rgba(255,255,255,.12); }
+  .corner.tl { left:4px; top:4px; border-right:0; border-bottom:0; } .corner.tr { right:4px; top:4px; border-left:0; border-bottom:0; }
+  .corner.bl { left:4px; bottom:4px; border-right:0; border-top:0; } .corner.br { right:4px; bottom:4px; border-left:0; border-top:0; }
+
+  .pin { position:absolute; left:728px; top:18px; }
+  .pin .plank { position:relative; padding:6px 22px 6px 16px; font-size:24px; border-radius:4px 26px 26px 4px; }
+  .pin .stake { position:relative; left:26px; width:6px; height:26px; background:#141516; }
+  .flagico { color:var(--flag) }
+
+  .club { left:30px; bottom:30px; width:246px; height:168px; padding:0; }
+  .club .label { position:absolute; left:24px; top:28px; }
+  .club .name { position:absolute; left:22px; top:48px; font-size:40px; font-weight:bold; }
+  .club .keys { position:absolute; left:22px; bottom:30px; display:flex; gap:10px; }
+  .stud { width:40px; height:40px; border-radius:50%; text-align:center; line-height:40px; padding-top:7px; font:bold 22px var(--flapfont); color:#8f9296; text-shadow:none;
+    background:radial-gradient(circle at 35% 30%,#4c4e52,#1a1b1d 70%); box-shadow:0 2px 0 #050505, inset 0 1px 0 rgba(255,255,255,.2); }
+  .stud.on { color:#1b1205; background:radial-gradient(circle at 35% 30%,#ffe2a0,#ffb63d 60%,#c27a12); box-shadow:0 2px 0 #6a4208, 0 0 16px rgba(255,182,61,.55); }
+  .hkey { position:absolute; right:14px; top:28px; font-size:12px; color:var(--cream-dim); letter-spacing:1px; text-shadow:none; }
+  .hkey kbd { font:bold 12px var(--sign); background:#1c1d1f; color:var(--cream); border:1px solid #55575b; border-radius:3px; padding:1px 5px; }
+
+  /* power: oak rod in iron hoops, amber ember fill */
+  .power { position:absolute; right:40px; bottom:44px; width:440px; height:56px; border-radius:28px;
+    background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,.2)), url(wood-oak.png) 0 0/512px 256px;
+    box-shadow:inset 0 5px 10px rgba(0,0,0,.75), inset 0 0 0 2px #0a0a0b, 0 4px 0 #0e0d0c, 0 10px 20px rgba(0,0,0,.5); }
+  .power .fill { position:absolute; left:9px; top:9px; bottom:9px; width:62%; border-radius:19px; background:linear-gradient(180deg,#ffe3a1,#ffb63d 55%,#d0791a); box-shadow:inset 0 2px 0 rgba(255,255,255,.55), 0 0 22px rgba(255,170,50,.55); }
+  .power .hoop { position:absolute; top:-4px; bottom:-4px; width:10px; border-radius:3px; background:linear-gradient(90deg,#141516,#55575b,#141516); box-shadow:0 2px 3px rgba(0,0,0,.6); z-index:2; }
+  .power .tag { position:absolute; right:-6px; top:-62px; padding:12px 18px 10px; font-size:22px; }
+  .power .tag .strap { height:6px; } .power .tag .strap.t { top:3px } .power .tag .strap.b { bottom:3px } .power .tag .strap::before { display:none }
+  .power .hint { position:absolute; left:16px; top:-32px; font-size:17px; text-shadow:0 2px 4px rgba(0,0,0,.9); }
+
+  .board { position:absolute; right:28px; top:26px; padding:30px 18px 28px; }
+  .card { position:relative; width:262px; background:var(--paper); color:var(--ink); font-family:var(--hand); padding:12px 16px 8px; border-radius:2px; box-shadow:0 4px 10px rgba(0,0,0,.5);
+    background-image:repeating-linear-gradient(180deg,transparent 0 30px,rgba(80,120,160,.22) 30px 31px); background-position:0 42px; }
+  .card h3 { margin:0 0 4px; font:bold 18px var(--sign); display:flex; justify-content:space-between; }
+  .card table { width:100%; border-collapse:collapse; font-size:18px } .card td { height:30px; padding:0 3px }
+  .card td.n { text-align:center } .card td.p { text-align:right; color:var(--leaf); font-weight:bold }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; border:1px solid rgba(0,0,0,.35) }
+  .circ { display:inline-block; border:2px solid #c23c26; border-radius:50%; width:24px; height:24px; line-height:21px; text-align:center }
+  .you { font-size:12px; opacity:.6 }
+
+  /* help: a chalk slate in an iron-cornered oak frame */
+  .help-dim { position:absolute; inset:0; background:rgba(6,6,6,.6); display:none; }
+  .helpwrap { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:720px; display:none; }
+  .helpwrap .slate { padding:20px; }
+  .helpwrap .face { text-align:left; padding:24px 38px 20px; font-family:var(--hand); color:#f2f0ea; text-shadow:0 0 1px rgba(255,255,255,.6), 0 0 6px rgba(255,255,255,.12); }
+  .helpwrap h2 { margin:0 0 12px; font:bold 32px var(--sign); color:var(--cream); display:flex; justify-content:space-between; align-items:baseline; border-bottom:2px dashed rgba(242,240,234,.35); padding-bottom:8px; }
+  .helpwrap h2 small { font:16px var(--hand); color:var(--cream-dim); }
+  .helpwrap ul { list-style:none; margin:0; padding:0; font-size:21px; line-height:40px; }
+  .helpwrap kbd { display:inline-block; min-width:28px; text-align:center; font:bold 15px var(--sign); color:#f2f0ea; border:2px solid rgba(242,240,234,.75); border-radius:6px; padding:0 6px; margin-right:3px; line-height:22px; text-shadow:none; }
+  .helpwrap .foot { font-size:15px; color:var(--cream-dim); text-align:right; margin-top:8px; }
+  .helpwrap .tray { position:absolute; left:60px; right:60px; bottom:6px; height:8px; background:linear-gradient(180deg,#3a3b3e,#141516); border-radius:2px; }
+  .helpwrap .chalk { position:absolute; bottom:12px; width:36px; height:7px; border-radius:3px; background:#efeee8; }
+  .helpon .help-dim, .helpon .helpwrap { display:block; } .helpon .banner-wrap, .helpon .power, .helpon .pin { display:none; }
+</style></head>
+<body><div class="stage" id="stage">
+  <div class="plank hole"><div class="strap t"></div><div class="strap b"></div><span class="small lbl">Hole</span><div class="num">2</div>
+    <div class="meta"><b>Par 4</b><span>160 m</span></div></div>
+  <div class="case"><div class="rv" style="left:7px;top:7px"></div><div class="rv" style="right:7px;top:7px"></div><div class="rv" style="left:7px;bottom:7px"></div><div class="rv" style="right:7px;bottom:7px"></div>
+    <span class="lbl">STROKE</span><div id="flapC"></div></div>
+
+  <div class="pin"><div class="plank"><span class="flagico">&#9873;</span> 36 m</div><div class="stake"></div></div>
+
+  <div class="banner-wrap"><div class="chain" style="left:18%"></div><div class="chain" style="right:18%"></div>
+    <div class="slate"><div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="face"><span class="msg"><em>Mia</em> holed out!</span><span class="sub">30 s to finish the hole</span></div></div></div>
+
+  <div class="plank club"><div class="strap t"></div><div class="strap b"></div><span class="small label">Club</span><div class="name">Chipper</div>
+    <div class="keys"><div class="stud">1</div><div class="stud on">2</div><div class="stud">3</div></div><div class="hkey"><kbd>H</kbd> help</div></div>
+
+  <div class="power"><div class="hint">Pull back… release to hit</div><div class="fill"></div>
+    <div class="hoop" style="left:25%"></div><div class="hoop" style="left:50%"></div><div class="hoop" style="left:75%"></div>
+    <div class="plank tag"><div class="strap t"></div><div class="strap b"></div>&asymp; 34 m</div></div>
+
+  <div class="plank board"><div class="strap t"></div><div class="strap b"></div><div class="card"><h3><span>Hole 2</span><span>pts</span></h3><table>
+    <tr><td><span class="dot" style="background:#e4503a"></span>Mia</td><td class="n"><span class="circ">3</span></td><td class="p">3</td></tr>
+    <tr><td><span class="dot" style="background:#3b82c4"></span>Golfer-687 <span class="you">you</span></td><td class="n">1</td><td class="p">0</td></tr>
+    <tr><td><span class="dot" style="background:#e8b23a"></span>Sam</td><td class="n">2</td><td class="p">0</td></tr></table></div></div>
+
+  <div class="help-dim"></div>
+  <div class="helpwrap"><div class="slate"><div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+    <div class="face"><h2><span>How to play</span><small><kbd>H</kbd> wipes it away</small></h2>
+      <ul><li><kbd>Click</kbd> look around with the mouse · <kbd>Esc</kbd> lets it go</li>
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump</li>
+        <li><kbd>E</kbd> next to your ball: step up and address it</li>
+        <li><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> putter, chipper, driver · scroll to zoom</li>
+        <li>hold the left button, pull the mouse back, let go to hit</li>
+        <li><kbd>V</kbd> fly over the hole · <kbd>R</kbd> restart</li></ul>
+      <div class="foot">shown once at the start ~ H brings it back</div></div>
+    <div class="tray"></div><div class="chalk" style="left:120px"></div><div class="chalk" style="left:170px;width:22px;background:#f3d27a"></div></div></div>
+</div>
+<script src="splitflap.js"></script>
+<script>
+  const { splitFlap, demo } = SplitFlap;
+  if (new URLSearchParams(location.search).has('help')) document.getElementById('stage').classList.add('helpon');
+  demo([splitFlap(document.getElementById('flapC'), { tiles: 2 })]);
+</script></body></html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darker UI v2</title>
+<style>
+  :root { --bg:#14100d; --panel:#1d1713; --ink:#f3e7cc; --dim:#b3a386; --accent:#e2b45c; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Rockwell,"Rockwell Nova",Georgia,serif; }
+  header { padding:24px 28px 8px; } h1 { margin:0; font-size:28px; } header p { margin:6px 0 0; color:var(--dim); max-width:980px; line-height:1.45; }
+  .flapdemo { margin:16px 28px; background:var(--panel); border-radius:8px; overflow:hidden; }
+  .flapdemo .wrap { width:100%; aspect-ratio:1200/400; position:relative; }
+  .flapdemo iframe { position:absolute; left:0; top:0; width:1200px; height:400px; border:0; transform-origin:0 0; }
+  .v { margin:22px 28px 30px; }
+  .v h2 { margin:0 0 4px; font-size:22px; } .v h2 span { color:var(--accent); }
+  .v p { margin:0 0 12px; color:var(--dim); }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .frame { background:var(--panel); border-radius:8px; overflow:hidden; }
+  .frame .wrap { width:100%; aspect-ratio:16/9; position:relative; overflow:hidden; }
+  .frame iframe { position:absolute; left:0; top:0; width:1600px; height:900px; border:0; transform-origin:0 0; }
+  .frame img { width:100%; display:block; }
+  .frame .cap { padding:6px 10px; font-size:13px; color:var(--dim); letter-spacing:1px; }
+  .frame .cap a { color:var(--accent); }
+  @media (max-width:900px) { .pair { grid-template-columns:1fr; } }
+</style></head>
+<body>
+<header><h1>UI v2: darker trail signs with a split-flap stroke counter</h1>
+  <p>Three directions, all darker than the A2 build. Wood is baked in Blender (<code>make_wood.py</code>). The help panel is gone from the play screen. It shows once at the start, and <b>H</b> brings it back (right-hand frames). The left frames are live pages, so their stroke counters flip 1 → 2 → 3.</p></header>
+
+<div class="flapdemo"><div class="wrap"><iframe src="splitflap.html" scrolling="no" title="split-flap demo"></iframe></div></div>
+
+<section class="v"><h2><span>A</span> · Walnut trail</h2>
+  <p>The guide's layout kept and refined in dark walnut with brass accents. The split-flap hangs under the hole sign, and a small "H help" sits on the club sign.</p>
+  <div class="pair"><div class="frame"><div class="wrap"><iframe src="A.html" scrolling="no" title="A"></iframe></div><div class="cap">live · <a href="A.html">open</a> · <a href="A.png">A.png</a></div></div>
+    <div class="frame"><img src="A-help.png" alt="A help"><div class="cap">H pressed · <a href="A.html?help">open</a></div></div></div></section>
+
+<section class="v"><h2><span>B</span> · Scoreboard post</h2>
+  <p>One compact charred-pine board, top left: hole, par and stroke all as flap tiles, like an old cricket scoreboard. The banner counts down on flaps, and the help is a paper card pinned to the board.</p>
+  <div class="pair"><div class="frame"><div class="wrap"><iframe src="B.html?n=1" scrolling="no" title="B"></iframe></div><div class="cap">live · <a href="B.html">open</a> · <a href="B.png">B.png</a></div></div>
+    <div class="frame"><img src="B-help.png" alt="B help"><div class="cap">H pressed · <a href="B.html?help">open</a></div></div></div></section>
+
+<section class="v"><h2><span>C</span> · Iron &amp; oak</h2>
+  <p>Weathered dark oak bound in black iron straps and rivets, with amber highlights and the most contrast. A big split-flap sits in a riveted iron case, and the help is a chalk slate.</p>
+  <div class="pair"><div class="frame"><div class="wrap"><iframe src="C.html" scrolling="no" title="C"></iframe></div><div class="cap">live · <a href="C.html">open</a> · <a href="C.png">C.png</a></div></div>
+    <div class="frame"><img src="C-help.png" alt="C help"><div class="cap">H pressed · <a href="C.html?help">open</a></div></div></div></section>
+<script>
+  // scale each fixed-size iframe to its box
+  const fit = () => document.querySelectorAll('.wrap').forEach((w) => { const f = w.querySelector('iframe'); if (f) f.style.transform = `scale(${w.clientWidth / parseInt(getComputedStyle(f).width)})`; });
+  addEventListener('resize', fit); fit();
+</script>
+</body></html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Split-flap stroke counter</title>
+<!-- The three variants' stroke displays side by side, flipping 1 -> 2 -> 3. Used for splitflap.webm and the strip PNG.
+     ?still freezes, ?n=K picks the number. -->
+<style>
+  * { box-sizing:border-box }
+  html,body { margin:0; width:1200px; height:400px; overflow:hidden; background:#16110d; font-family:Rockwell,Georgia,serif; color:#f6ead0; }
+  .row { display:flex; justify-content:space-around; align-items:center; height:340px; padding:0 20px; }
+  .cap { position:absolute; left:0; right:0; bottom:18px; display:flex; justify-content:space-around; font-size:15px; letter-spacing:2px; color:#bba98a; text-transform:uppercase; }
+  .well { padding:7px 8px; border-radius:7px; background:#0d0907; box-shadow:inset 0 3px 6px rgba(0,0,0,.8), 0 1px 0 rgba(255,214,160,.18); }
+  .a { display:flex; align-items:center; gap:18px; padding:16px 26px; border-radius:9px; text-shadow:0 2px 0 rgba(0,0,0,.6);
+    background:linear-gradient(180deg,rgba(255,225,180,.10),rgba(0,0,0,.18) 70%,rgba(0,0,0,.32)), url(wood-walnut.png) 0 0/512px 256px;
+    box-shadow:inset 0 2px 0 rgba(255,214,160,.22), inset 0 -3px 0 rgba(0,0,0,.45), inset 0 0 0 2px rgba(20,10,4,.55), 0 5px 0 #1b0f08, 0 10px 22px rgba(0,0,0,.5); font-size:22px; letter-spacing:2px; }
+  #fa { font-size:60px; --sf-w:44px; --sf-h:66px; --sf-gap:5px; }
+  .b { padding:12px 22px 14px; border-radius:4px; text-align:center;
+    background:linear-gradient(180deg,rgba(255,200,150,.07),rgba(0,0,0,.25)), url(wood-charred.png) 0 0/512px 256px;
+    box-shadow:inset 0 1px 0 rgba(255,200,150,.25), inset 0 0 0 1px rgba(0,0,0,.7), inset 0 0 24px rgba(0,0,0,.55), 0 4px 0 #0b0705, 0 10px 24px rgba(0,0,0,.55); }
+  .b .l { font-size:13px; letter-spacing:2.5px; color:#bfae8e; display:block; margin-bottom:6px; }
+  #fb { font-size:52px; --sf-w:40px; --sf-h:60px; --sf-gap:4px; --sf-ink:#ffd59a; }
+  .c { padding:10px 16px 12px; border-radius:6px; background:linear-gradient(180deg,#36383c,#1b1c1e 60%,#111213);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 2px #0a0a0b, 0 5px 0 #070707, 0 12px 26px rgba(0,0,0,.55); text-align:center; }
+  .c .l { display:block; font-size:12px; letter-spacing:4px; color:#ffb63d; margin-bottom:5px; }
+  #fc { font-size:96px; --sf-w:72px; --sf-h:104px; --sf-gap:6px; --sf-bg:#141414; --sf-bg-t:#222222; --sf-bg-b:#0e0e0e; --sf-ink:#fff6e2; --sf-nudge:.07em; }
+</style></head>
+<body>
+  <div class="row">
+    <div class="a">STROKE<div class="well"><div id="fa"></div></div></div>
+    <div class="b"><span class="l">STROKE</span><div class="well"><div id="fb"></div></div></div>
+    <div class="c"><span class="l">STROKE</span><div id="fc"></div></div>
+  </div>
+  <div class="cap"><span>A · walnut</span><span>B · scoreboard</span><span>C · iron &amp; oak</span></div>
+<script src="splitflap.js"></script>
+<script>
+  const { splitFlap, demo } = SplitFlap;
+  window.flaps = ['fa', 'fb', 'fc'].map((id) => splitFlap(document.getElementById(id), { tiles: 2 }));
+  demo(window.flaps);
+</script></body></html>

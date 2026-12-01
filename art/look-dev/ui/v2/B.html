@@ -1,0 +1,135 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>UI v2 B: Scoreboard post</title>
+<!-- Variant B "Scoreboard post": one compact charred-pine board, top left, carries hole, par and stroke as flap tiles,
+     like an old cricket/station board. Banner is a matching board with a flap countdown. ?help ?still ?n=K -->
+<style>
+  :root { --cream:#f3e7cc; --cream-dim:#bfae8e; --ember:#ff9a3c; --ink:#2b1c12; --paper:#efe3c6; --flag:#e4503a; --leaf:#2f7a2a;
+    --sign:Rockwell,"Rockwell Nova",Georgia,serif; --hand:Noteworthy,"Bradley Hand",cursive; --flapfont:"DIN Condensed","Avenir Next Condensed","Arial Narrow",Impact,sans-serif; }
+  * { box-sizing:border-box }
+  html,body { margin:0; width:1600px; height:900px; overflow:hidden; background:#000; }
+  .stage { position:relative; width:1600px; height:900px; background:url(bg-tee.png) center/cover; font-family:var(--sign); color:var(--cream); }
+  /* charred pine: near-black with a warm grain, square corners, a thin bevel and a burnt edge */
+  .plank { position:absolute; border-radius:4px; padding:10px 20px;
+    background:linear-gradient(180deg,rgba(255,200,150,.07),rgba(0,0,0,.25)), url(wood-charred.png) 0 0/512px 256px;
+    box-shadow:inset 0 1px 0 rgba(255,200,150,.25), inset 0 -2px 0 rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.7), inset 0 0 24px rgba(0,0,0,.55),
+      0 4px 0 #0b0705, 0 10px 24px rgba(0,0,0,.55);
+    text-shadow:0 2px 0 rgba(0,0,0,.7); white-space:nowrap; }
+  .bolt { position:absolute; width:10px; height:10px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#9b9285,#4a453e 60%,#1d1b18); box-shadow:0 1px 0 rgba(255,255,255,.12), 0 0 0 1px #000; }
+  .small { font-size:13px; letter-spacing:2.5px; text-transform:uppercase; color:var(--cream-dim); }
+
+  /* the scoreboard */
+  .score { left:30px; top:26px; width:404px; height:150px; padding:0; }
+  .score .row { position:absolute; left:22px; right:22px; display:flex; justify-content:space-between; }
+  .score .heads { top:14px; } .score .heads span { text-align:center; }
+  .score .tiles { top:36px; align-items:flex-start; }
+  .cell { display:flex; flex-direction:column; align-items:center; gap:0; }
+  .well { padding:6px; border-radius:4px; background:#070504; box-shadow:inset 0 3px 6px rgba(0,0,0,.9), 0 1px 0 rgba(255,200,150,.18); }
+  .flap { font-size:52px; --sf-w:40px; --sf-h:60px; --sf-gap:4px; }
+  .flap.stroke { --sf-ink:#ffd59a; }
+  .score .foot { position:absolute; left:22px; right:22px; bottom:10px; display:flex; justify-content:space-between; font-size:16px; color:var(--cream-dim); }
+  .score .foot b { color:var(--cream); font-weight:normal; }
+  .divider { position:absolute; top:12px; bottom:36px; width:2px; background:rgba(0,0,0,.6); box-shadow:1px 0 0 rgba(255,200,150,.1); }
+
+  .postv { position:absolute; width:16px; background:linear-gradient(90deg,#0d0806,#2a1a12,#0d0806); box-shadow:3px 4px 8px rgba(0,0,0,.4); }
+
+  /* banner: a long board, message painted on, seconds as flap tiles */
+  .banner { left:50%; top:16px; transform:translateX(-50%); height:64px; padding:0 14px 0 28px; display:flex; align-items:center; gap:18px; }
+  .banner .msg { font-size:28px; } .banner em { font-style:normal; color:var(--ember); }
+  .banner .flap { font-size:32px; --sf-w:25px; --sf-h:38px; --sf-gap:3px; }
+  .banner .s { font-size:18px; color:var(--cream-dim); margin-left:-10px; }
+
+  .pin { position:absolute; left:770px; top:96px; }
+  .pin .plank { position:relative; padding:3px 18px 3px 14px; font-size:22px; border-radius:3px 20px 20px 3px; }
+  .pin .stake { position:relative; left:26px; width:5px; height:20px; background:#140c08; }
+  .flagico { color:var(--flag) }
+
+  /* club: a slim bar, keys inline, H hint at the end */
+  .club { left:30px; bottom:30px; height:64px; padding:0 18px 0 22px; display:flex; align-items:center; gap:14px; }
+  .club .name { font-size:30px; font-weight:bold; min-width:112px; }
+  .key { width:34px; height:34px; border-radius:4px; background:#070504; box-shadow:inset 0 2px 4px rgba(0,0,0,.9); text-align:center; line-height:34px; padding-top:6px; font:bold 22px var(--flapfont); color:rgba(243,231,204,.45); }
+  .key.on { background:#1d1a18; color:#ffd59a; box-shadow:0 0 0 2px var(--ember), 0 0 12px rgba(255,154,60,.45); }
+  .sep { width:2px; height:34px; background:rgba(0,0,0,.6); box-shadow:1px 0 0 rgba(255,200,150,.1); }
+  .hkey { font-size:13px; color:var(--cream-dim); letter-spacing:1px; }
+  .hkey kbd { font:bold 13px var(--sign); background:rgba(243,231,204,.14); color:var(--cream); border:1px solid rgba(243,231,204,.35); border-radius:3px; padding:1px 6px; }
+
+  /* power: a charred ruler, painted metre ticks, ember fill */
+  .power { position:absolute; right:36px; bottom:34px; width:450px; height:52px; border-radius:4px;
+    background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,.15)), url(wood-charred.png) 0 40px/512px 256px;
+    box-shadow:inset 0 4px 8px rgba(0,0,0,.75), inset 0 0 0 1px #000, 0 4px 0 #0b0705, 0 10px 20px rgba(0,0,0,.5); }
+  .power .ticks { position:absolute; left:8px; right:8px; bottom:0; height:12px;
+    background:repeating-linear-gradient(90deg, rgba(243,231,204,.55) 0 2px, transparent 2px 10%); }
+  .power .fill { position:absolute; left:8px; top:8px; bottom:14px; width:58%; border-radius:2px; background:linear-gradient(180deg,#ffcf86,#ff8f2e 55%,#c9531a); box-shadow:inset 0 2px 0 rgba(255,255,255,.45), 0 0 18px rgba(255,140,50,.45); }
+  .power .tag { position:absolute; right:0; top:-48px; padding:3px 14px; font-size:20px; }
+  .power .hint { position:absolute; left:4px; top:-30px; font-size:16px; text-shadow:0 2px 4px rgba(0,0,0,.9); }
+
+  /* scorecard: paper held by a brass bulldog clip on a charred backing */
+  .board { position:absolute; right:28px; top:26px; padding:20px 14px 14px; }
+  .clip { position:absolute; left:50%; top:4px; width:62px; height:22px; margin-left:-31px; border-radius:4px 4px 8px 8px; z-index:2;
+    background:linear-gradient(180deg,#e9c77a,#a77c34); box-shadow:0 2px 3px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.5); }
+  .card { position:relative; width:262px; background:var(--paper); color:var(--ink); font-family:var(--hand); padding:14px 16px 8px; border-radius:2px; box-shadow:0 4px 10px rgba(0,0,0,.5);
+    background-image:repeating-linear-gradient(180deg,transparent 0 30px,rgba(80,120,160,.22) 30px 31px); background-position:0 44px; }
+  .card h3 { margin:0 0 4px; font:bold 18px var(--sign); display:flex; justify-content:space-between; }
+  .card table { width:100%; border-collapse:collapse; font-size:18px } .card td { height:30px; padding:0 3px }
+  .card td.n { text-align:center } .card td.p { text-align:right; color:var(--leaf); font-weight:bold }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; border:1px solid rgba(0,0,0,.35) }
+  .circ { display:inline-block; border:2px solid #c23c26; border-radius:50%; width:24px; height:24px; line-height:21px; text-align:center }
+  .you { font-size:12px; opacity:.6 }
+
+  /* help: a paper card pinned to a charred board */
+  .help-dim { position:absolute; inset:0; background:rgba(8,5,3,.62); display:none; }
+  .helpboard { left:50%; top:50%; transform:translate(-50%,-50%) rotate(-.6deg); width:700px; padding:30px 30px 26px; display:none; white-space:normal; }
+  .helpcard { position:relative; background:var(--paper); color:var(--ink); padding:22px 34px 18px; border-radius:2px; box-shadow:0 8px 18px rgba(0,0,0,.55); transform:rotate(1deg);
+    background-image:repeating-linear-gradient(180deg,transparent 0 36px,rgba(80,120,160,.2) 36px 37px); background-position:0 62px; }
+  .helpcard .pinhead { position:absolute; top:-10px; width:20px; height:20px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ff8a70,#b8321e); box-shadow:0 3px 4px rgba(0,0,0,.5) }
+  .helpcard h2 { margin:0 0 10px; font:bold 30px var(--sign); display:flex; justify-content:space-between; align-items:baseline; }
+  .helpcard h2 small { font:15px var(--hand); opacity:.7 }
+  .helpcard ul { list-style:none; margin:0; padding:0; font:21px/37px var(--hand); }
+  .helpcard kbd { font:bold 15px var(--sign); background:#2a1d14; color:var(--cream); border-radius:4px; padding:1px 7px; margin-right:2px; position:relative; top:-2px; }
+  .helpcard .foot { font:15px var(--hand); opacity:.65; text-align:right; margin-top:6px; }
+  .helpon .help-dim, .helpon .helpboard { display:block; } .helpon .banner, .helpon .power, .helpon .pin { display:none !important; }
+</style></head>
+<body><div class="stage" id="stage">
+  <div class="plank score">
+    <div class="bolt" style="left:8px;top:8px"></div><div class="bolt" style="right:8px;top:8px"></div><div class="bolt" style="left:8px;bottom:8px"></div><div class="bolt" style="right:8px;bottom:8px"></div>
+    <div class="row heads"><span class="small" style="width:52px">Hole</span><span class="small" style="width:52px">Par</span><span class="small" style="width:96px">Stroke</span></div>
+    <div class="divider" style="left:112px"></div><div class="divider" style="left:204px"></div>
+    <div class="row tiles"><div class="cell"><div class="well"><div class="flap" id="fh"></div></div></div>
+      <div class="cell"><div class="well"><div class="flap" id="fp"></div></div></div>
+      <div class="cell"><div class="well"><div class="flap stroke" id="fs"></div></div></div></div>
+    <div class="foot"><span><b>160 m</b> · Long hole</span><span>2 / 9</span></div>
+  </div>
+
+  <div class="plank banner"><span class="msg"><em>Mia</em> holed out!</span><div class="well"><div class="flap" id="fc"></div></div><span class="s">s to finish</span></div>
+  <div class="pin"><div class="plank"><span class="flagico">&#9873;</span> 160 m</div><div class="stake"></div></div>
+
+  <div class="plank club"><span class="small">Club</span><span class="name">Driver</span>
+    <div class="key">1</div><div class="key">2</div><div class="key on">3</div><div class="sep"></div><span class="hkey"><kbd>H</kbd> help</span></div>
+
+  <div class="power"><div class="hint">Pull back… release to hit</div><div class="ticks"></div><div class="fill"></div><div class="plank tag">&asymp; 128 m</div></div>
+
+  <div class="plank board"><div class="clip"></div><div class="card"><h3><span>Hole 2</span><span>pts</span></h3><table>
+    <tr><td><span class="dot" style="background:#e4503a"></span>Mia</td><td class="n"><span class="circ">3</span></td><td class="p">3</td></tr>
+    <tr><td><span class="dot" style="background:#3b82c4"></span>Golfer-687 <span class="you">you</span></td><td class="n">1</td><td class="p">0</td></tr>
+    <tr><td><span class="dot" style="background:#e8b23a"></span>Sam</td><td class="n">2</td><td class="p">0</td></tr></table></div></div>
+
+  <div class="help-dim"></div>
+  <div class="plank helpboard"><div class="bolt" style="left:10px;top:10px"></div><div class="bolt" style="right:10px;top:10px"></div><div class="bolt" style="left:10px;bottom:10px"></div><div class="bolt" style="right:10px;bottom:10px"></div>
+    <div class="helpcard"><div class="pinhead" style="left:30px"></div><div class="pinhead" style="right:30px"></div>
+      <h2><span>How to play</span><small><kbd>H</kbd> to close</small></h2>
+      <ul><li><kbd>Click</kbd> to look around with the mouse · <kbd>Esc</kbd> lets it go</li>
+        <li><kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump</li>
+        <li><kbd>E</kbd> next to your ball to step up and address it</li>
+        <li><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> putter, chipper, driver · scroll to zoom</li>
+        <li><b>Hold</b> the left button, <b>pull the mouse back</b>, let go to hit</li>
+        <li><kbd>V</kbd> fly over the hole · <kbd>R</kbd> restart</li></ul>
+      <div class="foot">you'll see this once ~ press H any time</div></div></div>
+</div>
+<script src="splitflap.js"></script>
+<script>
+  const { splitFlap, demo } = SplitFlap;
+  if (new URLSearchParams(location.search).has('help')) document.getElementById('stage').classList.add('helpon');
+  splitFlap(document.getElementById('fh'), { tiles: 1, value: 2 });
+  splitFlap(document.getElementById('fp'), { tiles: 1, value: 4 });
+  splitFlap(document.getElementById('fc'), { tiles: 2, value: 30 });
+  demo([splitFlap(document.getElementById('fs'), { tiles: 2 })]);
+</script></body></html>
