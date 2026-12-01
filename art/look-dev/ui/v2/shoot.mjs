@@ -13,7 +13,7 @@ const browser = await chromium.launch({ args: ['--use-angle=metal', '--ignore-gp
 
 // 1. stills
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-for (const [name, q] of [['A', 'still&n=2'], ['B', 'still&n=1'], ['C', 'still&n=2']]) {
+for (const [name, q] of [['A', 'still&n=2'], ['A2', 'still'], ['B', 'still&n=1'], ['C', 'still&n=2']]) {
   for (const help of [false, true]) {
     await page.goto(BASE + name + '.html?' + q + (help ? '&help' : ''));
     await page.waitForTimeout(400);
