@@ -1,0 +1,66 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Bug report board</title>
+<!-- Overview board for the bug-report design round (DESIGN.md decision 32). Every PNG here is made by shoot.mjs from mock.html. -->
+<style>
+  :root { --cream:#f6ead0; --dim:#cdbb98; --brass:#e2b45c; --ink:#2b1c12; --paper:#efe3c6;
+    --sign:Rockwell,"Rockwell Nova",Georgia,serif; --hand:Noteworthy,"Bradley Hand",cursive; }
+  * { box-sizing:border-box; }
+  body { margin:0; width:1600px; background:#1a120c; color:var(--cream); font-family:var(--sign); padding:36px 40px 50px; }
+  h1 { font-size:44px; margin:0; } .sub { color:var(--dim); font-size:17px; margin:6px 0 26px; }
+  h2 { font-size:26px; margin:34px 0 12px; color:var(--brass); border-bottom:1px solid rgba(226,180,92,.3); padding-bottom:6px; }
+  h2 small { font-size:15px; color:var(--dim); font-weight:normal; margin-left:10px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  figure { margin:0; } figure img { width:100%; display:block; border-radius:6px; box-shadow:0 8px 20px rgba(0,0,0,.5); }
+  figcaption { font-size:15px; color:var(--dim); margin-top:8px; line-height:1.4; } figcaption b { color:var(--cream); font-size:17px; }
+  .cards { display:grid; grid-template-columns:1fr 1fr 1fr; gap:26px 22px; margin-top:16px; }
+  .card { background:var(--paper); color:var(--ink); padding:18px 22px; border-radius:3px; box-shadow:0 8px 18px rgba(0,0,0,.5); position:relative; font-size:15.5px; line-height:1.5; }
+  .card::before { content:""; position:absolute; left:50%; top:-8px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ff8a70,#b8321e); }
+  .card h3 { margin:0 0 8px; font-size:20px; } .card ul { margin:0; padding-left:20px; } .card .h { font-family:var(--hand); font-size:18px; color:#1d3f7a; }
+  .card li { margin:2px 0; } .card code { font-size:13px; }
+</style></head><body>
+<h1>Bug reports · design round</h1>
+<div class="sub">Cozy Woods Golf · decision 32 · in the A2 trail-signs look · mock-ups only (the blue boxes are designer notes, not game UI)</div>
+
+<h2>1 · How you find it <small>F8 any time · a small pinned slip · one line on the H board · the lobby</small></h2>
+<div class="row">
+  <figure><img src="A-entry.png"><figcaption><b>A-entry</b> · play HUD: the “Report a bug F8” slip pinned under the scorecard; the H board gains one line (shown small here).</figcaption></figure>
+  <figure><img src="lobby-entry.png"><figcaption><b>lobby-entry</b> · the same slip in the party panel's header; F8 works in the lobby too.</figcaption></figure>
+</div>
+
+<h2>2 · Option A · pinned paper note <small>matches the scorecard: paper, red pin, handwriting</small></h2>
+<div class="row">
+  <figure><img src="A-note.png"><figcaption><b>A-note</b> · over a dimmed scene. Picture, one text box, optional kind, what gets sent, Cancel / Send.</figcaption></figure>
+  <figure><img src="A-error.png"><figcaption><b>A-error</b> · host can't be reached: a red slip pinned on, text kept, Send becomes Try again.</figcaption></figure>
+</div>
+<div class="row" style="margin-top:22px">
+  <figure><img src="A-thanks.png"><figcaption><b>A-thanks</b> · “Thanks! Report #12 saved” takes the slip's place for about 3 s, then fades.</figcaption></figure>
+  <figure><img src="A-note-720.png"><figcaption><b>A-note-720</b> · 1280×720 check: everything fits, nothing cut off (sizes follow the HUD's --tu scale).</figcaption></figure>
+</div>
+
+<h2>3 · Option B · wooden clipboard <small>walnut board, brass clip, the picture as a taped polaroid, a ledger-style form</small></h2>
+<div class="row">
+  <figure><img src="B-note.png"><figcaption><b>B-note</b> · Who / Where filled in, tick boxes for the kind. Same keys and same data as A.</figcaption></figure>
+  <figure><img src="B-thanks.png"><figcaption><b>B-thanks</b> · a small plank with a red FILED stamp under the scorecard, then it fades.</figcaption></figure>
+</div>
+
+<h2>4 · Bug inbox (optional, for the owner) <small>?island=reports, on the host Mac only</small></h2>
+<div class="row"><figure><img src="inbox.png"><figcaption><b>inbox</b> · every report as a pinned card; click one for the picture, the data and the last 30 s; tick or “Mark done”.</figcaption></figure>
+  <div class="card" style="align-self:start"><h3>What one report saves</h3><ul>
+      <li>the picture: the 3D view at the moment F8 was pressed (PNG; the signs are DOM, so their numbers go in the data)</li>
+      <li>the text, and the kind if one was picked</li>
+      <li>where: lobby or hole N, par, stroke, club; golfer and ball position; ball state (resting or rolling, speed, surface)</li>
+      <li>the last ~30 s of game events (hits, collisions, holes, joins) and any errors or warnings</li>
+      <li>browser, OS, screen size and pixel ratio, fps, lag (ping, fake lag on or off)</li>
+      <li>player name and colour, party and players, game version, time</li>
+      <li>saved as <code>bug-reports/0012-golfer-687/</code> (report.json + shot.png) on the host Mac; nothing leaves it</li></ul></div></div>
+
+<h2>Decisions for you</h2>
+<div class="cards">
+  <div class="card"><h3>A or B?</h3><span class="h">Recommended: A, the pinned note. Same paper as the scorecard, smaller and calmer. B is more of a “moment” but bigger and busier.</span></div>
+  <div class="card"><h3>Kind (categories)?</h3><span class="h">Recommended: yes, optional, one tap. It sorts the inbox; never required.</span></div>
+  <div class="card"><h3>Bug inbox page?</h3><span class="h">Recommended: yes. One page, host only, and it beats opening JSON files in Finder.</span></div>
+  <div class="card"><h3>Players see their own past reports?</h3><span class="h">Recommended: no, for now. The thank-you slip with the report number is enough.</span></div>
+  <div class="card"><h3>F8 in the lobby?</h3><span class="h">Recommended: yes. Lobby bugs (joining, Ready, the locker) happen too, and it's the same note.</span></div>
+  <div class="card"><h3>Mac F-keys</h3><span class="h">On a Mac laptop F8 is play/pause unless fn is held. Keep F8 plus the clickable slip, and write “fn F8 on a Mac” on the H board?</span></div>
+</div>
+</body></html>
