@@ -22,14 +22,14 @@
   .small { font-size:14px; letter-spacing:2.5px; text-transform:uppercase; color:var(--cream-dim); }
 
   .hole { left:34px; top:28px; width:292px; height:112px; padding:0; }
-  .hole .num { position:absolute; left:26px; top:2px; font-size:80px; font-weight:bold; line-height:104px; }
+  .hole .num { position:absolute; left:26px; top:20px; /* ink centred top-to-bottom on the plank (owner) */ font-size:80px; font-weight:bold; line-height:104px; }
   .hole .meta { position:absolute; left:110px; top:20px; line-height:1.22 }
   .hole .meta b { font-size:30px; display:block }
   /* stroke: the guide's rounded plank, number in a round sunken wooden badge; hung on the two posts under the hole sign */
   .stroke { left:34px; top:178px; width:292px; height:92px; padding:0 14px 0 36px; border-radius:46px; display:flex; align-items:center; justify-content:space-between; }
   .stroke.nails::after { display:none }
-  .stroke .lbl { font-size:32px; font-weight:bold; letter-spacing:1px; }
-  .badge { width:70px; height:70px; border-radius:50%; text-align:center; line-height:70px; font-size:40px; font-weight:bold;
+  .stroke .lbl { font-size:32px; font-weight:bold; letter-spacing:1px; position:relative; top:6px; /* ink centred on the plank (owner) */ }
+  .badge { width:70px; height:70px; border-radius:50%; text-align:center; line-height:86px; font-size:40px; /* digit ink centred in the circle (owner) */ font-weight:bold;
     background:radial-gradient(circle at 50% 40%,rgba(0,0,0,.15),rgba(0,0,0,.45)), url(wood-walnut-mid.png) 40px 90px/512px 256px;
     box-shadow:inset 0 4px 8px rgba(0,0,0,.65), inset 0 -1px 0 rgba(255,214,160,.15), 0 0 0 3px rgba(30,16,8,.55), 0 1px 0 4px rgba(255,214,160,.12); }
 
