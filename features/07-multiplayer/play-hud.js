@@ -46,16 +46,17 @@ export function mountPlayHud(app, S, { backToLobby }) {
     <div id="mp-tags"></div>
     <div class="tr-plank nails tr-prompt" id="mp-prompt"></div>
     ${powerRod({ rod: 'mp-power', hint: 'mp-hint', fill: 'mp-fill', tag: 'mp-est', label: 'mp-label' })}
-    <div class="tr-plank tr-capture" id="mp-capture"><b>Click to play</b><small>the mouse looks around · Esc frees the cursor</small></div>
+    <div class="tr-plank tr-capture" id="mp-capture"><b>Click to play</b><small>the mouse looks around · Esc for settings</small></div>
     <div class="mp-board" id="mp-board"><div class="tr-card" id="mp-board-box"></div></div>
     <div class="tr-plank nails mp-wait" id="mp-wait">Joining the game…</div>
     ${helpBoard('mp-help', [
-      [kbd('Click'), `capture the mouse to look around · ${kbd('Esc')} frees it`],
+      [kbd('Click'), 'capture the mouse to look around'],
       [kbd('W', 'A', 'S', 'D'), `walk · ${kbd('Shift')} run · ${kbd('Space')} jump`],
       [kbd('E'), 'by your ball: address it (the right club is picked)'],
       [kbd('1', '2', '3'), 'putter, chipper, driver · scroll zooms'],
       [kbd('Hold'), 'left button, pull the mouse back, release to hit'],
-      [kbd('V', 'Tab'), 'fly over the hole · hold Tab for the scoreboard']])}`);
+      [kbd('V', 'Tab'), 'fly over the hole · hold Tab for the scoreboard'],
+      [kbd('Esc'), 'settings &amp; report a bug']])}`); // B1: the Esc menu
   const $ = (id) => document.getElementById(id);
   const el = {
     hole: $('mp-hole'), holeOf: $('mp-holeof'), par: $('mp-par'), len: $('mp-len'), strokes: $('mp-strokes-n'),

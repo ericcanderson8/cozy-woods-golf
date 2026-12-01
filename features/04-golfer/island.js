@@ -14,6 +14,9 @@ import { buildGolfer } from './golfer-view.js';
 import { createGolferCamera, createMouseLook } from './golfer-camera.js';
 import { useTrail, esc, holeSign, strokeSign, banner, pinSign, powerRod, helpBoard, helpToggle, kbd, inkSigns, refreshInk, flagTop, estTag, rodWidth } from '../../core/ui/trail.js';
 import { createGolferClubs, LONG_HOLE_URL } from '../05b-golfer-with-clubs/golfer-clubs.js';
+import { mountMenu } from '../../core/ui/menu.js';
+import { trackLog, logEvent } from '../../core/ui/eventlog.js';
+import { golfInfo } from '../B1-bug-reports/report-info.js';
 
 export const HOLE_URL = '/features/04-golfer/golfer-hole.json';
 export const HOLE_URLS = [HOLE_URL, LONG_HOLE_URL]; // N cycles through these
@@ -117,15 +120,16 @@ export default async function mount(app) {
     <div class="gf-marker" id="gf-you"><div class="tr-plank tag">You</div><div class="pin"></div></div>
     <div class="tr-plank nails tr-prompt" id="gf-prompt"></div>
     ${powerRod({ rod: 'gf-power', hint: 'gf-hint', fill: 'gf-fill', cap: 'gf-cap', tag: 'gf-est', label: 'gf-label' })}
-    <div class="tr-plank tr-capture" id="gf-capture"><b>Click to play</b><small>the mouse looks around · Esc frees the cursor</small></div>
+    <div class="tr-plank tr-capture" id="gf-capture"><b>Click to play</b><small>the mouse looks around · Esc for settings</small></div>
     <div class="gf-card" id="gf-card"><div class="tr-card" id="gf-card-box"></div></div>
     ${helpBoard('gf-help', [
-      [kbd('Click'), `capture the mouse to look around · ${kbd('Esc')} frees it`],
+      [kbd('Click'), 'capture the mouse to look around'],
       [kbd('W', 'A', 'S', 'D'), `walk · ${kbd('Shift')} run · ${kbd('Space')} jump`],
       [kbd('E'), 'by your ball: address it (the right club is picked)'],
       [kbd('1', '2', '3'), 'putter, chipper, driver · scroll zooms'],
       [kbd('Hold'), 'left button, pull the mouse back, release to hit'],
-      [kbd('V', 'R', 'N'), 'fly over the hole · restart · next hole']])}`;
+      [kbd('V', 'R', 'N'), 'fly over the hole · restart · next hole'],
+      [kbd('Esc'), 'settings &amp; report a bug']])}`; // B1: the Esc menu
   const $ = (id) => document.getElementById(id);
   const el = {
     hole: $('gf-hole'), holeNo: $('gf-holeno'), len: $('gf-len'), strokes: $('gf-strokes'), dist: $('gf-dist'), pin: $('gf-pin'),
@@ -154,6 +158,10 @@ export default async function mount(app) {
   const copyGolfer = (v) => v.set(golfer.position.x, golfer.position.y, golfer.position.z);
   const syncAll = () => { copyBall(bPrev); copyBall(bCur); bRender.copy(bCur); copyGolfer(gPrev); copyGolfer(gCur); gRender.copy(gCur); };
   let acc = 0;
+
+  // B1: the Esc settings menu + bug reports (the island's log feeds the report's last 30 s)
+  trackLog(log); { const t = toast; toast = (...a) => { logEvent('message', `${a[0]}${a[1] ? ' · ' + a[1] : ''}`); return t(...a); }; }
+  mountMenu(app, { page: 'golfer', help, info: () => golfInfo({ hole, holeNo: holeIndex + 1, flow, golfer, club: gc.current && gc.current.id, ball: bRender, golferPos: gRender }) });
 
   // build (or switch to) hole i: its flow, scene, golfer and clubs
   function loadHole(i) {

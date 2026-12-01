@@ -18,6 +18,9 @@ import { createGolferCamera, createMouseLook } from '../04-golfer/golfer-camera.
 import { createGolferClubs } from '../05b-golfer-with-clubs/golfer-clubs.js';
 import { COURSE, holeForSlot, startSpot, yawToCup } from './rules.js';
 import { mountPlayHud } from './play-hud.js';
+import { mountMenu } from '../../core/ui/menu.js';
+import { trackLog, logEvent } from '../../core/ui/eventlog.js';
+import { golfInfo } from '../B1-bug-reports/report-info.js';
 
 export const PULL_PX = 260;   // pulling the mouse back this many pixels = full power (as on the golfer island)
 export const INTERP_MS = 150; // others are drawn this far behind the server clock
@@ -92,12 +95,15 @@ export default async function mount(app) {
   ring.rotation.x = -Math.PI / 2; ring.renderOrder = 5;
   scene.add(aimLine, ring);
 
-  const hud = mountPlayHud(app, S, {
-    backToLobby() {
-      try { if (S.partyId) sessionStorage.setItem('golf.partyId', S.partyId); } catch { /* blocked */ }
-      location.href = location.pathname + '?island=party&t=' + encodeURIComponent(net.token);
-    },
-  });
+  const backToLobby = () => {
+    try { if (S.partyId) sessionStorage.setItem('golf.partyId', S.partyId); } catch { /* blocked */ }
+    location.href = location.pathname + '?island=party&t=' + encodeURIComponent(net.token);
+  };
+  const hud = mountPlayHud(app, S, { backToLobby });
+  // B1: the Esc settings menu + bug reports; S.log and the banner messages feed the report's last 30 s
+  trackLog(S.log); { const t = hud.toast; hud.toast = (...a) => { logEvent('message', `${a[0]}${a[1] ? ' · ' + a[1] : ''}`); return t(...a); }; }
+  mountMenu(app, { page: 'play', help: hud.help, net, backToLobby,
+    info: () => golfInfo({ hole, holeNo: S.holeIndex + 1, flow, golfer, club: gc.current && gc.current.id, strokes: S.serverStrokes + (S.shotId > S.serverShotId ? 1 : 0), ball: bRender, golferPos: gRender, players: [...S.players.values()].map((p) => ({ name: p.name, color: p.color, strokes: p.strokes, away: p.away })) }) });
 
   // ---- players
   function player(id) {

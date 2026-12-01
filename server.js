@@ -8,6 +8,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { createGameHost } from './features/07-multiplayer/game-server.js';
+import { handleBugReports } from './features/B1-bug-reports/server-routes.js'; // B1: /api/bug-report(s)
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 function arg(name, def) {
@@ -44,6 +45,7 @@ function resolveFile(urlPath) {
 }
 
 const server = http.createServer((req, res) => {
+  if (handleBugReports(req, res, ROOT)) return; // B1: bug reports, saved in bug-reports/ on this Mac
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   if (req.url === '/favicon.ico') { res.writeHead(204); return res.end(); }
   const file = resolveFile(req.url);

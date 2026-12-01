@@ -64,5 +64,6 @@ export default function mount(app) {
     },
   });
   syncFigures();
+  import('../../core/ui/menu.js').then((m) => m.mountMenu(app, { page: 'lobby', net })); // B1: Esc settings menu + bug reports
   app.expose('party', { net, state: net.state, ui, figures });
 }

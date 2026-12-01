@@ -8,5 +8,6 @@ export const ISLANDS = {
   clubs: '/features/05-clubs/island.js',
   party: '/features/07a-party-lobby/island.js',
   play: '/features/07-multiplayer/island.js',
+  reports: '/features/B1-bug-reports/inbox/island.js', // B1: the host's bug inbox
 };
 export const DEFAULT_ISLAND = 'party'; // the plain address opens the real game (the lobby); test islands stay at ?island=...
