@@ -49,6 +49,7 @@ Every overarching decision is recorded here. The owner decides these; agents don
 | 29 | Stance distance | The ball-to-feet distance at address is **per character and club**, matching each character's swing pose, so the model doesn't shift when you step up. Physics change, done with the multiplayer + art merge so it syncs | 2026-11-30 |
 | 30 | Zoom (revises 5 and 10) | The **mouse wheel zooms** the camera (2.5–14 m, remembered between games); clubs switch with **1/2/3 only**. Default camera closer: 4 m behind the golfer (was 5.4) | 2026-11-30 |
 | 31 | Making holes | Larger courses later. Holes will come from **hole recipes** (tee, cup, par, fairway path and width, bunkers, ponds, green, hills) that a generator turns into terrain, scenery and art; a top-down editor may follow. Courses stay **hand-designed**: no random holes for now (the recipe format leaves room for them later). Planned as a feature after A2. | 2026-12-01 |
+| 32 | Bug reports | Friends report bugs in the game: **F8** (or a small Report sign) opens a paper note for a sentence; it saves a screenshot, hole / position / ball / club / strokes, the last ~30 s of game events and errors, browser, screen and lag, and the player name to `bug-reports/` on the host Mac (nothing leaves it). Claude turns each report into a backlog item, a fix and a regression check. **Next feature after A2, before the hole builder (31).** | 2026-12-01 |
 
 ### Still to decide (owner)
 - Working title.
