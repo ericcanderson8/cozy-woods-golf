@@ -527,8 +527,10 @@ if (!SKIP_BROWSER) {
       const p2 = await S();
       await page.mouse.wheel(0, -100); await page.waitForTimeout(250);
       const sw2 = await S();
+      // decision 30: the wheel only zooms, so scrolling mid-pull keeps the pull and the club; right-click cancels it
+      await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' }); await page.waitForTimeout(150);
       await page.mouse.up(); await page.waitForTimeout(300);
-      check('step', p2.power > 0.1 && sw2.power === 0 && !sw2.pulling && sw2.club === 'chipper' && (await S()).strokes === 0, `scrolling mid-pull also cancels: power ${f2(p2.power)} -> ${sw2.power}, club driver -> ${sw2.club}, no stroke`);
+      check('step', p2.power > 0.1 && sw2.pulling && sw2.power > 0.1 && sw2.club === 'driver' && (await S()).strokes === 0, `scrolling mid-pull zooms only: power ${f2(p2.power)} -> ${f2(sw2.power)}, still pulling ${sw2.pulling}, club ${sw2.club}; right-click then cancels, no stroke`);
       await moveRel(0, -60, 4);
       await page.keyboard.press('e'); await page.waitForTimeout(300);
     }

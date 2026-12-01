@@ -1,6 +1,6 @@
 // Flat regression runner (owner decision 2026-11-30: test smarter, not more).
 // Runs each approved feature's own test ONCE, with --skip-old so tests never re-run older tests inside
-// themselves, one after another against one fresh server, drawing on the GPU (set GOLF_SWIFT=1 to force software).
+// themselves, one after another, each against its own fresh server, drawing on the GPU (set GOLF_SWIFT=1 to force software).
 //
 // Usage (from the game folder, a feature worktree works too):
 //   node playtest/regress.mjs [port]                   every "✅ approved" / "🔀 merged" feature in FEATURES.md
@@ -28,8 +28,9 @@ if (!ids) {
 const order = (id) => { const m = /^(\d+)([a-z]?)$/.exec(id); return m ? Number(m[1]) * 10 + (m[2] ? m[2].charCodeAt(0) - 96 : 0) : 1e6; };
 ids.sort((a, b) => order(a) - order(b));
 
-const server = spawn('node', ['server.js', '--port', String(port)], { cwd: ROOT, stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 2000));
+// a fresh server per test: multiplayer tests leave parties and games behind that the next test would see
+let server = null;
+const freshServer = async () => { if (server) { server.kill(); await new Promise((r) => setTimeout(r, 500)); } server = spawn('node', ['server.js', '--port', String(port)], { cwd: ROOT, stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 2000)); };
 const IGNORE = /skipped \(--skip-old\)|still pass|earlier features' tests|\(backlog/i;
 const results = [];
 const t0 = Date.now();
@@ -37,6 +38,7 @@ try {
   for (const id of ids) {
     const f = folderOf(id);
     if (!f) { results.push({ id, ok: false, fails: ['no test.mjs found'] }); continue; }
+    await freshServer();
     const s = Date.now();
     const r = spawnSync('node', [path.join('features', f, 'test.mjs'), String(port), '--skip-old'], { cwd: ROOT, encoding: 'utf8', timeout: 20 * 60e3 });
     const out = (r.stdout || '') + (r.stderr || '');
@@ -46,7 +48,7 @@ try {
     const last = results[results.length - 1];
     console.log(`${last.ok ? 'PASS' : 'FAIL'}  ${f} (${last.secs} s)${last.ok ? '' : '\n      ' + last.fails.slice(0, 6).join('\n      ')}`);
   }
-} finally { server.kill(); }
+} finally { if (server) server.kill(); }
 const bad = results.filter((r) => !r.ok);
 console.log(`\nRegression: ${results.length - bad.length}/${results.length} feature tests passed in ${Math.round((Date.now() - t0) / 60e3)} min${bad.length ? ' — failing: ' + bad.map((r) => r.id).join(', ') : ''}`);
 process.exit(bad.length ? 1 : 0);

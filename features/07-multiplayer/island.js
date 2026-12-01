@@ -31,11 +31,10 @@ async function fetchHole(url) {
 }
 const wrapA = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
-/** buildGolfer in a player's colour: the art pass (A1) keeps buildGolfer's API; use its colour option if it has
- *  one, else tint the body materials here. */
-function golferIn(color) {
-  const mesh = GolferView.buildGolfer({ color });
-  if (typeof mesh.userData.setColor === 'function') { mesh.userData.setColor(color); return mesh; }
+/** buildGolfer as a player's chosen character (A1) in their colour; the greybox (?art=0) is tinted by hand. */
+function golferIn(color, character) {
+  const mesh = GolferView.buildGolfer(undefined, { character, color });
+  if (mesh.userData.setCharacter) return mesh;
   const body = GolferView.GOLFER_COLORS ? GolferView.GOLFER_COLORS.body : null;
   mesh.traverse((o) => {
     if (!o.isMesh || !o.material || !o.material.color) return;
@@ -110,14 +109,14 @@ export default async function mount(app) {
   }
   function setInfo(i) {
     const p = player(i.id);
-    const recolor = p.color !== i.color;
+    const recolor = p.color !== i.color || p.character !== i.character;
     Object.assign(p, { name: i.name, color: i.color || '#888888', character: i.character, slot: i.slot ?? p.slot });
     if (i.away !== undefined) { p.away = i.away; p.awayUntil = i.awayUntil || 0; }
     if (!p.ball || recolor) {
       if (p.ball) scene.remove(p.ball);
       if (p.golfer) scene.remove(p.golfer);
       p.ball = ballIn(p.color); scene.add(p.ball);
-      p.golfer = golferIn(p.color); scene.add(p.golfer);
+      p.golfer = golferIn(p.color, p.character); scene.add(p.golfer);
       hud.tagFor(p);
     }
   }
@@ -200,7 +199,7 @@ export default async function mount(app) {
     for (const g of m.golfers) {
       if (g.id === S.me) continue;
       const p = player(g.id);
-      p.bufG.push({ t: m.st, x: g.p[0], y: g.p[1], z: g.p[2], f: g.f, st: g.st, sp: g.sp, gr: g.gr, sa: g.sa });
+      p.bufG.push({ t: m.st, x: g.p[0], y: g.p[1], z: g.p[2], f: g.f, st: g.st, sp: g.sp, gr: g.gr, sa: g.sa, cl: g.cl });
       if (p.bufG.length > 40) p.bufG.shift();
     }
   });
@@ -323,7 +322,7 @@ export default async function mount(app) {
   setInterval(() => {
     if (!document.hidden || !S.me || !flow) return;
     const g = golfer;
-    net.sendServer('g_golfer', { p: [g.position.x, g.position.y, g.position.z], f: g.facing, st: g.state, sp: g.speed, gr: g.grounded, sa: g.swing ? g.swing.angle : 0 });
+    net.sendServer('g_golfer', { p: [g.position.x, g.position.y, g.position.z], f: g.facing, st: g.state, sp: g.speed, gr: g.grounded, sa: g.swing ? g.swing.angle : 0, cl: gc.current && gc.current.id });
   }, 1000);
 
   // ---- others: drawn INTERP_MS behind the server clock
@@ -354,6 +353,7 @@ export default async function mount(app) {
         const g = p.g;
         g.facing = a.f + wrapA(b.f - a.f) * k; g.state = k < 0.5 ? a.st : b.st; g.speed = lerp(a.sp, b.sp, k); g.grounded = b.gr;
         g.swing = { angle: lerp(a.sa, b.sa, k) };
+        if (b.cl) p.golfer.userData.club = b.cl;
         // golfers don't block each other yet (feature 08): one standing right in front of your camera is hidden
         p.golfer.visible = pos.distanceTo(camera.position) > 1.8;
         p.golfer.userData.update(g, pos, dt);
@@ -408,6 +408,7 @@ export default async function mount(app) {
       me.ball.position.set(bRender.x + offset.x, bRender.y + offset.y - sink - (flow.overCup ? flow.drop : 0), bRender.z + offset.z);
       me.ball.visible = S.serverStatus === 'playing' && flow.status === 'playing';
       me.golfer.visible = true;
+      if (gc.current) me.golfer.userData.club = gc.current.id; // A1: the character holds the picked club
       me.golfer.userData.update(golfer, gRender, dt);
       me.golferPos = gRender;
     }
@@ -418,7 +419,7 @@ export default async function mount(app) {
     if (sendT >= 0.05 && S.me) {
       sendT = 0;
       const g = golfer;
-      net.sendServer('g_golfer', { p: [g.position.x, g.position.y, g.position.z], f: g.facing, st: g.state, sp: g.speed, gr: g.grounded, sa: g.swing ? g.swing.angle : 0 });
+      net.sendServer('g_golfer', { p: [g.position.x, g.position.y, g.position.z], f: g.facing, st: g.state, sp: g.speed, gr: g.grounded, sa: g.swing ? g.swing.angle : 0, cl: gc.current && gc.current.id });
     }
 
     // aim line, address ring, club preview, trail
@@ -464,7 +465,7 @@ export default async function mount(app) {
     get offset() { return offset.length(); },
     /** every ball as this screen draws it: id -> {x,y,z,visible} */
     balls() { const o = {}; for (const p of S.players.values()) if (p.ball) o[p.id] = { x: p.ball.position.x, y: p.ball.position.y, z: p.ball.position.z, visible: p.ball.visible, stat: p.stat, strokes: p.strokes }; return o; },
-    golfers() { const o = {}; for (const p of S.players.values()) if (p.golfer) o[p.id] = { x: p.golfer.position.x, y: p.golfer.position.y, z: p.golfer.position.z, visible: p.golfer.visible, state: p.id === S.me ? golfer.state : p.g.state, color: p.color, name: p.name, away: p.away }; return o; },
+    golfers() { const o = {}; for (const p of S.players.values()) if (p.golfer) { const gp = p.golferPos || p.golfer.position; o[p.id] = { x: gp.x, y: gp.y, z: gp.z, visible: p.golfer.visible, state: p.id === S.me ? golfer.state : p.g.state, color: p.color, name: p.name, away: p.away, character: p.golfer.userData.characterId || null, club: p.golfer.userData.club || null }; } return o; },
     myBall: () => ({ ...flow.ball.position, atRest: flow.ball.atRest }),
     canAddress: () => canAddressNow(),
     ballScreen: () => screenOf(bRender),

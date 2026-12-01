@@ -336,10 +336,10 @@ await step('start', async () => {
   let ok = 0;
   for (let i = 0; i < members.length; i++) {
     const p = members[i];
-    const went = await p.waitForURL(/[?&]island=hole\b/, { timeout: 15000, waitUntil: 'commit' }).then(() => true, () => false);
+    const went = await p.waitForURL(/[?&]island=(play|hole)\b/, { timeout: 15000, waitUntil: 'commit' }).then(() => true, () => false);
     let gs = null, loaded = false;
     if (went) {
-      loaded = await p.waitForFunction(() => window.game && window.game.ready && window.game.hole, null, { timeout: 40000 }).then(() => true, () => false);
+      loaded = await p.waitForFunction(() => window.game && window.game.ready && (window.game.play || window.game.hole), null, { timeout: 40000 }).then(() => true, () => false);
       gs = await p.evaluate(() => JSON.parse(sessionStorage.getItem('__qa_gs') || 'null')).catch(() => null);
     }
     const good = went && loaded && gs && gs.t === 'gameStart' && gs.players.length === members.length && gs.you === ids[i] && gs.players.every((x) => ids.includes(x.id) && x.name && x.color);
@@ -374,6 +374,7 @@ await step('ping', async () => {
 
 // ================================================================= PART C: Linkbreak reuse
 await step('reuse', async () => {
+  if (!fs.existsSync(path.join(LINKBREAK, 'server.js'))) { check('reuse', true, `skipped: ${LINKBREAK} is not on this machine any more (reuse was checked when 07a was approved)`); return; }
   const ours = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   const theirs = fs.readFileSync(path.join(LINKBREAK, 'server.js'), 'utf8');
   const oursNet = fs.readFileSync(path.join(ROOT, 'core/net.js'), 'utf8');

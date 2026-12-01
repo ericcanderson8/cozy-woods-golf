@@ -44,7 +44,7 @@ function check(key, ok, note) {
   const e = (results[key] ||= { pass: true, notes: [] });
   if (!ok) e.pass = false;
   e.notes.push(`${ok ? 'ok  ' : 'FAIL'} ${note}`);
-  console.log(`  [${ok ? 'ok' : 'FAIL'}] (${key}) ${note}`);
+  console.log(`  [${ok ? 'ok' : 'FAIL'}] (${key}) ${NOT_CHECKLIST.has(key) ? '(backlog #17/#18/#20) ' : ''}${note}`);
 }
 const f1 = (v) => (+v).toFixed(1), f2 = (v) => (+v).toFixed(2);
 

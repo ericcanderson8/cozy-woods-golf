@@ -59,7 +59,7 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
     // every golfer exists from the start of the hole, standing behind their ball facing the cup, so other players
     // see them even before their own screen sends a position (a background browser tab sends none: owner, 2026-11-30)
     { const b = p.flow.ball.position, c = p.flow.cup || b, dx = c.x - b.x, dz = c.z - b.z, L = Math.hypot(dx, dz) || 1;
-      p.golfer = { p: [r3(b.x - dx / L * 1.2), r3(b.y), r3(b.z - dz / L * 1.2)], f: r3(Math.atan2(-dx, -dz)), st: 'walking', sp: 0, gr: true, sa: 0 }; }
+      p.golfer = { p: [r3(b.x - dx / L * 1.2), r3(b.y), r3(b.z - dz / L * 1.2)], f: r3(Math.atan2(-dx, -dz)), st: 'walking', sp: 0, gr: true, sa: 0, def: true }; }
     p.flow.on('outOfBounds', (e) => event(game, { type: 'oob', id: p.id, cause: e.cause, strokes: e.strokes }));
     p.flow.on('sunk', (e) => {
       game.finishers.push({ id: p.id, strokes: e.strokes });
@@ -141,7 +141,7 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
         // the golfer must be standing by the ball (where the server has the ball, not where the client says)
         const b = p.flow.ball.position, reach = GOLFER_TUNING.addressReach + 1.5;
         if (!fin(msg.gx) || !fin(msg.gz) || Math.hypot(msg.gx - b.x, msg.gz - b.z) > reach) return reject('far'), true;
-        if (p.golfer && Math.hypot(p.golfer.p[0] - b.x, p.golfer.p[2] - b.z) > reach + 8) return reject('far'), true;
+        if (p.golfer && !p.golfer.def && Math.hypot(p.golfer.p[0] - b.x, p.golfer.p[2] - b.z) > reach + 8) return reject('far'), true;
         if (!p.clubs.shoot({ x: d.x, z: d.z }, msg.power, club)) return reject('bad'), true;
         p.shotId = msg.shotId; p.seq = 0;
         event(game, { type: 'shot', id: p.id, shotId: p.shotId, club: club.id, strokes: p.flow.strokes });
@@ -151,7 +151,7 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
         const f = findByConn(c); if (!f) return true;
         const { p } = f, a = msg.p;
         if (!Array.isArray(a) || a.length !== 3 || !a.every(fin)) return true;
-        p.golfer = { p: a.map(r3), f: fin(msg.f) ? r3(msg.f) : 0, st: String(msg.st || 'walking').slice(0, 16), sp: fin(msg.sp) ? r3(msg.sp) : 0, gr: !!msg.gr, sa: fin(msg.sa) ? r3(msg.sa) : 0 };
+        p.golfer = { p: a.map(r3), f: fin(msg.f) ? r3(msg.f) : 0, st: String(msg.st || 'walking').slice(0, 16), sp: fin(msg.sp) ? r3(msg.sp) : 0, gr: !!msg.gr, sa: fin(msg.sa) ? r3(msg.sa) : 0, cl: ['putter', 'chipper', 'driver'].includes(msg.cl) ? msg.cl : undefined };
         p.golferAt = now();
         return true;
       }

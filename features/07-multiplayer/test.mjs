@@ -403,6 +403,10 @@ if (!has('--skip-browser')) {
     check('start', charKnown, `each player's chosen character reaches the game (${chosen.map((c) => `${c.name}: ${c.character}`).join(', ')})`);
     check('start', shown.every((r) => r.every(Boolean)) || new Set(modelDiffers).size > 1,
       `chosen character visible on the play screen: name/portrait shown per tab ${JSON.stringify(shown)}, golfer models differ by character: ${new Set(modelDiffers).size > 1} (vertex counts ${modelDiffers.join('/')})`);
+    // owner 2026-11-30: "I saw the other ball, not the other characters" -> every tab draws every player as the character they picked
+    const drawn = await Promise.all(tabs.map((p) => p.waitForFunction((n) => { const g = window.game.play; const v = [...g.S.players.values()]; return v.length === n && v.every((q) => q.golfer && q.golfer.userData.character) ? v.map((q) => [q.name, q.golfer.userData.characterId]) : false; }, 3, { timeout: 20000 }).then((h) => h.jsonValue(), () => null)));
+    const drawnOk = drawn.every((d) => d && d.every(([n, c]) => c === chosen[NAMES.indexOf(n)].character));
+    check('start', drawnOk, `every tab draws every player as their chosen character model: ${JSON.stringify(drawn)}`);
     for (let i = 0; i < 3; i++) await shot(tabs[i], `02-tee-${'ABC'[i]}`);
     const lagNow = s.map((x) => x.fakeLag);
     check('same', lagNow[0] === 0 && lagNow[1] === 50 && lagNow[2] === 150, `fake lag per tab, each way: ${lagNow.join(' / ')} ms (round trips ${s.map((x) => x.rtt).join(' / ')} ms)`);
