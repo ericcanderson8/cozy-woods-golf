@@ -1,8 +1,12 @@
-// Feature A2 QA test: trail-signs UI (core/ui/trail.js) on the golfer island, the party lobby and the play page.
+// Feature A2 QA test: trail-signs UI (core/ui/trail.js) on the golfer island, the party lobby and the play page,
+// to the owner-approved v2 design A2 (art/look-dev/ui/v2/A2.html): walnut signs, the stroke sign with a round badge on
+// two posts, "How to play" shown once at the start (H toggles), a bare pinned scorecard, a free-standing banner, an
+// arrow-shaped pin sign floating on the flag, and the hole number / STROKE / badge digit centred by their measured ink.
 // Real mouse + keyboard in headless Chromium on the GPU (GOLF_SWIFT=1 forces software). No debug teleports, no faked
 // phases: the timer banner, the end-of-hole card and the final board come from a real match (3 browser tabs + 5 bots).
 // Usage: node features/A2-ui-trail-signs/test.mjs <port> [--skip-old]
 //   (this test never runs older features' tests; playtest/regress.mjs does that). Screenshots: playtest/shots/qa-A2-*.png
+//   and the owner's set playtest/shots/a2v2-*.png
 import path from 'node:path';
 import fs from 'node:fs';
 import { createBot } from '../07-multiplayer/tools/bot.mjs';
@@ -37,7 +41,7 @@ async function tab(name, url, w, h, { fallback = false } = {}) {
 // and the golfer's screen box (a 0.6 x 0.6 x 1.9 m box around the golfer's feet, all 8 corners projected).
 const measure = (page, which) => page.evaluate((which) => {
   const SEL = ['.tr-hole', '.tr-stroke', '.tr-banner-wrap .tr-banner', '#mp-mini', '.tr-club', '.tr-power', '.tr-power .tag .tr-plank', '.tr-power .hint',
-    '.tr-prompt', '.tr-help', '#gc-side', '.gf-surf', '.mp-board.end .tr-card', '.tr-marker', '.gf-marker .tag'];
+    '.tr-prompt', '#gc-side', '.gf-surf', '.mp-board.end .tr-card', '.tr-marker', '.gf-marker .tag'];
   const shown = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) < 0.05) return false; } return true; };
   const boxes = [];
   for (const s of SEL) for (const e of document.querySelectorAll(s)) {
@@ -85,6 +89,86 @@ const fontOf = (page, sel) => page.evaluate((sel) => { const e = document.queryS
 const isSign = (f) => !!f && /^(Rockwell|Georgia)/.test(f);
 const isHand = (f) => !!f && /^(Noteworthy|cursive)/.test(f);
 
+// ---- the A2 design checks
+// help board: open (class on the HUD), actually shown (board + dim displayed), fits the window; and with it closed,
+// no help hint anywhere in the visible HUD text
+const helpState = (page) => page.evaluate(() => {
+  const hud = document.querySelector('.tr-hud'), b = document.querySelector('.tr-help'), d = document.querySelector('.tr-help-dim');
+  const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
+  const r = b ? b.getBoundingClientRect() : null;
+  return { open: hud.classList.contains('tr-helpon'), vis: shown(b) || shown(d), board: shown(b) && shown(d), fits: !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+    hint: (hud.innerText.match(/[^\n]*\b(help|how to play)\b[^\n]*/i) || [''])[0].trim(), rows: b ? b.querySelectorAll('dt').length : 0, keys: b ? b.querySelectorAll('kbd').length : 0 };
+});
+const helpOk = (h) => h.open && h.board && h.fits && h.rows >= 6 && h.keys >= 10;
+const helpGone = (h) => !h.open && !h.vis && !h.hint;
+// no ropes or chains anywhere; the banner is one free-standing plank; the stroke number sits in a round badge
+const design = (page) => page.evaluate(() => {
+  const ropes = [...document.querySelectorAll('*')].filter((e) => /rope|chain|stake/i.test(typeof e.className === 'string' ? e.className : '')).length;
+  const wrap = document.querySelector('.tr-banner-wrap');
+  const bd = document.querySelector('.tr-badge'); const br = bd ? bd.getBoundingClientRect() : null;
+  const posts = [...document.querySelectorAll('.tr-post')].map((e) => e.getBoundingClientRect());
+  const hole = document.querySelector('.tr-hole').getBoundingClientRect(), st = document.querySelector('.tr-stroke').getBoundingClientRect();
+  // each post must start under the hole sign and end under the stroke sign (nothing held up from off-screen)
+  const postsOk = posts.length === 2 && posts.every((p) => p.top >= hole.top && p.top < hole.bottom && p.bottom > st.top && p.bottom <= st.bottom);
+  return { ropes, bannerKids: wrap ? wrap.children.length : -1, badge: br && { w: Math.round(br.width), h: Math.round(br.height), radius: getComputedStyle(bd).borderRadius },
+    postsOk, splitflap: document.querySelectorAll('[class*="flap"]').length, ticks: document.querySelectorAll('.tr-tick').length };
+});
+const designOk = (d) => !d.ropes && d.bannerKids === 1 && d.badge && Math.abs(d.badge.w - d.badge.h) <= 1 && d.badge.radius === '50%' && d.postsOk && !d.splitflap && !d.ticks;
+const fmtD = (d) => `ropes/chains/stakes ${d.ropes}, banner children ${d.bannerKids}, badge ${JSON.stringify(d.badge)}, posts under hole sign + stroke sign ${d.postsOk}, split-flap ${d.splitflap}, tally ${d.ticks}`;
+// the pin sign: an arrow-shaped plank with no stick; its tip (bottom centre) next to the flagstick's projected top
+const pinTip = (page) => page.evaluate(() => {
+  const pin = document.querySelector('.tr-pin'); if (!pin || getComputedStyle(pin).display === 'none') return null;
+  const app = window.game.app, T = app.THREE, scene = app.scene;
+  const pole = scene.getObjectByName('flagstick'); const pw = new T.Vector3(); pole.getWorldPosition(pw);
+  const art = scene.getObjectByName('art-flag');
+  const topY = art ? new T.Box3().setFromObject(art).max.y : pw.y + 1.3;
+  app.camera.updateMatrixWorld();
+  const v = new T.Vector3(pw.x, topY, pw.z).project(app.camera);
+  const fx = (v.x + 1) / 2 * app.canvas.clientWidth, fy = (1 - v.y) / 2 * app.canvas.clientHeight;
+  const r = pin.getBoundingClientRect(), tx = (r.left + r.right) / 2, ty = r.bottom;
+  return { tip: [Math.round(tx), Math.round(ty)], flag: [Math.round(fx), Math.round(fy)], dist: Math.round(Math.hypot(tx - fx, ty - fy) * 10) / 10, art: !!art,
+    stake: pin.querySelectorAll('.stake, .tr-post').length, arrow: /polygon/.test(getComputedStyle(pin.querySelector('.arrow')).clipPath), text: pin.innerText.trim() };
+});
+const pinOk = (p) => p && !p.stake && p.arrow && p.dist <= 12;
+// a scorecard: no wood anywhere behind it (itself or any parent), its red pin, a tilt and a drop shadow
+const cardLook = (page, sel) => page.evaluate((sel) => {
+  const e = document.querySelector(sel); if (!e) return null;
+  const wood = [];
+  for (let n = e; n && n !== document.body; n = n.parentElement) { const cs = getComputedStyle(n); if (/wood|walnut/i.test(cs.backgroundImage) || n.classList.contains('tr-plank')) wood.push(n.id || n.className); }
+  const cs = getComputedStyle(e);
+  return { wood, pin: /radial/.test(getComputedStyle(e, '::before').backgroundImage), tilted: cs.transform !== 'none' && !/^matrix\(1, 0, 0, 1/.test(cs.transform), shadow: cs.boxShadow !== 'none', paper: cs.backgroundColor };
+}, sel);
+const cardOk = (c) => c && !c.wood.length && c.pin && c.tilted && c.shadow;
+// ink centring (owner): for the hole number, the STROKE label and the badge digit, crop a screenshot of the element
+// (the number / label column across its plank's full height; the whole badge), find the rows holding cream (#f6ead0)
+// pixels, and compare the space above and below the ink
+async function inkGaps(page) {
+  const regions = await page.evaluate(() => {
+    const r = (e) => e.getBoundingClientRect();
+    const hole = document.querySelector('.tr-hole'), num = hole.querySelector('.num .tr-ink');
+    const st = document.querySelector('.tr-stroke'), lbl = st.querySelector('.lbl'), badge = st.querySelector('.tr-badge');
+    const box = (x, y) => ({ x: Math.round(x.left), y: Math.round(y.top), w: Math.round(x.right) - Math.round(x.left), h: Math.round(y.bottom) - Math.round(y.top) });
+    return { hole: { ...box(r(num), r(hole)), text: num.textContent }, stroke: { ...box(r(lbl), r(st)), text: lbl.textContent }, badge: { ...box(r(badge), r(badge)), text: badge.textContent },
+      font: getComputedStyle(num).fontFamily.split(',')[0] };
+  });
+  const out = { font: regions.font };
+  for (const k of ['hole', 'stroke', 'badge']) {
+    const c = regions[k];
+    const png = await page.screenshot({ clip: { x: c.x, y: c.y, width: c.w, height: c.h } });
+    const g = await page.evaluate(async (b64) => {
+      const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+      const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const x2 = cv.getContext('2d'); x2.drawImage(img, 0, 0);
+      const d = x2.getImageData(0, 0, cv.width, cv.height).data; let top = -1, bot = -1;
+      for (let y = 0; y < cv.height; y++) { let n = 0; for (let x = 0; x < cv.width; x++) { const i = (y * cv.width + x) * 4; const dr = d[i] - 246, dg = d[i + 1] - 234, db = d[i + 2] - 208; if (dr * dr + dg * dg + db * db < 4900) n++; } if (n) { if (top < 0) top = y; bot = y; } }
+      return { h: cv.height, above: top, below: cv.height - 1 - bot };
+    }, png.toString('base64'));
+    out[k] = { text: c.text, ...g, diff: g.above - g.below };
+  }
+  return out;
+}
+const inkOk = (g) => ['hole', 'stroke', 'badge'].every((k) => g[k].above >= 0 && Math.abs(g[k].diff) <= 3);
+const fmtInk = (g) => `${g.font}: ${['hole', 'stroke', 'badge'].map((k) => `${k} "${g[k].text}" above ${g[k].above} / below ${g[k].below} px (diff ${g[k].diff})`).join(', ')}`;
+
 // address the ball and pull back with the real mouse; returns once the rod shows a power
 async function addressAndPull(page, W, H, steps = 8, which = 'play') {
   await page.mouse.click(W / 2, H / 2); await page.waitForTimeout(400);
@@ -98,22 +182,32 @@ async function addressAndPull(page, W, H, steps = 8, which = 'play') {
 }
 
 // =============================== 1. golfer island (1280x720, 1920x1080, 2560x1440, forced fallback fonts, ?art=0)
-const golferRuns = [];
+const golferRuns = [], golferInkAfter = {};
 for (const [w, h, tagS, opt] of [[1280, 720, '720', {}], [1920, 1080, '1080', {}], [2560, 1440, '1440', {}], [1280, 720, 'fb', { fallback: true }]]) {
   const G = await tab(`G${tagS}`, '?island=golfer&hole=2', w, h, opt);
   await G.waitForFunction(() => window.game && window.game.golfer && window.game.golfer.flow, null, { timeout: 60000 });
   await G.waitForTimeout(2500);
+  // help: shown once at the start; 720 / fallback close it with H, 1080 / 1440 with the click that starts play
+  const h0 = await helpState(G);
+  await shot(G, `golfer-${tagS}-start`);
+  if (tagS === '720' || tagS === 'fb') await G.keyboard.press('h'); else await G.mouse.click(w / 2, h / 2);
+  await G.waitForTimeout(400);
+  const h1 = await helpState(G);
   const tee = await measure(G, 'golfer');
   await shot(G, `golfer-${tagS}-tee`);
-  const signs = await G.evaluate(() => ['.tr-hole', '.tr-stroke', '.tr-club', '.tr-power', '.tr-banner-wrap', '#gc-side', '.tr-help'].map((s) => `${s}:${!!document.querySelector(s)}`));
+  const look = await design(G), pin = await pinTip(G);
+  const ink = tagS === '720' || tagS === 'fb' ? await inkGaps(G) : null;
+  const signs = await G.evaluate(() => ['.tr-hole', '.tr-stroke', '.tr-badge', '.tr-club', '.tr-power', '.tr-banner-wrap', '#gc-side', '.tr-help', '.tr-pin .arrow'].map((s) => `${s}:${!!document.querySelector(s)}`));
   await addressAndPull(G, w, h, tagS === '720' ? 5 : 8, 'golfer'); // 720: a shorter drive that stays short of the chasm, for the #14 checks
   const pull = await measure(G, 'golfer');
   const rod = await G.evaluate(() => ({ state: window.game.golfer.state, est: document.getElementById('gf-est').textContent, hint: document.getElementById('gf-hint').textContent, fill: document.getElementById('gf-fill').getBoundingClientRect().width, club: document.getElementById('gc-name').textContent, label: document.getElementById('gf-label').textContent }));
   await shot(G, `golfer-${tagS}-pull`);
+  if (tagS === '720') fs.copyFileSync(path.join(SHOTS, 'qa-A2-golfer-720-pull.png'), path.join(SHOTS, 'a2v2-golfer.png'));
   let f = null;
   if (tagS === '720') f = await fps(G);
   await G.mouse.up(); await G.waitForTimeout(2500);
-  const after = await G.evaluate(() => ({ strokes: window.game.golfer.strokes, shown: document.querySelector('.tr-stroke b').textContent, ticks: document.querySelectorAll('.tr-stroke .tr-tick').length }));
+  const after = await G.evaluate(() => ({ strokes: window.game.golfer.strokes, shown: document.querySelector('.tr-stroke .tr-badge').textContent.trim() }));
+  if (tagS === '720' || tagS === 'fb') golferInkAfter[tagS] = await inkGaps(G); // a new digit (and Georgia's old-style figures on the fallback)
   // #14: after the shot, the "run to your ball" prompt, the ball marker (also pinned at the screen edge) and the fly-over markers
   let away = null;
   if (tagS === '720') {
@@ -128,28 +222,30 @@ for (const [w, h, tagS, opt] of [[1280, 720, '720', {}], [1920, 1080, '1080', {}
     away = { far, edge, edgeInfo, fly };
     note(`golfer 720 #14: far ${fmt(far)} | edge ${JSON.stringify(edgeInfo)} ${fmt(edge)} | fly-over ${fmt(fly)}`);
   }
-  // help folds open/closed with H
-  const folded0 = await G.evaluate(() => document.querySelector('.tr-help').classList.contains('folded'));
+  // H brings the help board back at any time, and H closes it again
   await G.keyboard.press('h'); await G.waitForTimeout(250);
-  const helpOpen = await measure(G, 'golfer');
-  const folded1 = await G.evaluate(() => document.querySelector('.tr-help').classList.contains('folded'));
+  const h2 = await helpState(G);
   await shot(G, `golfer-${tagS}-help`);
-  await G.keyboard.press('h'); await G.waitForTimeout(150);
-  const folded2 = await G.evaluate(() => document.querySelector('.tr-help').classList.contains('folded'));
+  await G.keyboard.press('h'); await G.waitForTimeout(200);
+  const h3 = await helpState(G);
   const fonts = { hole: await fontOf(G, '.tr-hole'), club: await fontOf(G, '.tr-club .name') };
-  golferRuns.push({ tagS, tee, pull, helpOpen, rod, after, away, f, folded: [folded0, folded1, folded2], signs, fonts });
-  note(`golfer ${tagS}: tee ${fmt(tee)}`); note(`golfer ${tagS}: pull ${fmt(pull)} rod ${JSON.stringify(rod)}`); note(`golfer ${tagS}: help open ${fmt(helpOpen)}`);
+  golferRuns.push({ tagS, tee, pull, rod, after, away, f, help: [h0, h1, h2, h3], signs, fonts, look, pin, ink });
+  note(`golfer ${tagS}: tee ${fmt(tee)}`); note(`golfer ${tagS}: pull ${fmt(pull)} rod ${JSON.stringify(rod)}`);
+  note(`golfer ${tagS}: help start ${JSON.stringify(h0)} | after ${tagS === '720' || tagS === 'fb' ? 'H' : 'click'} ${JSON.stringify(h1)} | H ${JSON.stringify(h2)} | H ${JSON.stringify(h3)}`);
+  note(`golfer ${tagS}: ${fmtD(look)}; pin ${JSON.stringify(pin)}${ink ? `; ink ${fmtInk(ink)}` : ''}`);
   await G.context().close();
 }
 {
   const r = golferRuns[0];
   const allSigns = golferRuns.every((g) => g.signs.every((s) => s.endsWith('true')));
-  check('golfer-signs', allSigns && r.rod.state === 'addressing' && /m$/.test(r.rod.est) && r.rod.fill > 10 && r.after.strokes >= 1 && r.after.shown === String(r.after.strokes) && r.after.ticks === Math.min(10, r.after.strokes) && isSign(r.fonts.hole),
-    `signs present ${r.signs.join(' ')}; pulling: rod fill ${Math.round(r.rod.fill)} px, tag "${r.rod.est}", hint "${r.rod.hint}", club sign "${r.rod.club}"; after release stroke plank "${r.after.shown}" with ${r.after.ticks} tally mark(s) (game strokes ${r.after.strokes}); sign font ${r.fonts.hole}`);
-  check('golfer-help', golferRuns.every((g) => g.folded[0] && !g.folded[1] && g.folded[2]), `help sign folded/open/folded with H: ${golferRuns.map((g) => g.folded.join('/')).join(' | ')}`);
-  // the help sign is opened on purpose (H); with the ball off to the left the edge "Ball N m" marker can land on it (minor)
-  for (const g of golferRuns) for (const [k, m] of [['tee', g.tee], ['pull', g.pull], ['help', g.helpOpen]])
-    check(`golfer-overlap-${g.tagS}-${k}`, clean(m), fmt(m), k === 'help' && !m.onGolfer.length && !m.off.length && m.hits.every((x) => /marker/.test(x)));
+  check('golfer-signs', allSigns && r.rod.state === 'addressing' && /^≈ \d+ m$/.test(r.rod.est) && r.rod.fill > 10 && /Pull back… release to hit/.test(r.rod.hint) && r.after.strokes >= 1 && r.after.shown === String(r.after.strokes) && isSign(r.fonts.hole),
+    `signs present ${r.signs.join(' ')}; pulling: rod fill ${Math.round(r.rod.fill)} px, tag "${r.rod.est}", hint "${r.rod.hint}", club sign "${r.rod.club}"; after release the stroke badge reads "${r.after.shown}" (game strokes ${r.after.strokes}); sign font ${r.fonts.hole}`);
+  check('golfer-help', golferRuns.every((g) => helpOk(g.help[0]) && helpGone(g.help[1]) && helpOk(g.help[2]) && helpGone(g.help[3])),
+    `help board shown at the start / closed (H at 720 + fallback, the click to play at 1080 + 1440) / H opens / H closes: ${golferRuns.map((g) => `${g.tagS} ${g.help.map((h) => (h.open ? 'open' : 'closed') + (h.vis ? '+shown' : '') + (h.hint ? ` hint "${h.hint}"` : '')).join(' / ')}`).join(' | ')}`);
+  check('golfer-design', golferRuns.every((g) => designOk(g.look)), golferRuns.map((g) => `${g.tagS}: ${fmtD(g.look)}`).join(' | '));
+  check('golfer-pin', golferRuns.every((g) => pinOk(g.pin)), `arrow-shaped pin sign, no stick, tip within 12 px of the projected flag top: ${golferRuns.map((g) => `${g.tagS} ${g.pin ? `"${g.pin.text}" tip ${g.pin.tip} flag ${g.pin.flag} (${g.pin.dist} px, art flag ${g.pin.art}) sticks ${g.pin.stake}` : 'not shown'}`).join(' | ')}`);
+  for (const g of golferRuns.filter((x) => x.ink)) check(`ink-golfer-${g.tagS}`, inkOk(g.ink) && inkOk(golferInkAfter[g.tagS]), `${g.tagS === 'fb' ? 'forced fallback fonts' : 'system fonts'}, tee: ${fmtInk(g.ink)} | after a shot: ${fmtInk(golferInkAfter[g.tagS])}`);
+  for (const g of golferRuns) for (const [k, m] of [['tee', g.tee], ['pull', g.pull]]) check(`golfer-overlap-${g.tagS}-${k}`, clean(m), fmt(m));
   for (const [k, m] of Object.entries(r.away || {})) if (k !== 'edgeInfo') {
     check(`golfer-overlap-720-${k}`, !m.hits.length && !m.onGolfer.length, fmt(m) + (k === 'edge' ? ` marker ${JSON.stringify(r.away.edgeInfo)}` : ''));
     if (m.off.length) note(`(backlog) off-screen at 1280x720 in the ${k} view: ${m.off.join('; ')}`);
@@ -236,6 +332,9 @@ const lobby = await A.evaluate(() => {
 });
 await shot(A, 'lobby-8');
 for (const [k, P] of Object.entries(others)) await shot(P, `lobby-8-${k}`);
+fs.copyFileSync(path.join(SHOTS, 'qa-A2-lobby-8-B.png'), path.join(SHOTS, 'a2v2-lobby.png'));
+const lobbyWood = await A.evaluate(() => /wood-walnut-mid/.test(getComputedStyle(document.getElementById('pl')).backgroundImage));
+check('lobby-walnut', lobbyWood, `the lobby board uses the same walnut texture as the signs: ${lobbyWood}`);
 // inside a full party at 720p the cards shrink (loop 2: so 8 members + the latency test fit); before a party they are big
 check('lobby-redone', pickCards.length === 4 && pickCards.every((c) => c.w > 80 && c.h > 80 && c.img > 55) && lobby.chars.length === 4 && lobby.chars.every((c) => c.img && c.w > 60 && c.h > 60 && c.ih > 30) && lobby.sw >= 8 && lobby.rows === 8 && isHand(lobby.cardFont) && lobby.ticks.length === 8 && lobby.ticks.every((t) => /✔/.test(t)),
   `character cards before a party ${JSON.stringify(pickCards)}; in an 8-player party ${JSON.stringify(lobby.chars)}; ${lobby.sw} colour swatches; member paper card (${lobby.cardFont.split(',')[0]}, ${lobby.cardBg}) with ${lobby.rows} rows, ready ticks ${lobby.ticks.join(' ')}`);
@@ -250,17 +349,29 @@ for (const [k, [P]] of Object.entries(TABS)) {
   await P.waitForFunction(() => window.game && window.game.play && window.game.play.me && window.game.play.flow, null, { timeout: 60000 });
 }
 await A.waitForTimeout(3500);
+// "How to play" shows once at the start of the game on every tab; A closes it with H, B and C with the click to play
+const playHelp = {};
+for (const [k, [P, w, h]] of Object.entries(TABS)) {
+  playHelp[k] = [await helpState(P)];
+  await shot(P, `play-${k}-start-help`);
+  if (k === 'A') fs.copyFileSync(path.join(SHOTS, 'qa-A2-play-A-start-help.png'), path.join(SHOTS, 'a2v2-help.png'));
+  if (k === 'A') await P.keyboard.press('h'); else await P.mouse.click(w / 2, h / 2);
+  await P.waitForTimeout(400);
+  playHelp[k].push(await helpState(P));
+}
 const sizeRuns = {};
 for (const [k, [P, w, h]] of Object.entries(TABS)) {
   const tee = await measure(P, 'play'); await shot(P, `play-${k}-tee`);
+  sizeRuns[k] = { look: await design(P), pin: await pinTip(P), mini: await cardLook(P, '#mp-mini') };
+  if (k === 'A') sizeRuns.A.ink = await inkGaps(P);
   const hud = await P.evaluate(() => {
     const vis = (s) => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; };
     return { hole: document.getElementById('mp-hole').textContent, par: document.getElementById('mp-par').textContent, len: document.getElementById('mp-len').textContent,
       stroke: document.getElementById('mp-strokes-n').textContent, pin: vis('#mp-pin') ? document.getElementById('mp-dist').textContent : null, club: (document.getElementById('gc-name') || {}).textContent,
       keys: document.querySelectorAll('.tr-club .gc-club').length, mini: document.querySelectorAll('#mp-mini-table tr').length, miniFont: getComputedStyle(document.getElementById('mp-mini')).fontFamily,
-      tags: document.querySelectorAll('.mp-tag[data-id]').length, sprite: null };
+      tags: document.querySelectorAll('.mp-tag[data-id]').length, badge: document.querySelector('.tr-badge').textContent.trim(), sprite: null };
   });
-  sizeRuns[k] = { tee, hud };
+  Object.assign(sizeRuns[k], { tee, hud });
   note(`play ${k} ${w}x${h} tee: ${fmt(tee)}; tags overlapping each other ${tee.tagHits}/${tee.tags}; pin hits [${tee.pinHits.join('; ')}]; my tag gap above golfer ${tee.myTagGap} px; HUD ${JSON.stringify(hud)}`);
 }
 // pull back on every tab (real mouse), measure, release
@@ -281,19 +392,26 @@ for (const [k, [P, w, h]] of Object.entries(TABS)) {
   note(`play ${k} pull: ${fmt(pull)} rod ${JSON.stringify(rod)}`);
 }
 await A.waitForTimeout(3000);
-for (const [k, [P]] of Object.entries(TABS)) sizeRuns[k].after = await P.evaluate(() => ({ strokes: window.game.play.strokes, shown: document.getElementById('mp-strokes-n').textContent, ticks: document.querySelectorAll('#mp-ticks .tr-tick').length }));
+for (const [k, [P]] of Object.entries(TABS)) sizeRuns[k].after = await P.evaluate(() => ({ strokes: window.game.play.strokes, shown: document.getElementById('mp-strokes-n').textContent }));
+sizeRuns.A.inkAfter = await inkGaps(A);
 {
   const a = sizeRuns.A;
-  check('play-hud-signs', /^\d$/.test(a.hud.hole) && /^Par \d/.test(a.hud.par) && /\d+ m/.test(a.hud.len) && a.hud.pin && /⚑ \d/.test(a.hud.pin) && a.hud.keys === 3 && a.hud.club && a.rod.state === 'addressing' && /^~?\d+ m/.test(a.rod.est) && /Pull back/.test(a.rod.hint) && a.after.strokes >= 1 && a.after.shown === String(a.after.strokes) && a.after.ticks === Math.min(10, a.after.strokes) && a.hud.tags >= 7 && isSign(await fontOf(A, '.tr-hole')),
-    `hole sign ${a.hud.hole} / ${a.hud.par} / ${a.hud.len}; pin sign "${a.hud.pin}"; club sign "${a.hud.club}" with ${a.hud.keys} keys; pulling: rod ${Math.round(a.rod.fill)} px, tag "${a.rod.est}", hint "${a.rod.hint}" (clipped ${a.rod.hintClipped}); after release stroke plank "${a.after.shown}" with ${a.after.ticks} tally (game strokes ${a.after.strokes}; a chasm shot counts +1); ${a.hud.tags} name tags; mini board ${a.hud.mini} rows in ${a.hud.miniFont.split(',')[0]}`);
+  check('play-hud-signs', /^\d$/.test(a.hud.hole) && /^Par \d/.test(a.hud.par) && /\d+ m/.test(a.hud.len) && a.hud.pin && /^\d+(\.\d)? m$/.test(a.hud.pin) && a.hud.keys === 3 && a.hud.club && a.rod.state === 'addressing' && /^≈ \d+ m$/.test(a.rod.est) && /Pull back… release to hit/.test(a.rod.hint) && a.after.strokes >= 1 && a.after.shown === String(a.after.strokes) && a.hud.tags >= 7 && isSign(await fontOf(A, '.tr-hole')),
+    `hole sign ${a.hud.hole} / ${a.hud.par} / ${a.hud.len}; pin sign "${a.hud.pin}"; club sign "${a.hud.club}" with ${a.hud.keys} keys; pulling: rod ${Math.round(a.rod.fill)} px, tag "${a.rod.est}", hint "${a.rod.hint}" (clipped ${a.rod.hintClipped}); after release the stroke badge reads "${a.after.shown}" (game strokes ${a.after.strokes}); ${a.hud.tags} name tags; mini board ${a.hud.mini} rows in ${a.hud.miniFont.split(',')[0]}`);
+  check('play-design', Object.values(sizeRuns).every((r) => designOk(r.look)), Object.entries(sizeRuns).map(([k, r]) => `${k}: ${fmtD(r.look)}`).join(' | '));
+  check('play-pin', Object.values(sizeRuns).every((r) => pinOk(r.pin)), `arrow-shaped pin sign, no stick, tip within 12 px of the projected flag top: ${Object.entries(sizeRuns).map(([k, r]) => `${k} ${r.pin ? `"${r.pin.text}" tip ${r.pin.tip} flag ${r.pin.flag} (${r.pin.dist} px) sticks ${r.pin.stake}` : 'not shown'}`).join(' | ')}`);
+  check('ink-play-A', inkOk(a.ink) && inkOk(a.inkAfter), `play page A 1280x720, system fonts, tee: ${fmtInk(a.ink)} | after the shot: ${fmtInk(a.inkAfter)}`);
+  check('board-mini', Object.values(sizeRuns).every((r) => cardOk(r.mini)), `mini scorecard: ${Object.entries(sizeRuns).map(([k, r]) => `${k} wood behind [${r.mini.wood.join(', ')}], red pin ${r.mini.pin}, tilted ${r.mini.tilted}, shadow ${r.mini.shadow}`).join(' | ')}`);
+  check('play-help-start', Object.values(playHelp).every((h) => helpOk(h[0]) && helpGone(h[1])), `help board at the start of the game, then closed (A by H, B and C by the click to play): ${Object.entries(playHelp).map(([k, h]) => `${k} ${h.map((x) => (x.open ? 'open' : 'closed') + (x.vis ? '+shown' : '') + (x.hint ? ` hint "${x.hint}"` : '')).join(' -> ')}`).join(' | ')}`);
   check('play-fps', a.fps && (a.fps.fps >= 55 || (a.fpsOff && a.fpsOff.fps - a.fps.fps <= 3)), `play page A 1280x720 while pulling back, 8 players, mini board + tags + rod up (3 GPU tabs open in the same browser): ${a.fps && a.fps.fps} fps, worst frame ${a.fps && a.fps.worstMs} ms; same moment with the HUD hidden: ${a.fpsOff && a.fpsOff.fps} fps, worst ${a.fpsOff && a.fpsOff.worstMs} ms (pass: >= 55, or the HUD costs <= 3 fps)`);
   for (const [k] of Object.entries(TABS)) for (const ph of ['tee', 'pull']) check(`play-overlap-${k}-${ph}`, clean(sizeRuns[k][ph]), fmt(sizeRuns[k][ph]));
 }
-// help sign open on the play page (H) at 1280x720
+// H brings the help board back at any time on the play page, and H closes it
 await A.keyboard.press('h'); await A.waitForTimeout(250);
-const helpA = await measure(A, 'play'); await shot(A, 'play-A-help');
-check('play-overlap-A-help', clean(helpA) && !(await A.evaluate(() => document.getElementById('mp-help').classList.contains('folded'))), `help unfolded with H: ${fmt(helpA)}`);
-await A.keyboard.press('h');
+const helpA1 = await helpState(A); await shot(A, 'play-A-help');
+await A.keyboard.press('h'); await A.waitForTimeout(250);
+const helpA2 = await helpState(A);
+check('play-help-H', helpOk(helpA1) && helpGone(helpA2), `H: ${JSON.stringify(helpA1)}; H again: ${JSON.stringify(helpA2)}`);
 // C drops (tab closed) -> "away" on the board and its tag
 await others.C.context().close(); delete TABS.C;
 const awayOk = await until(A, () => /away/.test(document.getElementById('mp-mini').textContent), null, 20000);
@@ -301,24 +419,57 @@ const awayM = await measure(A, 'play'); await shot(A, 'play-A-away');
 const awayTxt = await A.evaluate(() => document.getElementById('mp-mini').innerText.replace(/\s+/g, ' '));
 check('play-away', awayOk && clean(awayM), `C closed its tab: mini board shows away ${awayOk} ("${awayTxt}"); ${fmt(awayM)}`);
 // the hole timer banner once a bot holes out
-const timerOk = await until(A, () => /s left/.test(document.getElementById('mp-timer').textContent), null, 150000);
+const timerOk = await until(A, () => /to finish the hole/.test(document.getElementById('mp-timer').textContent), null, 150000);
 const toastSeen = await A.evaluate(() => `${document.getElementById('mp-msg').textContent} ${document.getElementById('mp-sub').textContent} ${document.getElementById('mp-timer').textContent}`);
 note(`banner when the timer starts: "${toastSeen}"`);
 await until(A, () => /holed out!/.test(document.getElementById('mp-msg').textContent), null, 8000); // a short "X is in!" toast may come first
 await A.waitForTimeout(300);
-const banner = await A.evaluate(() => ({ msg: document.getElementById('mp-msg').textContent, sub: document.getElementById('mp-sub').textContent, timer: document.getElementById('mp-timer').textContent, op: document.getElementById('mp-toast').style.opacity, font: getComputedStyle(document.querySelector('.tr-banner')).fontFamily }));
+const banner = await A.evaluate(() => ({ msg: document.getElementById('mp-msg').textContent, em: (document.querySelector('#mp-msg em') || {}).textContent, sub: document.getElementById('mp-sub').textContent, timer: document.getElementById('mp-timer').textContent, op: document.getElementById('mp-toast').style.opacity, font: getComputedStyle(document.querySelector('.tr-banner')).fontFamily,
+  lines: document.querySelector('.tr-banner').innerText.split('\n').map((x) => x.trim()).filter(Boolean) }));
 const timerM = { A: await measure(A, 'play'), B: await measure(others.B, 'play') };
+const timerLook = await design(A);
 await shot(A, 'play-A-timer'); await shot(others.B, 'play-B-timer');
-check('play-banner-timer', timerOk && banner.op === '1' && /holed out!/.test(banner.msg) && /\d+ s left/.test(banner.timer), `banner "${banner.msg} ${banner.sub} ${banner.timer}" opacity ${banner.op}, font ${banner.font.split(',')[0]}`);
+check('play-banner-timer', timerOk && banner.op === '1' && /^.+ holed out!$/.test(banner.msg) && !!banner.em && banner.msg.startsWith(banner.em) && /^\d+ s to finish the hole$/.test(banner.timer) && banner.lines.length === 2 && !timerLook.ropes && timerLook.bannerKids === 1,
+  `free-standing banner (ropes/chains ${timerLook.ropes}, ${timerLook.bannerKids} plank) reads ${JSON.stringify(banner.lines)} (name "${banner.em}" in brass), opacity ${banner.op}, font ${banner.font.split(',')[0]}`);
 for (const k of ['A', 'B']) check(`play-overlap-${k}-timer`, clean(timerM[k]), fmt(timerM[k]));
+// A steps up to its ball again and pulls back while the banner is up (the owner's play screenshot), then cancels
+{
+  let mx = 640, my = 360;
+  await A.mouse.click(mx, my); await A.waitForTimeout(300);
+  await A.keyboard.down('Shift'); await A.keyboard.down('w');
+  const t0 = Date.now();
+  while (Date.now() - t0 < 25000) {
+    const s = await A.evaluate(() => { const P = window.game.play, g = P.golfer.position, b = P.flow.ball.position; return { can: P.canAddress(), want: Math.atan2(-(b.x - g.x), -(b.z - g.z)), yaw: P.cam.yaw, active: P.look.active }; });
+    if (s.can) break;
+    if (!s.active) { await A.mouse.click(640, 360); mx = 640; await A.waitForTimeout(200); continue; }
+    let err = s.want - s.yaw; while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
+    if (Math.abs(err) > 0.06) { mx += Math.max(-150, Math.min(150, -err / 0.0032)); await A.mouse.move(mx, my); }
+    if (mx < 80 || mx > 1200) { await A.keyboard.press('Escape'); mx = 640; await A.mouse.move(mx, my); await A.mouse.click(mx, my); await A.waitForTimeout(200); }
+    await A.waitForTimeout(100);
+  }
+  await A.keyboard.up('w'); await A.keyboard.up('Shift');
+  const can = await A.evaluate(() => window.game.play.canAddress());
+  await A.keyboard.press('e'); await A.waitForTimeout(600);
+  await A.mouse.move(640, 360); await A.mouse.down();
+  for (let i = 1; i <= 6; i++) { await A.mouse.move(640, 360 + i * 16); await A.waitForTimeout(20); }
+  await A.waitForTimeout(400);
+  const st = await A.evaluate(() => ({ state: window.game.play.golfer.state, banner: document.getElementById('mp-toast').style.opacity, timer: document.getElementById('mp-timer').textContent, hint: document.getElementById('mp-hint').textContent }));
+  const m = await measure(A, 'play');
+  await shot(A, 'play-A-timer-pull');
+  fs.copyFileSync(path.join(SHOTS, 'qa-A2-play-A-timer-pull.png'), path.join(SHOTS, 'a2v2-play-720.png'));
+  await A.mouse.down({ button: 'right' }); await A.mouse.up({ button: 'right' }); await A.mouse.up(); await A.waitForTimeout(200);
+  if (st.state === 'addressing') await A.keyboard.press('e');
+  check('play-overlap-A-timer-pull', clean(m) && st.state === 'addressing' && st.banner === '1', `A walked to its ball (${can}), pulling back with the banner up (${st.state}, banner opacity ${st.banner}, "${st.timer}", hint "${st.hint}"): ${fmt(m)}`);
+}
 // Tab scoreboard (hold Tab)
 await A.keyboard.down('Tab'); await A.waitForTimeout(400);
 const tabB = await A.evaluate(() => { const c = document.getElementById('mp-board-box'); const b = c.getBoundingClientRect(); const td = c.querySelector('td.nm'); const p = c.querySelector('td.p');
   return { shown: getComputedStyle(document.getElementById('mp-board')).display !== 'none', card: c.classList.contains('tr-card'), font: getComputedStyle(c).fontFamily, rows: c.querySelectorAll('tbody tr, tr[data-id]').length,
     box: [b.left, b.top, b.right, b.bottom].map(Math.round), fits: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, nameClipped: td ? td.scrollWidth > td.clientWidth + 1 : null, ptsColor: p ? getComputedStyle(p).color : null }; });
+const tabLook = await cardLook(A, '#mp-board-box');
 await shot(A, 'play-A-tab');
 await A.keyboard.up('Tab');
-check('board-tab', tabB.shown && tabB.card && isHand(tabB.font) && tabB.fits, `Tab board: paper card ${tabB.card}, font ${tabB.font.split(',')[0]}, ${tabB.rows} rows, box ${JSON.stringify(tabB.box)} fits 1280x720 ${tabB.fits}, points colour ${tabB.ptsColor}`);
+check('board-tab', tabB.shown && tabB.card && isHand(tabB.font) && tabB.fits && cardOk(tabLook), `Tab board: paper card ${tabB.card} (wood behind [${tabLook.wood.join(', ')}], red pin ${tabLook.pin}, tilted ${tabLook.tilted}, shadow ${tabLook.shadow}), font ${tabB.font.split(',')[0]}, ${tabB.rows} rows, box ${JSON.stringify(tabB.box)} fits 1280x720 ${tabB.fits}, points colour ${tabB.ptsColor}`);
 // end-of-hole card (the timer runs out; A, B and the away C never finished hole 1)
 const endOk = await until(A, () => window.game.play.phase === 'scores', null, 90000);
 await A.waitForTimeout(600);
@@ -326,10 +477,12 @@ const card = await A.evaluate(() => { const c = document.getElementById('mp-boar
   return { end: document.getElementById('mp-board').classList.contains('end'), font: getComputedStyle(c.querySelector('td.nm')).fontFamily, circles: c.querySelectorAll('.tr-circle').length, pts: pts.map((p) => `${p.textContent}:${getComputedStyle(p).color}`), text: c.innerText.replace(/\s+/g, ' '),
     box: [b.left, b.top, b.right, b.bottom].map(Math.round), fits: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight }; });
 const endM = { A: await measure(A, 'play'), B: await measure(others.B, 'play') };
+const endLook = await cardLook(A, '#mp-board-box');
 await shot(A, 'play-A-endcard'); await shot(others.B, 'play-B-endcard');
+fs.copyFileSync(path.join(SHOTS, 'qa-A2-play-A-endcard.png'), path.join(SHOTS, 'a2v2-endcard.png'));
 const green = (c) => { const m = c.match(/rgb\((\d+), (\d+), (\d+)\)/); return m && Number(m[2]) > Number(m[1]) + 30 && Number(m[2]) > Number(m[3]) + 30; };
-check('board-endcard', endOk && card.end && isHand(card.font) && card.circles >= 1 && card.pts.filter((p) => !p.startsWith('−')).every((p) => green(p.split(':')[1])) && /penalty/.test(card.text) && card.fits,
-  `end card pinned top right ${card.end}, font ${card.font.split(',')[0]}, ${card.circles} circled best, points ${card.pts.join(' ')}, box ${JSON.stringify(card.box)}; text "${card.text}"`);
+check('board-endcard', endOk && card.end && isHand(card.font) && card.circles >= 1 && card.pts.filter((p) => !p.startsWith('−')).every((p) => green(p.split(':')[1])) && /penalty/.test(card.text) && card.fits && cardOk(endLook),
+  `end card pinned top right ${card.end} (wood behind [${endLook.wood.join(', ')}], red pin ${endLook.pin}, tilted ${endLook.tilted}, shadow ${endLook.shadow}), font ${card.font.split(',')[0]}, ${card.circles} circled best, points ${card.pts.join(' ')}, box ${JSON.stringify(card.box)}; text "${card.text}"`);
 for (const k of ['A', 'B']) check(`play-overlap-${k}-endcard`, clean(endM[k]), fmt(endM[k]));
 // final board after hole 2 (A and B idle again; the timer ends it)
 const finOk = await until(A, () => window.game.play.phase === 'final', null, 300000);
@@ -342,18 +495,19 @@ for (const [k, [P]] of Object.entries(TABS)) {
     return { title: (document.getElementById('mp-board-title') || {}).textContent, card: c.classList.contains('tr-card'), font: getComputedStyle(c.querySelector('td.nm') || c).fontFamily, circles: c.querySelectorAll('.tr-circle').length,
       pts: [...c.querySelectorAll('td.p')].map((p) => getComputedStyle(p).color), lobby: !!document.getElementById('mp-lobby'), leak, tags,
       box: [b.left, b.top, b.right, b.bottom].map(Math.round), fits: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight }; });
+  fin[k].look = await cardLook(P, '#mp-board-box');
   await shot(P, `play-${k}-final`);
 }
-check('board-final', finOk && fin.A.card && isHand(fin.A.font) && /wins!/.test(fin.A.title) && fin.A.circles >= 1 && fin.A.lobby && fin.A.fits && fin.B.fits,
-  `final board "${fin.A.title}": paper ${fin.A.card}, font ${fin.A.font.split(',')[0]}, ${fin.A.circles} circled, points colours ${[...new Set(fin.A.pts)].join(' ')}, Back to lobby ${fin.A.lobby}; A box ${JSON.stringify(fin.A.box)} fits ${fin.A.fits}; B box ${JSON.stringify(fin.B.box)} fits ${fin.B.fits}`);
+check('board-final', finOk && fin.A.card && isHand(fin.A.font) && /wins!/.test(fin.A.title) && fin.A.circles >= 1 && fin.A.lobby && fin.A.fits && fin.B.fits && cardOk(fin.A.look),
+  `final board "${fin.A.title}": paper ${fin.A.card} (wood behind [${fin.A.look.wood.join(', ')}], red pin ${fin.A.look.pin}, tilted ${fin.A.look.tilted}), font ${fin.A.font.split(',')[0]}, ${fin.A.circles} circled, points colours ${[...new Set(fin.A.pts)].join(' ')}, Back to lobby ${fin.A.lobby}; A box ${JSON.stringify(fin.A.box)} fits ${fin.A.fits}; B box ${JSON.stringify(fin.B.box)} fits ${fin.B.fits}`);
 check('final-hud-hidden', finOk && Object.values(fin).every((f) => !f.leak.length && !f.tags), `#36: HUD pieces still showing behind the final board: ${Object.entries(fin).map(([k, f]) => `${k} [${f.leak.join(', ')}] tags ${f.tags}`).join('; ')}`);
 
 // side by side with the mock-up for the owner: mock-up (left) and the play page while pulling back (right)
 {
   const img = (f) => `data:image/png;base64,${fs.readFileSync(f).toString('base64')}`;
-  const P = await (await browser.newContext({ viewport: { width: 2560, height: 760 } })).newPage();
-  await P.setContent(`<body style="margin:0;background:#222;display:flex;gap:16px;padding:10px;font:16px sans-serif;color:#fff"><div><div>mock-up ui-1-trail-signs.png</div><img src="${img(path.join(ROOT, 'art/look-dev/ui/ui-1-trail-signs.png'))}" style="width:1264px"></div><div><div>play page 1280x720 (qa-A2-play-A-pull)</div><img src="${img(path.join(SHOTS, 'qa-A2-play-A-pull.png'))}" style="width:1264px"></div></body>`);
-  await P.waitForTimeout(300); await P.screenshot({ path: path.join(SHOTS, 'qa-A2-mockup-vs-play.png') }); await P.context().close();
+  const P = await (await browser.newContext({ viewport: { width: 2580, height: 760 } })).newPage();
+  await P.setContent(`<body style="margin:0;background:#222;display:flex;gap:16px;padding:10px;font:16px sans-serif;color:#fff"><div><div>mock-up art/look-dev/ui/v2/A2.png</div><img src="${img(path.join(ROOT, 'art/look-dev/ui/v2/A2.png'))}" style="width:1264px"></div><div><div>game: play page 1280x720 while pulling back, banner up (a2v2-play-720.png)</div><img src="${img(path.join(SHOTS, 'a2v2-play-720.png'))}" style="width:1264px"></div></body>`);
+  await P.waitForTimeout(300); await P.screenshot({ path: path.join(SHOTS, 'a2v2-vs-mockup.png') }); await P.context().close();
 }
 check('no-errors', !errors.length, errors.length ? errors.slice(0, 8).join(' | ') : 'no page errors or console errors');
 for (const b of bots) b.close();

@@ -670,7 +670,7 @@ if (!has('--skip-browser')) {
     if (!sunk) { check('scoring', false, 'the late bot never finished hole 1'); return; }
     await A.waitForTimeout(1500);
     const timers = await Promise.all(tabs.map((p) => p.evaluate(() => ({ text: document.getElementById('mp-timer').textContent, end: window.game.play.S.timerEnd }))));
-    check('scoring', timers.every((t) => t.end === sunk.timerEnd) && sunk.timerEnd - sunk.st === 45000 && timers.every((t) => /^4[0-5] s left$/.test(t.text)),
+    check('scoring', timers.every((t) => t.end === sunk.timerEnd) && sunk.timerEnd - sunk.st === 45000 && timers.every((t) => /^4[0-5] s to finish the hole$/.test(t.text)),
       `first player in: timer ends +${sunk.timerEnd - sunk.st} ms; every tab shows ${timers.map((t) => `"${t.text}"`).join(' ')}`);
     await shot(A, '10-timer-A');
     const ends = await Promise.all(tabs.map((p) => until(p, () => window.game.play.phase === 'scores', null, 60000)));

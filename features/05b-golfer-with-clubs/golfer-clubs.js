@@ -28,16 +28,16 @@ export const LONG_HOLE_URL = '/features/05b-golfer-with-clubs/long-hole.json';
 // 1/2/3 keys (each key is one .gc-club; the lit key is the club in hand, a little leaf marks the suggested one),
 // and the side view framed in wood
 const CSS = `
-  .gc-clubs .keys { position:absolute; left:1.7em; bottom:1.1em; display:flex; gap:.55em; }
-  .gc-club { width:2.45em; height:2.45em; border-radius:.5em; background:rgba(60,30,10,.35); text-align:center; line-height:2.45em; font-size:1.3em; color:rgba(251,242,220,.6); text-shadow:none; position:relative; transition:transform .12s; }
+  .gc-clubs .keys { position:absolute; left:calc(26 * var(--tu)); bottom:calc(18 * var(--tu)); display:flex; gap:calc(8 * var(--tu)); }
+  .gc-club { width:calc(36 * var(--tu)); height:calc(36 * var(--tu)); border-radius:calc(7 * var(--tu)); background:rgba(0,0,0,.4); box-shadow:inset 0 calc(2 * var(--tu)) calc(3 * var(--tu)) rgba(0,0,0,.6);
+    text-align:center; line-height:calc(36 * var(--tu)); font-size:calc(18 * var(--tu)); color:rgba(246,234,208,.55); text-shadow:none; position:relative; transition:transform .12s; }
   .gc-club .n, .gc-club .d { display:none; }
-  .gc-club.on { background:var(--tr-cream); color:var(--tr-ink); transform:translateY(-.15em); }
-  .gc-club .sug { display:none; position:absolute; left:50%; top:-.55em; width:.7em; height:.7em; margin-left:-.35em; border-radius:0 70% 0 70%; background:#7bd34a; box-shadow:0 1px 0 rgba(0,0,0,.4); }
-  .gc-club.sugg .sug { display:block; }
-  .gc-clubs .sugtxt { position:absolute; right:1.1em; top:1.1em; font-size:.85em; }
+  .gc-club.on { background:var(--tr-cream); color:var(--tr-ink); box-shadow:0 calc(2 * var(--tu)) 0 #8a7650; }
+  /* the suggested club is the one lit when you step up; the sign itself shows only CLUB, the name and the keys (owner) */
+  .gc-club .sug { display:none; }
   .gc-side { position:absolute; right:2.4em; bottom:13em; border-radius:.7em; padding:.6em; transition:opacity .1s;
-    background:linear-gradient(180deg, #b98550, #9a6a3c); box-shadow:0 .33em 0 #6e4a2a, 0 .6em 1.2em rgba(40,20,5,.45); }
-  .gc-side canvas { display:block; width:min(320px, 24em); height:auto; aspect-ratio:640/260; border-radius:.35em; }
+    background:var(--tr-wood-bg); box-shadow:var(--tr-bevel), var(--tr-lift); }
+  .gc-side canvas { display:block; width:min(320px, 24em); height:auto; aspect-ratio:640/260; border-radius:.35em; box-shadow:inset 0 0 0 2px rgba(0,0,0,.5); }
 `;
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
@@ -54,7 +54,7 @@ export function createGolferClubs(app, opts = {}) {
   function mountHud() {
     app.hud.appendChild(bar); app.hud.appendChild(side);
     useTrail(app.hud);
-    bar.className = 'gc-clubs tr-plank nails tr-club';
+    bar.className = 'gc-clubs tr-plank tr-club';
     bar.innerHTML = `<div class="label tr-small">Club</div><div class="name" id="gc-name"></div><div class="keys">${clubs.list.map((c) => `
       <div class="gc-club" id="gc-club-${c.id}" data-club="${c.id}" title="${c.name}: ${c.use}"><span class="sug" title="suggested"></span><span class="k">${c.key}</span>
         <div class="n">${c.name}</div><div class="d">${c.use}</div></div>`).join('')}</div>`;

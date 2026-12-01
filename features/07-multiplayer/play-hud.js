@@ -1,14 +1,15 @@
-// Feature 07 HUD in the D1 "trail signs & paper scorecard" look (decision 21, feature A2; shared pieces in core/ui/trail.js):
-// hole sign + stroke plank (top left), a hanging banner for messages and the hole timer (top centre), a pin sign over
-// the flag, the club sign (05b, bottom left), the wooden power rod, plank name tags over every golfer, the pinned paper
-// mini scoreboard (top right), and paper scorecards for the end of a hole, the Tab board and the final board.
+// Feature 07 HUD in the owner-approved A2 "trail signs & paper scorecard" look (decision 21, feature A2; shared pieces in
+// core/ui/trail.js): hole sign with the stroke sign standing under it (top left), a free-standing banner for messages
+// and the hole timer (top centre), an arrow-shaped pin sign floating over the flag, the club sign (05b, bottom left),
+// the wooden power rod, plank name tags over the other golfers, the pinned paper mini scoreboard (top right), paper
+// scorecards for the end of a hole, the Tab board and the final board, and the "How to play" board (start of the game, H).
 // It is all DOM/CSS: built once, then only text / widths / tag positions change per frame (and only when they differ).
 import * as THREE from 'three';
 import { scoreName } from '../03-hole-flow/hole-flow.js';
-import { useTrail, esc, tally, holeSign, strokeSign, banner, pinSign, powerRod, helpSign, foldable, rodWidth } from '../../core/ui/trail.js';
+import { useTrail, esc, holeSign, strokeSign, banner, pinSign, powerRod, helpBoard, helpToggle, kbd, inkSigns, refreshInk, flagTop, estTag, rodWidth } from '../../core/ui/trail.js';
 
 const CSS = `
-  .mp-mini { position:absolute; right:2.4em; top:1.6em; width:21em; font-size:1em; transform:rotate(1.2deg); padding:1.1em 1em .7em; }
+  .mp-mini { position:absolute; right:calc(34 * var(--tu)); top:calc(30 * var(--tu)); width:21em; font-size:1em; transform:rotate(.8deg); padding:1em 1.1em .7em; }
   .mp-mini table { font-size:1.2em; }
   .mp-mini td { height:1.55em; }
   .mp-mini.hide { display:none; }
@@ -16,7 +17,7 @@ const CSS = `
   .mp-board { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(40,22,8,.35); pointer-events:auto; }
   .mp-board.end { background:none; pointer-events:none; align-items:flex-start; justify-content:flex-end; }
   .mp-board .tr-card { max-width:calc(100vw - 2em); transform:rotate(-.6deg); }
-  .mp-board.end .tr-card { margin:1.6em 2.4em 0 0; width:26em; transform:rotate(1.4deg); pointer-events:auto; }
+  .mp-board.end .tr-card { margin:calc(30 * var(--tu)) calc(34 * var(--tu)) 0 0; width:26em; transform:rotate(.8deg); pointer-events:auto; }
   .mp-board .tr-card table { font-size:1.35em; }
   .mp-board td.hn { line-height:1.05; font-size:1em; }
   .mp-board td.hn small { display:block; margin-top:.25em; font-size:.55em; opacity:.7; font-family:var(--tr-sign); }
@@ -26,6 +27,7 @@ const CSS = `
   .mp-wait button { margin-top:.6em; }
   .tr-hud.mp-final > :not(#mp-board) { visibility:hidden !important; }
 `;
+const PIN_GAP = 4; // px between the pin sign's tip and the top of the flagstick
 const fmtM = (d) => `${d < 10 ? d.toFixed(1) : Math.round(d)} m`;
 const ordinal = (n) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
 const signed = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}`;
@@ -35,34 +37,36 @@ export function mountPlayHud(app, S, { backToLobby }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   app.hud.insertAdjacentHTML('beforeend', `
     ${holeSign({ num: 'mp-hole', label: 'mp-holeof', par: 'mp-par', len: 'mp-len' })}
-    ${strokeSign({ sign: 'mp-strokes', n: 'mp-strokes-n', ticks: 'mp-ticks' })}
-    ${banner('mp-toast', '<span class="msg" id="mp-msg"></span><span class="sub"><span id="mp-sub"></span> <em id="mp-timer"></em></span>')}
+    ${strokeSign({ sign: 'mp-strokes', n: 'mp-strokes-n' })}
+    ${banner('mp-toast', '<span class="msg" id="mp-msg"></span><span class="sub"><span id="mp-sub"></span><span id="mp-timer"></span></span>')}
     ${pinSign('mp-pin', 'mp-dist')}
-    ${helpSign('mp-help', 'How to play', [
-      '<b>Click</b> to capture the mouse · <b>Esc</b> frees it',
-      '<b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump',
-      '<b>E</b> by your ball: address it',
-      '<b>1 / 2 / 3</b>: club · <b>scroll</b>: zoom',
-      '<b>Hold left button, pull back</b>, release to hit',
-      '<b>V</b> fly over · hold <b>Tab</b>: scoreboard'])}
     <div class="tr-card mp-mini" id="mp-mini"></div>
     <div class="mp-cross" id="mp-cross"></div>
     <div class="tr-plank tr-marker" id="mp-marker"></div>
     <div id="mp-tags"></div>
     <div class="tr-plank nails tr-prompt" id="mp-prompt"></div>
     ${powerRod({ rod: 'mp-power', hint: 'mp-hint', fill: 'mp-fill', tag: 'mp-est', label: 'mp-label' })}
-    <div class="tr-plank tr-capture" id="mp-capture"><b>Click to play</b><small>the mouse looks around · Esc frees the cursor · <kbd>H</kbd> help</small></div>
+    <div class="tr-plank tr-capture" id="mp-capture"><b>Click to play</b><small>the mouse looks around · Esc frees the cursor</small></div>
     <div class="mp-board" id="mp-board"><div class="tr-card" id="mp-board-box"></div></div>
-    <div class="tr-plank nails mp-wait" id="mp-wait">Joining the game…</div>`);
+    <div class="tr-plank nails mp-wait" id="mp-wait">Joining the game…</div>
+    ${helpBoard('mp-help', [
+      [kbd('Click'), `capture the mouse to look around · ${kbd('Esc')} frees it`],
+      [kbd('W', 'A', 'S', 'D'), `walk · ${kbd('Shift')} run · ${kbd('Space')} jump`],
+      [kbd('E'), 'by your ball: address it (the right club is picked)'],
+      [kbd('1', '2', '3'), 'putter, chipper, driver · scroll zooms'],
+      [kbd('Hold'), 'left button, pull the mouse back, release to hit'],
+      [kbd('V', 'Tab'), 'fly over the hole · hold Tab for the scoreboard']])}`);
   const $ = (id) => document.getElementById(id);
   const el = {
-    hole: $('mp-hole'), holeOf: $('mp-holeof'), par: $('mp-par'), len: $('mp-len'), strokes: $('mp-strokes-n'), ticks: $('mp-ticks'),
+    hole: $('mp-hole'), holeOf: $('mp-holeof'), par: $('mp-par'), len: $('mp-len'), strokes: $('mp-strokes-n'),
     dist: $('mp-dist'), pin: $('mp-pin'), timer: $('mp-timer'), mini: $('mp-mini'), toast: $('mp-toast'), msg: $('mp-msg'), sub: $('mp-sub'),
     bannerPlank: $('mp-toast').querySelector('.tr-banner'), cross: $('mp-cross'), marker: $('mp-marker'), tags: $('mp-tags'), prompt: $('mp-prompt'),
     power: $('mp-power'), fill: $('mp-fill'), label: $('mp-label'), est: $('mp-est'), hint: $('mp-hint'), capture: $('mp-capture'),
     board: $('mp-board'), box: $('mp-board-box'), wait: $('mp-wait'), help: $('mp-help'),
   };
-  foldable(el.help);
+  const help = helpToggle(app.hud); // shown once at the start of the game; H toggles it; a click to play closes it
+  inkSigns(app.hud);
+  const topOfFlag = flagTop(THREE);
   el.box.addEventListener('click', (e) => { if (e.target.closest('#mp-lobby')) backToLobby(); });
   el.wait.addEventListener('click', (e) => { if (e.target.closest('#mp-lobby')) backToLobby(); });
   let toastT = 0, tabBoard = false, boardKey = '', miniKey = '', lead = null, leadHole = -1, lastHole = -1, strokesShown = -1, bannerKey = '';
@@ -70,12 +74,14 @@ export function mountPlayHud(app, S, { backToLobby }) {
   const v3 = new THREE.Vector3();
   const set = (node, prop, v) => { if (node[prop] !== v) node[prop] = v; };
 
-  function toast(text, sub, color, secs = 2.4) {
-    el.msg.textContent = text; el.sub.textContent = sub || '';
+  // name: a player's name at the start of text, drawn in brass as in the mock-up ("<em>Mia</em> holed out!")
+  function toast(text, sub, color, secs = 2.4, name = null) {
+    if (name && text.startsWith(name)) el.msg.innerHTML = `<em>${esc(name)}</em>${esc(text.slice(name.length))}`; else el.msg.textContent = text;
+    el.sub.textContent = sub || '';
     el.bannerPlank.classList.toggle('bad', /c0392b|b23a2b/i.test(color || ''));
     toastT = secs;
   }
-  /** the first player in this hole, for the banner while the timer runs ("Mia holed out! 42 s left") */
+  /** the first player in this hole, for the banner while the timer runs ("Mia holed out!" / "42 s to finish the hole") */
   function firstIn(name) { lead = name; leadHole = S.holeIndex; }
   function tagFor(p) {
     let t = tags.get(p.id);
@@ -129,6 +135,7 @@ export function mountPlayHud(app, S, { backToLobby }) {
       el.hole.textContent = String(S.holeIndex + 1);
       el.holeOf.textContent = S.board ? `Hole ${S.holeIndex + 1}/${S.board.holes.length}` : 'Hole';
       el.par.textContent = `Par ${h.par}`; el.len.textContent = len ? `${Math.round(len)} m` : '';
+      refreshInk();
     }
     // board overlay: the end-of-hole card pins up on the right; Tab and the final board are a big card in the middle
     const final = S.phase === 'final', ending = S.phase === 'scores' && !tabBoard;
@@ -144,17 +151,23 @@ export function mountPlayHud(app, S, { backToLobby }) {
       const nx = document.getElementById('mp-next');
       if (nx) set(nx, 'textContent', String(Math.max(0, Math.ceil((S.phaseEnd - now) / 1000))));
     }
-    // stroke plank
-    if (f.strokes !== strokesShown) { strokesShown = f.strokes; el.strokes.textContent = String(f.strokes); el.ticks.innerHTML = tally(f.strokes); }
-    // banner: a message for a moment, or the hole timer once someone is in
+    // stroke sign: the number in the badge (its ink re-centred when it changes)
+    if (f.strokes !== strokesShown) { strokesShown = f.strokes; el.strokes.textContent = String(f.strokes); refreshInk(); }
+    // banner: a message for a moment, or the hole timer once someone is in ("Mia holed out!" / "30 s to finish the hole")
     const left = S.timerEnd && S.phase === 'playing' ? Math.max(0, Math.ceil((S.timerEnd - now) / 1000)) : null;
-    set(el.timer, 'textContent', left !== null ? `${left} s left` : '');
+    set(el.timer, 'textContent', left !== null ? `${left} s to finish the hole` : '');
     if (leadHole !== S.holeIndex) lead = null;
     let bk;
     if (toastT > 0) bk = 'toast';
-    else if (left !== null && S.serverStatus !== 'sunk') { bk = 'timer'; set(el.msg, 'textContent', `${lead || 'Someone'} holed out!`); set(el.sub, 'textContent', 'finish in'); }
-    else if (left !== null) { bk = 'timer'; set(el.msg, 'textContent', 'You are in!'); set(el.sub, 'textContent', 'waiting for the others ·'); }
+    else if (left !== null && S.serverStatus !== 'sunk') {
+      bk = 'timer';
+      const html = lead && lead !== 'You' ? `<em>${esc(lead)}</em> holed out!` : lead === 'You' ? 'You holed out!' : 'Someone holed out!';
+      if (el.msg.innerHTML !== html) el.msg.innerHTML = html;
+      set(el.sub, 'textContent', '');
+    }
+    else if (left !== null) { bk = 'timer'; set(el.msg, 'textContent', 'You are in!'); set(el.sub, 'textContent', ''); }
     else bk = '';
+    set(el.timer.style, 'display', bk === 'timer' ? '' : 'none');
     if (bk === 'timer') el.bannerPlank.classList.remove('bad');
     if (bk !== bannerKey) { bannerKey = bk; el.toast.style.opacity = bk && S.phase === 'playing' ? '1' : '0'; }
     if (bk && S.phase !== 'playing' && el.toast.style.opacity !== '0') el.toast.style.opacity = '0';
@@ -185,17 +198,17 @@ export function mountPlayHud(app, S, { backToLobby }) {
       if (t.style.getPropertyValue('--c') !== p.color) t.style.setProperty('--c', p.color);
       t.style.display = 'block'; t.style.left = `${((v3.x + 1) / 2 * W).toFixed(1)}px`; t.style.top = `${((1 - v3.y) / 2 * H).toFixed(1)}px`;
     }
-    // pin sign over the flag (replaces the 3D distance sprite so the distance always reads the same way)
-    if (f.cupLabel) {
-      f.cupLabel.visible = false;
-      v3.copy(f.cupLabel.position).project(app.camera);
-      const onScreen = v3.z < 1 && Math.abs(v3.x) < 0.95 && v3.y < 0.9 && v3.y > -0.9 && !f.flyover;
-      el.pin.style.display = onScreen ? 'block' : 'none';
-      if (onScreen) {
-        set(el.dist, 'textContent', `⚑ ${S.serverStatus === 'sunk' ? 'In!' : fmtM(flow.distanceToCup())}`);
-        el.pin.style.left = `${(v3.x + 1) / 2 * W}px`; el.pin.style.top = `${(1 - v3.y) / 2 * H}px`;
-      }
-    } else set(el.dist, 'textContent', S.serverStatus === 'sunk' ? 'In!' : `⚑ ${fmtM(flow.distanceToCup())}`);
+    // pin sign: an arrow-shaped plank floating just above the flag, its tip on the projected top of the flagstick
+    // (replaces the 3D distance sprite); hidden when the flag is off-screen or behind the camera
+    set(el.dist, 'textContent', S.serverStatus === 'sunk' ? 'In!' : fmtM(flow.distanceToCup()));
+    if (f.view) {
+      f.view.label.visible = false;
+      const lp = f.view.label.position;
+      v3.set(lp.x, topOfFlag(f.view), lp.z).project(app.camera);
+      const onScreen = v3.z < 1 && v3.z > -1 && Math.abs(v3.x) < 1 && Math.abs(v3.y) < 1 && !f.flyover;
+      set(el.pin.style, 'display', onScreen ? 'block' : 'none');
+      if (onScreen) { el.pin.style.left = `${((v3.x + 1) / 2 * W).toFixed(1)}px`; el.pin.style.top = `${((1 - v3.y) / 2 * H - PIN_GAP).toFixed(1)}px`; }
+    } else set(el.pin.style, 'display', 'none');
     // my ball marker when it's far or off screen
     const b = f.bRender, dist = Math.hypot(b.x - f.gRender.x, b.z - f.gRender.z);
     v3.set(b.x, b.y + 0.2, b.z).project(app.camera);
@@ -217,9 +230,9 @@ export function mountPlayHud(app, S, { backToLobby }) {
       const est = p > 0 ? gc.estimate(p, kept) : '';
       el.power.style.opacity = '1';
       el.fill.style.width = rodWidth(p * kept);
-      set(el.est, 'textContent', est.replace(/^lands /, ''));
+      set(el.est, 'textContent', estTag(est));
       set(el.label, 'textContent', `Power ${Math.round(p * kept * 100)}% · ${gc.current.name}${est ? ' · ' + est : ''}`);
-      set(el.hint, 'textContent', golfer.state === 'swinging' ? '' : !look.active ? 'Click to capture the mouse, then aim' : f.pulling ? 'Pull back, release to hit' : 'Hold the left button and pull back');
+      set(el.hint, 'textContent', golfer.state === 'swinging' ? '' : !look.active ? 'Click to capture the mouse, then aim' : f.pulling ? 'Pull back… release to hit' : 'Hold the left button and pull back');
     } else el.power.style.opacity = '0';
     let prompt = '';
     if (S.phase !== 'playing' || aiming) prompt = '';
@@ -231,5 +244,5 @@ export function mountPlayHud(app, S, { backToLobby }) {
     if (el.prompt.innerHTML !== prompt) el.prompt.innerHTML = prompt;
   }
 
-  return { toast, firstIn, tagFor, untag, update, tagY, showBoard(on) { tabBoard = on; } };
+  return { toast, firstIn, tagFor, untag, update, tagY, help, showBoard(on) { tabBoard = on; } };
 }

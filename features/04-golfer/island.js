@@ -12,17 +12,17 @@ import { buildBall } from '../01-ball-and-putt/view.js';
 import { createGolfer, golferWorld, knockDown, enterCart, exitCart } from './golfer-physics.js';
 import { buildGolfer } from './golfer-view.js';
 import { createGolferCamera, createMouseLook } from './golfer-camera.js';
-import { useTrail, esc, tally, holeSign, strokeSign, banner, pinSign, powerRod, helpSign, foldable, rodWidth } from '../../core/ui/trail.js';
+import { useTrail, esc, holeSign, strokeSign, banner, pinSign, powerRod, helpBoard, helpToggle, kbd, inkSigns, refreshInk, flagTop, estTag, rodWidth } from '../../core/ui/trail.js';
 import { createGolferClubs, LONG_HOLE_URL } from '../05b-golfer-with-clubs/golfer-clubs.js';
 
 export const HOLE_URL = '/features/04-golfer/golfer-hole.json';
 export const HOLE_URLS = [HOLE_URL, LONG_HOLE_URL]; // N cycles through these
 export const PULL_PX = 260; // pulling the mouse back this many pixels = full power
 
-// HUD in the D1 "trail signs" look (feature A2): the shared signs come from core/ui/trail.js; only island extras here
+// HUD in the owner-approved A2 "trail signs" look (feature A2): the shared signs come from core/ui/trail.js; only island extras here
 const CSS = `
   .gf-fps { position:absolute; right:.8em; top:.6em; font:11px ui-monospace, monospace; color:rgba(251,242,220,.85); background:rgba(60,30,10,.45); padding:2px 6px; border-radius:4px; }
-  .gf-surf { right:2.4em; top:2.4em; font-size:1.25em; padding:.4em 1.6em; display:flex; align-items:center; gap:.5em; }
+  .gf-surf { right:calc(34 * var(--tu)); top:calc(30 * var(--tu)); font-size:1.25em; padding:.4em 1.6em; display:flex; align-items:center; gap:.5em; }
   .gf-surf:empty { display:none; }
   .gf-surf .sw { width:.9em; height:.9em; border-radius:.2em; border:2px solid var(--tr-cream); display:inline-block; }
   .gf-cross { position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; background:rgba(251,242,220,.9); box-shadow:0 0 0 1px rgba(60,30,10,.7); }
@@ -107,17 +107,9 @@ export default async function mount(app) {
   useTrail(app.hud);
   app.hud.innerHTML = `
     ${holeSign({ num: 'gf-holeno', par: 'gf-hole', len: 'gf-len' })}
-    ${strokeSign({ sign: 'gf-strokesign', n: 'gf-strokes', ticks: 'gf-ticks' })}
+    ${strokeSign({ sign: 'gf-strokesign', n: 'gf-strokes' })}
     ${banner('gf-toast', '<span class="msg" id="gf-msg"></span><span class="sub" id="gf-sub"></span>')}
     ${pinSign('gf-pin', 'gf-dist')}
-    ${helpSign('gf-help', 'Golfer island', [
-      '<b>Click</b> to capture the mouse: it looks around · <b>Esc</b> frees it',
-      '<b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump',
-      '<b>E</b> by your ball: address it (the club that fits is picked)',
-      '<b>1 / 2 / 3</b>: putter, chipper, driver · <b>scroll</b>: zoom',
-      '<b>Hold left button, pull the mouse back</b>, release to hit',
-      '<b>Esc</b> or walk away: stop addressing',
-      '<b>V</b> fly over · <b>R</b> restart · <b>N</b> next hole'])}
     <div class="gf-fps" id="gf-fps">-- fps</div>
     <div class="tr-plank nails gf-surf" id="gf-surf"></div>
     <div class="gf-cross" id="gf-cross"></div>
@@ -125,16 +117,25 @@ export default async function mount(app) {
     <div class="gf-marker" id="gf-you"><div class="tr-plank tag">You</div><div class="pin"></div></div>
     <div class="tr-plank nails tr-prompt" id="gf-prompt"></div>
     ${powerRod({ rod: 'gf-power', hint: 'gf-hint', fill: 'gf-fill', cap: 'gf-cap', tag: 'gf-est', label: 'gf-label' })}
-    <div class="tr-plank tr-capture" id="gf-capture"><b>Click to play</b><small>the mouse looks around · Esc frees the cursor · <kbd>H</kbd> help</small></div>
-    <div class="gf-card" id="gf-card"><div class="tr-card" id="gf-card-box"></div></div>`;
+    <div class="tr-plank tr-capture" id="gf-capture"><b>Click to play</b><small>the mouse looks around · Esc frees the cursor</small></div>
+    <div class="gf-card" id="gf-card"><div class="tr-card" id="gf-card-box"></div></div>
+    ${helpBoard('gf-help', [
+      [kbd('Click'), `capture the mouse to look around · ${kbd('Esc')} frees it`],
+      [kbd('W', 'A', 'S', 'D'), `walk · ${kbd('Shift')} run · ${kbd('Space')} jump`],
+      [kbd('E'), 'by your ball: address it (the right club is picked)'],
+      [kbd('1', '2', '3'), 'putter, chipper, driver · scroll zooms'],
+      [kbd('Hold'), 'left button, pull the mouse back, release to hit'],
+      [kbd('V', 'R', 'N'), 'fly over the hole · restart · next hole']])}`;
   const $ = (id) => document.getElementById(id);
   const el = {
-    hole: $('gf-hole'), holeNo: $('gf-holeno'), len: $('gf-len'), strokes: $('gf-strokes'), ticks: $('gf-ticks'), dist: $('gf-dist'), pin: $('gf-pin'),
+    hole: $('gf-hole'), holeNo: $('gf-holeno'), len: $('gf-len'), strokes: $('gf-strokes'), dist: $('gf-dist'), pin: $('gf-pin'),
     msg: $('gf-msg'), sub: $('gf-sub'), est: $('gf-est'), hint: $('gf-hint'), help: $('gf-help'), toast: $('gf-toast'), fps: $('gf-fps'), surf: $('gf-surf'),
     prompt: $('gf-prompt'), power: $('gf-power'), fill: $('gf-fill'), cap: $('gf-cap'), label: $('gf-label'), capture: $('gf-capture'),
     cross: $('gf-cross'), you: $('gf-you'), marker: $('gf-marker'), markerTag: $('gf-marker-tag'), markerArrow: $('gf-marker-arrow'), card: $('gf-card'), box: $('gf-card-box'),
   };
-  foldable(el.help);
+  const help = helpToggle(app.hud); // shown once when the island loads; H toggles it; a click to play closes it
+  inkSigns(app.hud);
+  const topOfFlag = flagTop(THREE);
   const bannerPlank = el.toast.querySelector('.tr-banner');
   let toastT = 0, strokesShown = -1;
   function toast(text, sub, color, secs = 2.4) {
@@ -400,14 +401,17 @@ export default async function mount(app) {
 
     const dc = flow.distanceToCup();
     view.label.setText(flow.status === 'sunk' ? 'In!' : fmtM(dc));
-    // feature A2: the distance shows on a pin sign over the flag (DOM) instead of the 3D sprite
+    // feature A2: the distance shows on an arrow-shaped pin sign floating just above the flag (DOM) instead of the 3D
+    // sprite; its tip sits on the projected top of the flagstick; hidden when the flag is off-screen or behind the camera
     view.label.visible = false;
     {
       const W = app.canvas.clientWidth, H = app.canvas.clientHeight;
-      v3.copy(view.label.position).project(app.camera);
-      const on = v3.z < 1 && Math.abs(v3.x) < 0.95 && v3.y < 0.9 && v3.y > -0.9 && !flyover;
+      app.camera.updateMatrixWorld();
+      v3.set(view.label.position.x, topOfFlag(view), view.label.position.z).project(app.camera);
+      const on = v3.z < 1 && v3.z > -1 && Math.abs(v3.x) < 1 && Math.abs(v3.y) < 1 && !flyover;
       el.pin.style.display = on ? 'block' : 'none';
-      if (on) { const t = `⚑ ${flow.status === 'sunk' ? 'In!' : fmtM(dc)}`; if (el.dist.textContent !== t) el.dist.textContent = t; el.pin.style.left = `${(v3.x + 1) / 2 * W}px`; el.pin.style.top = `${(1 - v3.y) / 2 * H}px`; }
+      const t = flow.status === 'sunk' ? 'In!' : fmtM(dc); if (el.dist.textContent !== t) el.dist.textContent = t;
+      if (on) { el.pin.style.left = `${((v3.x + 1) / 2 * W).toFixed(1)}px`; el.pin.style.top = `${((1 - v3.y) / 2 * H - 4).toFixed(1)}px`; }
     }
     if (endT > 0) { endT -= dt; if (endT <= 0) showCard(); }
     updateMarker();
@@ -417,8 +421,9 @@ export default async function mount(app) {
       el.hole.dataset.h = String(holeIndex);
       el.holeNo.textContent = String(holeIndex + 1); el.hole.textContent = `Par ${hole.par}`;
       el.len.textContent = `${Math.round(Math.hypot(hole.cup[0] - hole.tee[0], hole.cup[1] - hole.tee[1]))} m`;
+      refreshInk();
     }
-    if (flow.strokes !== strokesShown) { strokesShown = flow.strokes; el.strokes.textContent = String(flow.strokes); el.ticks.innerHTML = tally(flow.strokes); }
+    if (flow.strokes !== strokesShown) { strokesShown = flow.strokes; el.strokes.textContent = String(flow.strokes); refreshInk(); }
     el.capture.style.display = look.active || cardShown ? 'none' : 'block';
     el.cross.style.display = look.active && golfer.state !== 'addressing' && !flyover ? 'block' : 'none';
     const kept = sset ? sset.powerKept : 1;
@@ -429,8 +434,8 @@ export default async function mount(app) {
       el.fill.classList.toggle('hot', p > 0.85);
       el.cap.style.left = `${kept * 100}%`; el.cap.style.display = kept < 1 ? 'block' : 'none';
       const cl = gc.current, est = p > 0 ? ` · ${gc.estimate(p, kept)}` : '';
-      el.est.textContent = p > 0 ? gc.estimate(p, kept).replace(/^lands /, '') : '';
-      const hint = golfer.state === 'swinging' ? '' : !look.active ? 'Click to capture the mouse, then aim' : pulling ? 'Pull back, release to hit' : kept < 1 ? `${sset.label} keeps ${Math.round(kept * 100)}% power` : 'Hold the left button and pull back';
+      el.est.textContent = p > 0 ? estTag(gc.estimate(p, kept)) : '';
+      const hint = golfer.state === 'swinging' ? '' : !look.active ? 'Click to capture the mouse, then aim' : pulling ? 'Pull back… release to hit' : kept < 1 ? `${sset.label} keeps ${Math.round(kept * 100)}% power` : 'Hold the left button and pull back';
       if (el.hint.textContent !== hint) el.hint.textContent = hint;
       el.label.textContent = (kept < 1 ? `Power ${Math.round(p * kept * 100)}% (${sset.label.toLowerCase()} keeps ${Math.round(kept * 100)}%)` : `Power ${Math.round(p * 100)}%`) + ` · ${cl.name}${est}`;
     } else el.power.style.opacity = '0';
@@ -477,6 +482,7 @@ export default async function mount(app) {
     get pulling() { return pulling; },
     get flyover() { return flyover; },
     get cardShown() { return cardShown; },
+    get helpOpen() { return help.open; },
     get marker() { return { ...markerInfo }; },
     camera: () => ({ x: app.camera.position.x, y: app.camera.position.y, z: app.camera.position.z, yaw: cam.yaw, pitch: cam.pitch, mode: cam.mode, ground: flow.sim.heightAt(app.camera.position.x, app.camera.position.z) }),
     canAddress: () => canAddressNow(),

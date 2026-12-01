@@ -1,26 +1,32 @@
-// Lobby DOM panel for feature 07a (restyled in feature A2). Plain grey panel, no art. Re-renders from net.state on every network event.
+// Lobby DOM panel for feature 07a (restyled in feature A2, in the owner-approved A2 walnut). Re-renders from net.state on every network event.
 import { useTrail } from '../../core/ui/trail.js';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// Feature A2 (#24): the lobby in the D1 "trail signs" look (core/ui/trail.js): a wooden board on the left holding the
+// Feature A2 (#24): the lobby in the A2 "trail signs" look (core/ui/trail.js, the same walnut, bevel, nails and cream
+// text as the in-game signs): a free-standing wooden board on the left holding the
 // party list as planks, big character cards with the four portraits, a colour picker, and the members on a pinned
 // paper card with ready ticks. Ids, classes and texts the tests read are unchanged.
 const CSS = `
 #pl { position: fixed; left: 1.2em; top: 1.2em; bottom: 1.2em; width: 36em; max-width: calc(100vw - 2.4em); overflow: auto;
   font-size: clamp(12px, 1.6667vh, 20px); padding: 1.2em 1.4em; box-sizing: border-box; pointer-events: auto; color: var(--tr-cream); font-family: var(--tr-sign); line-height: 1.35;
-  border-radius: .9em; box-shadow: 0 .4em 0 var(--tr-plank-dk), 0 .8em 2em rgba(40,20,5,.5);
-  background: repeating-linear-gradient(176deg, rgba(255,255,255,.06) 0 3px, rgba(0,0,0,.05) 3px 7px, rgba(255,255,255,0) 7px 13px), linear-gradient(180deg, var(--tr-plank-lt), var(--tr-plank));
-  text-shadow: 0 2px 0 rgba(60,30,10,.5); scrollbar-color: #6e4a2a transparent; }
+  border-radius: calc(12 * var(--tu)); box-shadow: var(--tr-bevel), var(--tr-lift);
+  background: var(--tr-wood-bg);
+  text-shadow: 0 2px 0 rgba(0,0,0,.6); scrollbar-color: #3a2414 transparent; }
+/* nails in the board's top corners, as on the signs */
+#pl::before, #pl::after { content: ""; position: absolute; top: calc(14 * var(--tu)); width: calc(9 * var(--tu)); height: calc(9 * var(--tu)); border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%,#b9a27a,#6d5a3c 55%,#3a2c1a); box-shadow: 0 1px 0 rgba(255,220,170,.2), 0 0 0 1px rgba(0,0,0,.5); }
+#pl::before { left: calc(12 * var(--tu)); } #pl::after { right: calc(12 * var(--tu)); }
 #pl * { box-sizing: border-box; }
 #pl h1 { font-size: 2em; margin: 0 0 .1em; letter-spacing: .03em; }
-#pl h2 { font-size: .95em; text-transform: uppercase; letter-spacing: .14em; opacity: .85; margin: 1.1em 0 .45em; font-weight: normal; }
+#pl h2 { font-size: .95em; text-transform: uppercase; letter-spacing: .14em; color: var(--tr-cream-dim); margin: 1.1em 0 .45em; font-weight: normal; }
 #pl .row { display: flex; gap: .45em; align-items: center; margin: .3em 0; flex-wrap: wrap; }
 #pl input[type=text], #pl input[type=number] { flex: 1; min-width: 0; padding: .45em .6em; border: 0; border-radius: .4em; font: 1.05em var(--tr-hand);
   background: var(--tr-paper); color: var(--tr-ink); box-shadow: inset 0 2px 3px rgba(0,0,0,.25); text-shadow: none; }
 #pl input[type=number] { width: 4.6em; flex: 0 0 4.6em; font-family: var(--tr-sign); }
-#pl button { padding: .4em .9em; border: 0; border-radius: .45em; font: 1em var(--tr-sign); cursor: pointer; color: var(--tr-cream); text-shadow: 0 1px 0 rgba(40,20,5,.6);
-  background: linear-gradient(180deg, #7a5230, #5a3c22); box-shadow: 0 .2em 0 #3f2814, 0 .3em .6em rgba(30,15,5,.3); }
-#pl button:hover:not(:disabled) { background: linear-gradient(180deg, #8a5d34, #6a4628); color: #fff; }
+#pl button { padding: .4em .9em; border: 0; border-radius: .45em; font: 1em var(--tr-sign); cursor: pointer; color: var(--tr-cream); text-shadow: 0 1px 0 rgba(0,0,0,.6);
+  background: linear-gradient(180deg,rgba(122,82,48,.25),rgba(0,0,0,.2)), var(--tr-wood) 30% 60%/calc(512 * var(--tu)) calc(256 * var(--tu));
+  box-shadow: inset 0 1px 0 rgba(255,214,160,.25), inset 0 0 0 1px rgba(20,10,4,.6), 0 .2em 0 #22140a, 0 .3em .6em rgba(0,0,0,.35); }
+#pl button:hover:not(:disabled) { background: linear-gradient(180deg,rgba(138,93,52,.4),rgba(0,0,0,.05)), var(--tr-wood) 30% 60%/calc(512 * var(--tu)) calc(256 * var(--tu)); color: #fff; }
 #pl button:disabled { opacity: .45; cursor: default; }
 #pl button.big { padding: .6em 1.3em; font-size: 1.2em; font-weight: bold; }
 /* #22: the Ready button keeps dark text on cream, also on hover */
@@ -36,7 +42,8 @@ const CSS = `
 #pl td { padding: .4em .3em; vertical-align: middle; }
 #pl .dot { display: inline-block; width: .9em; height: .9em; border-radius: 50%; vertical-align: -.1em; border: 1px solid rgba(0,0,0,.35); }
 #pl .tag { font-size: .7em; padding: .05em .45em; border-radius: .3em; background: rgba(60,30,10,.18); margin-left: .35em; font-family: var(--tr-sign); letter-spacing: .05em; text-transform: uppercase; vertical-align: .15em; }
-#pl .ok { color: #2f7a2a; font-weight: bold; }
+#pl .ok { color: #a6dc7a; font-weight: bold; } /* light green on the walnut; the paper card keeps the dark leaf green */
+#pl .pl-card .ok { color: #2f7a2a; }
 #pl .ok::before { content: "✔ "; }
 #pl .muted { opacity: .75; }
 #pl .err { background: #f6d6cc; color: #7a1d14; border-radius: .4em; padding: .45em .6em; margin: .5em 0; text-shadow: none; font-family: var(--tr-hand); }
@@ -45,9 +52,9 @@ const CSS = `
 #pl code { font-size: .85em; }
 /* the party board: each party is a plank */
 #pl #pl-list { border-collapse: separate; border-spacing: 0 .45em; }
-#pl #pl-list td { background: linear-gradient(180deg, #a87442, #8a5d34); }
+#pl #pl-list td { background: linear-gradient(180deg,rgba(255,225,180,.14),rgba(0,0,0,.18)), var(--tr-wood) 0 40%/calc(512 * var(--tu)) calc(256 * var(--tu)); }
 #pl #pl-list td:first-child { border-radius: .5em 0 0 .5em; padding-left: .8em; } #pl #pl-list td:last-child { border-radius: 0 .5em .5em 0; padding-right: .6em; }
-#pl #pl-list tr td { box-shadow: 0 .2em 0 #5a3c22; }
+#pl #pl-list tr td { box-shadow: inset 0 1px 0 rgba(255,214,160,.2), inset 0 -2px 0 rgba(0,0,0,.4), 0 .2em 0 #22140a; }
 #pl #pl-list b { font-size: 1.15em; }
 #pl #pl-list .muted { font-size: .85em; }
 /* character picker: four big portrait cards */
