@@ -38,6 +38,8 @@ export const HOLE_TUNING = {
   cupDepth: 0.12,    // m (drawn only)
   sinkDrop: 1.0,     // the ball drops in once it has fallen this many ball radii while over the cup
   tipSpeed: 0.45,    // m/s: slower than this with its centre over the cup, it just tips in
+  dunkSpeed: 7,      // m/s: a ball coming down from the air onto the cup slower than this (along the ground) drops in;
+                     // faster ones hit the back of the cup and bounce on (owner 2026-12-01: chips and drives could never go in)
   nearGround: 0.03,  // m: the ball counts as "on the green" (not flying over the cup) within this
   lipTurnDeg: 40,    // a ball that nearly dropped is turned up to this much as it catches the far edge...
   lipSpeedKept: 0.6, // ...and keeps this share of its speed (at the nearest miss)
@@ -67,7 +69,7 @@ export function createHoleFlow(hole, tuning = {}) {
   const cupY = sim.heightAt(cx, cz);
   if (cupY === null) throw new Error(`${hole.name}: cup is outside the terrain`);
 
-  const st = { strokes: 0, penalties: 0, status: 'playing', overSteps: 0, drop: 0, events: [] };
+  const st = { strokes: 0, penalties: 0, status: 'playing', overSteps: 0, drop: 0, events: [], wasAir: false, airVy: 0 };
   const listeners = {};
   function emit(ev) {
     st.events.push(ev);
@@ -101,6 +103,11 @@ export function createHoleFlow(hole, tuning = {}) {
     const gh = sim.heightAt(p.x, p.z);
     const low = gh !== null && p.y - r - gh < T.nearGround;
     const hs = Math.sqrt(v.x * v.x + v.z * v.z);
+    // landing from the air onto the cup: the ground over the hole isn't really there, so a ball that comes down
+    // inside the cup drops in instead of bouncing off it (unless it is still flying along very fast)
+    const landed = low && st.wasAir && st.airVy < 0;
+    st.wasAir = !low; if (!low) st.airVy = v.y;
+    if (landed && d < T.cupRadius && hs < T.dunkSpeed) { sink(); return; }
     if (d < T.cupRadius && low) {
       st.overSteps++;
       const t = st.overSteps * FIXED_DT;
@@ -137,18 +144,18 @@ export function createHoleFlow(hole, tuning = {}) {
     if (st.status !== 'playing') return false;
     if (!sim.shoot(dir, power)) return false;
     st.strokes++;
-    st.overSteps = 0; st.drop = 0;
+    st.overSteps = 0; st.drop = 0; st.wasAir = false; st.airVy = 0;
     emit({ type: 'stroke', strokes: st.strokes });
     return true;
   }
 
   function place(pos) {
-    st.overSteps = 0; st.drop = 0;
+    st.overSteps = 0; st.drop = 0; st.wasAir = false; st.airVy = 0;
     sim.place(pos);
   }
 
   function reset() {
-    st.strokes = 0; st.penalties = 0; st.status = 'playing'; st.overSteps = 0; st.drop = 0;
+    st.strokes = 0; st.penalties = 0; st.status = 'playing'; st.overSteps = 0; st.drop = 0; st.wasAir = false; st.airVy = 0;
     sim.place(start);
   }
 
