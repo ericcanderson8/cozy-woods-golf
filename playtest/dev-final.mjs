@@ -1,0 +1,45 @@
+// Dev playtest for feature 07 (not QA's test): one tab at 50 ms fake lag + one playing bot, through both holes to the
+// final scoreboard, then a real click on "Back to the lobby". Screenshots dev-mp-final-*. Usage: node playtest/dev-final.mjs [port]
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { createBot } from '../features/07-multiplayer/tools/bot.mjs';
+const port = process.argv[2] || 9001;
+const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
+const out = new URL('./shots/', import.meta.url).pathname;
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+page.on('framenavigated', (f) => { if (f === page.mainFrame()) console.log('navigated', f.url()); });
+await page.goto(`http://localhost:${port}/?island=party`);
+await page.waitForFunction(() => window.game && window.game.ready && window.game.party.state.connected, null, { timeout: 60000 });
+await page.fill('#pl-name', 'Ada'); await page.click('#pl-rename');
+await page.click('#pl-create');
+await page.waitForFunction(() => window.game.party.state.party);
+const partyId = await page.evaluate(() => window.game.party.state.partyId);
+const bot = createBot({ url: `ws://localhost:${port}/ws`, name: 'Late', root: ROOT });
+await bot.ready; await bot.joinParty(partyId); bot.setReady();
+await page.fill('#pl-lag', '50'); await page.click('#pl-lagapply');
+await page.waitForTimeout(500);
+await page.click('#pl-start');
+await page.waitForURL(/island=play/, { timeout: 15000 });
+await page.waitForFunction(() => window.game?.play?.flow && window.game.play.me, null, { timeout: 60000 });
+await page.mouse.click(640, 300); await page.waitForTimeout(500); // capture the mouse, as a player would
+console.log('mouse captured:', await page.evaluate(() => window.game.play.look.active));
+const t0 = Date.now();
+await page.waitForFunction(() => window.game.play.phase === 'scores', null, { timeout: 200000, polling: 500 });
+console.log('hole 1 over after', Date.now() - t0, 'ms');
+await page.screenshot({ path: `${out}dev-mp-final-1-scores.png` });
+await page.waitForFunction(() => window.game.play.phase === 'final', null, { timeout: 200000, polling: 500 });
+console.log('final after', Date.now() - t0, 'ms');
+await page.waitForTimeout(1000);
+await page.screenshot({ path: `${out}dev-mp-final-2-board.png` });
+const btn = await page.waitForSelector('#mp-lobby', { state: 'visible', timeout: 5000 });
+const bb = await btn.boundingBox();
+const hit = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e && (e.id || e.className); }, [bb.x + bb.width / 2, bb.y + bb.height / 2]);
+console.log('element under the button centre:', hit, '; mouse still captured:', await page.evaluate(() => window.game.play.look.active));
+await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+const ok = await page.waitForURL(/island=party/, { timeout: 8000 }).then(() => true, (e) => e.message.split('\n')[0]);
+console.log('back to lobby:', ok, page.url());
+await page.waitForTimeout(1500);
+await page.screenshot({ path: `${out}dev-mp-final-3-lobby.png` });
+bot.close(); await browser.close();

@@ -172,7 +172,11 @@ export default async function mount(app) {
     else if (e.type === 'back') hud.toast(`${nm} is back`, '', '#1f7a34', 1.6);
     else if (e.type === 'released') { hud.toast(`${nm} left the game`, '', '#8a5a00', 2); removePlayer(e.id); }
     else if (e.type === 'join') hud.toast(`${nm} joined`, '', '#1f7a34', 1.6);
-    else if (e.type === 'holeEnd' || e.type === 'final') S.board = e.board;
+    else if (e.type === 'holeEnd' || e.type === 'final') {
+      S.board = e.board;
+      S.phase = e.type === 'final' ? 'final' : 'scores';
+      if (e.phaseEnd !== undefined) S.phaseEnd = e.phaseEnd;
+    }
   });
   net.on('g_shotReject', (m) => {
     S.log.push({ type: 'reject', ...m });
@@ -189,7 +193,7 @@ export default async function mount(app) {
     for (const b of m.balls) {
       const p = player(b.id);
       p.strokes = b.s; p.stat = b.stat;
-      if (b.id === S.me) { reconcile(b); continue; }
+      if (b.id === S.me) { reconcile(b, m.st); continue; }
       p.bufB.push({ t: m.st, x: b.p[0], y: b.p[1], z: b.p[2] });
       if (p.bufB.length > 40) p.bufB.shift();
     }
@@ -209,23 +213,29 @@ export default async function mount(app) {
     ball.atRest = !!b.r;
   }
   function glideFrom(before) { // the drawn ball stays where it was; the gap glides away
-    copyBall(bCur); bPrev.copy(bCur);
-    offset.add(before.sub(bCur));
+    copyBall(bCur); bPrev.copy(bCur); bRender.copy(bCur);
+    // before already includes the old offset: the new offset is the whole gap (adding to it doubled it on every
+    // correction, so a ball at rest that the server kept nudging drifted further away instead of settling)
+    offset.copy(before).sub(bCur);
     if (offset.length() > 12) offset.set(0, 0, 0); // a long way off (out of bounds, a new hole): just go there
   }
-  function adopt(b) {
+  function adopt(b, st) {
     if (!flow) return;
     const before = bRender.clone().add(offset);
     S.steps = b.q; history.clear();
     setBall(b);
     history.set(S.steps, { x: b.p[0], y: b.p[1], z: b.p[2], r: !!b.r });
+    // the snapshot is already (one-way lag) old: run ahead to now, so the next snapshots find their step in the
+    // history instead of being ahead of this screen (which re-adopted on every snapshot)
+    const ahead = st ? Math.max(0, Math.min(60, Math.round((net.serverTime() - st) / 1000 / FIXED_DT))) : 0;
+    for (let k = 0; k < ahead && S.phase === 'playing'; k++) { gc.step(); S.steps++; const p = flow.ball.position; history.set(S.steps, { x: p.x, y: p.y, z: p.z, r: flow.ball.atRest }); }
     glideFrom(before);
   }
-  function reconcile(b) {
+  function reconcile(b, st) {
     S.serverShotId = b.sh; S.serverStrokes = b.s; S.serverStatus = b.stat;
     if (!flow || S.phase !== 'playing') return;
     if (b.sh < S.shotId) return;           // my newest shot hasn't reached the server yet: keep predicting
-    if (b.sh > S.shotId) { S.shotId = b.sh; adopt(b); return; } // (after a reconnect) the server knows better
+    if (b.sh > S.shotId) { S.shotId = b.sh; adopt(b, st); return; } // (after a reconnect) the server knows better
     if (b.stat !== 'playing') return;      // in the cup on the server: the HUD shows that; nothing to steer
     const h = history.get(b.q);
     if (h) {
@@ -234,7 +244,8 @@ export default async function mount(app) {
       if (err > CORRECT_EPS || (restDiff && err > 0.005) || (flow.status !== 'playing' && b.q >= S.steps)) correct(b, err);
     } else if (b.q > S.steps || (b.r && flow.ball.atRest)) {
       const c = flow.ball.position;
-      if (b.q > S.steps || Math.hypot(c.x - b.p[0], c.z - b.p[2]) > CORRECT_EPS) adopt(b);
+      if (Math.hypot(c.x - b.p[0], c.y - b.p[1], c.z - b.p[2]) > CORRECT_EPS || (b.q > S.steps && !(b.r && flow.ball.atRest))) adopt(b, st);
+      else if (b.q > S.steps) S.steps = b.q; // same spot, both at rest: only the step count was behind
     }
   }
   function correct(b, err) {
@@ -347,6 +358,8 @@ export default async function mount(app) {
   // ---- frame
   app.onFrame((dt) => {
     if (!flow) { hud.update(dt, null); return; }
+    // the match is over: give the mouse back so the final board's "Back to the lobby" button can be clicked
+    if (S.phase === 'final' && (look.active || golfer.state === 'addressing')) { leaveAddress(); look.free(); }
     const m = look.take();
     if (golfer.state === 'addressing' && !flyover) {
       golfer.setAim(golfer.aimYaw - m.x * cam.tuning.lookSens * 0.6);

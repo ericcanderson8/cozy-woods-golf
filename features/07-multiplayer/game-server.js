@@ -188,7 +188,8 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
     const last = game.holeIndex >= course.length - 1;
     game.phase = last ? 'final' : 'scores';
     game.phaseEnd = last ? 0 : now() + RULES.scoresMs;
-    event(game, { type: last ? 'final' : 'holeEnd', hole: game.holeIndex, result: res, board: game.board });
+    event(game, { type: last ? 'final' : 'holeEnd', hole: game.holeIndex, phase: game.phase, phaseEnd: game.phaseEnd, result: res, board: game.board });
+    snapshot(game); // the new phase reaches every screen now, not at the next snapshot step
     if (last) {
       // back to the lobby: the party is a lobby again (players come back to it from the final scoreboard)
       const party = parties.get(game.id);
@@ -211,6 +212,9 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
     if (!game.players.some((p) => !p.released)) { stop(game.id); const party = parties.get(game.id); if (party && !party.players.length) parties.delete(game.id); return; }
     if (game.phase === 'final') {
       if (!game.players.some((p) => p.conn)) { if (!game.finalT) game.finalT = t; if (t - game.finalT > 30000) stop(game.id); } else game.finalT = 0;
+      // no physics any more, but keep telling every screen the match is over (4 per second): a tab that missed the
+      // 'final' event, or reconnects now, still gets phase 'final' and the final board
+      if (!game.finalSnapAt || t - game.finalSnapAt >= 250) { game.finalSnapAt = t; snapshot(game); }
       game.last = t; return;
     }
     game.acc += Math.min(250, t - game.last); game.last = t;
