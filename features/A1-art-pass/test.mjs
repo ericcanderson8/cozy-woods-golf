@@ -178,6 +178,29 @@ const RECORDER = () => {
   requestAnimationFrame(loop);
 };
 const takeFrames = (page) => page.evaluate(() => { const f = window.__qa.frames; window.__qa.frames = []; return f; });
+// per-frame camera vs crown recorder (read only): a crown is the kit tree's drawn radius (at least 1.8 m) from
+// 1.5 m above the tree's base to its top; 'drawn' = the art layer has not hidden (zero-scaled) the tree this frame
+const CROWN_RECORDER = () => {
+  const e = window.game.art.state.holes.find((h) => h.group.parent);
+  const trees = e.scenery.items.filter((it) => it.kind.startsWith('tree'));
+  window.__crown = { on: true, frames: 0, visibleCrown: 0, hiddenCrown: 0, anyHidden: 0, where: [], golfer: [], hiddenIds: new Set() };
+  let lastShot = -1e9;
+  const f = (t) => {
+    const R = window.__crown; if (!R.on) return;
+    const c = window.game.app.camera.position, g = window.game.golfer.pos;
+    R.frames++; R.golfer.push([g.x, g.z]);
+    if (e.scenery.items.some((it) => it.hidden)) R.anyHidden++;
+    for (const it of trees) {
+      const top = Math.max(6.5, 6 * it.r / 2.4 + 1);
+      if (Math.hypot(c.x - it.x, c.z - it.z) < Math.max(1.8, it.r) && c.y > it.y + 1.5 && c.y < it.y + top) {
+        if (it.hidden) { R.hiddenCrown++; R.hiddenIds.add(it.i + it.kind); }
+        else { R.visibleCrown++; if (R.where.length < 6) R.where.push(`${it.kind} (${it.x.toFixed(1)}, ${it.z.toFixed(1)}) with the golfer at (${g.x.toFixed(1)}, ${g.z.toFixed(1)})`); if (t - lastShot > 3000 && window.qaCrown) { lastShot = t; window.qaCrown(); } }
+      }
+    }
+    requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
+};
 const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 try {
@@ -191,6 +214,7 @@ try {
     return { name: e.hole.name, size: t.size, spacing: t.spacing, origin: t.origin, legend: t.legend, surfaces: typeof t.surfaces === 'string' ? t.surfaces : Array.from(t.surfaces), tee: e.hole.tee, cup: e.hole.cup };
   });
   info(`hole "${T.name}": ${T.size[0]} x ${T.size[1]} cells of ${T.spacing} m`);
+  info(`art quality: ${JSON.stringify(await page.evaluate(() => window.game.art.quality))}`);
   // physics surface (truth) from the island's own sim
   const surfAt = (pts) => page.evaluate((pts) => pts.map(([x, z]) => window.game.golfer.surfaceAt(x, z)), pts);
   // colour-map pixel at world points (exact texel, no filtering)
@@ -468,16 +492,15 @@ try {
     // run to the cup on foot along 05b's route round the plateau (real keys), watching the camera vs the trees
     {
       const d = driver(p); await d.capture();
+      // loop 2: trees may be hidden (zero-scaled) when the camera is near them, so positions come from
+      // scenery.items (x, y, z, crown radius r, hidden), never from the instance matrices
       const trees = await p.evaluate(() => {
-        const e = window.game.art.state.holes.find((h) => h.group.parent); const out = [];
-        e.scenery.group.traverse((o) => { if (o.isInstancedMesh && /tree/.test(o.parent.name)) { const m = o.instanceMatrix.array; for (let i = 0; i < o.count; i++) out.push([m[i * 16 + 12], m[i * 16 + 13], m[i * 16 + 14]]); } });
-        return out.filter((t, k) => out.findIndex((u) => u[0] === t[0] && u[2] === t[2]) === k);
+        const e = window.game.art.state.holes.find((h) => h.group.parent);
+        return e.scenery.items.filter((it) => it.kind.startsWith('tree')).map((it) => [it.x, it.y, it.z, it.r]);
       });
       let crownShots = 0;
       await p.exposeFunction('qaCrown', async () => { if (crownShots < 2) { crownShots++; await snap(p, `06b-camera-in-tree-${crownShots}`); } });
-      await p.evaluate((trees) => { window.__cams = []; window.__camOn = true; let last = -1e9; const f = (t) => { const c = window.game.app.camera.position, g = window.game.golfer.pos; window.__cams.push([c.x, c.y, c.z, g.x, g.y, g.z]);
-        if (t - last > 3000 && trees.some((tr) => Math.hypot(c.x - tr[0], c.z - tr[2]) < 1.8 && c.y > tr[1] + 1.8 && c.y < tr[1] + 6.5)) { last = t; window.qaCrown(); }
-        if (window.__camOn) requestAnimationFrame(f); }; requestAnimationFrame(f); }, trees);
+      await p.evaluate(CROWN_RECORDER);
       const route = [[80, 19], [106, 19], [137, 17.8], [155, 8.4]];
       for (const [x, z] of route) { await d.runTo(x, z, 1.5, 30000); if (x === 106) await snap(p, '06a-route-ramp'); }
       const s = await d.S();
@@ -485,14 +508,10 @@ try {
       const s2 = await d.S();
       await d.turnTo(yawTo(s.cup.x - s2.p.x, s.cup.z - s2.p.z)); await p.waitForTimeout(800);
       await snap(p, '06-cup-close');
-      const cams = await p.evaluate(() => { window.__camOn = false; return window.__cams; });
-      // a crown is roughly 1.6-2.6 m round, 2-6 m up (kit trees at scale ~1); a trunk ~0.3 m round from the ground
-      let inCrown = 0, golferInTrunk = 0, worst = 1e9; const where = [];
-      for (const c of cams) for (const t of trees) {
-        const dh = Math.hypot(c[0] - t[0], c[2] - t[2]); if (dh < 1.8 && c[1] > t[1] + 1.8 && c[1] < t[1] + 6.5) { inCrown++; if (where.length < 3 || Math.hypot(where[where.length - 1][0] - t[0], where[where.length - 1][1] - t[2]) > 3) where.push([t[0], t[2], c[3], c[5]]); }
-        const dg = Math.hypot(c[3] - t[0], c[5] - t[2]); worst = Math.min(worst, dg); if (dg < 0.5) golferInTrunk++;
-      }
-      check('scenery', inCrown === 0 && golferInTrunk === 0, `ran 05b's route round the plateau to the long hole's cup (${cams.length} frames, golfer ended ${f1(Math.hypot(s2.p.x - s.cup.x, s2.p.z - s.cup.z))} m from the cup): camera frames inside a tree crown ${inCrown}, golfer frames through a trunk ${golferInTrunk} (nearest a trunk: ${f2(worst)} m)${where.length ? '; crowns at ' + where.slice(0, 4).map((w) => `tree (${f1(w[0])}, ${f1(w[1])}) with the golfer at (${f1(w[2])}, ${f1(w[3])})`).join(', ') : ''}`);
+      const R = await p.evaluate(() => { window.__crown.on = false; return { ...window.__crown, hiddenIds: window.__crown.hiddenIds.size }; });
+      let golferInTrunk = 0, worst = 1e9;
+      for (const c of R.golfer) for (const t of trees) { const dg = Math.hypot(c[0] - t[0], c[1] - t[2]); worst = Math.min(worst, dg); if (dg < 0.5) golferInTrunk++; }
+      check('scenery', R.visibleCrown === 0 && golferInTrunk === 0 && R.frames > 300, `ran 05b's route round the plateau to the long hole's cup with real keys (${R.frames} frames, golfer ended ${f1(Math.hypot(s2.p.x - s.cup.x, s2.p.z - s.cup.z))} m from the cup): camera frames inside a DRAWN tree crown ${R.visibleCrown}, inside a crown the art had hidden ${R.hiddenCrown}, frames with any tree/bush hidden ${R.anyHidden}; golfer frames through a trunk ${golferInTrunk} (nearest a trunk: ${f2(worst)} m)${R.where.length ? '; drawn crowns at ' + R.where.slice(0, 4).join(', ') : ''}`);
     }
     await p.context().close();
     const h = await newPage();
@@ -518,14 +537,14 @@ try {
       await open(p, `island=golfer&hole=${hole}`);
       const S = await p.evaluate(() => {
         const e = window.game.art.state.holes.find((h) => h.group.parent);
-        const items = [];
-        e.scenery.group.traverse((o) => {
-          if (!o.isInstancedMesh) return;
-          const kind = o.parent.name.replace('kit-', ''); const m = o.instanceMatrix.array;
-          if (items.some((it) => it.mesh === o.parent.uuid)) return;
-          for (let i = 0; i < o.count; i++) items.push({ kind, x: m[i * 16 + 12], y: m[i * 16 + 13], z: m[i * 16 + 14], mesh: o.parent.uuid });
-        });
-        return { items, counts: e.scenery.counts, tee: e.hole.tee, cup: [e.hole.cup[0], e.hole.cup[1]], name: e.hole.name };
+        // positions from scenery.items (a tree the camera is near is zero-scaled in its instance matrix);
+        // cross-check: every item's instance is either its own matrix or hidden
+        const items = e.scenery.items.map((it) => ({ kind: it.kind, x: it.x, y: it.y, z: it.z, r: it.r, hidden: it.hidden }));
+        let mism = 0; const meshes = {};
+        e.scenery.group.children.forEach((g) => { meshes[g.name.replace(/^kit-/, '')] = g.children.find((c) => c.isInstancedMesh); });
+        for (const it of e.scenery.items) { const im = meshes[it.kind]; if (!im) { mism++; continue; } const a = im.instanceMatrix.array; if (!it.hidden && Math.hypot(a[it.i * 16 + 12] - it.x, a[it.i * 16 + 14] - it.z) > 0.01) mism++; }
+        const total = Object.values(meshes).reduce((n, im) => n + (im ? im.count : 0), 0);
+        return { mism, total, items, counts: e.scenery.counts, tee: e.hole.tee, cup: [e.hole.cup[0], e.hole.cup[1]], name: e.hole.name };
       });
       const items = S.items;
       const rings = [];
@@ -543,6 +562,7 @@ try {
       const side = items.map((it) => { const [ax, az] = S.tee, [bx, bz] = S.cup; return Math.sign((bx - ax) * (it.z - az) - (bz - az) * (it.x - ax)); });
       const left = side.filter((v) => v > 0).length, right = side.filter((v) => v < 0).length;
       const trees = items.filter((i) => i.kind.startsWith('tree')).length, bushes = items.filter((i) => i.kind.startsWith('bush')).length, rocks = items.filter((i) => i.kind.startsWith('rock')).length;
+      info(`hole ${hole}: scenery.items ${items.length} vs ${S.total} drawn instances; items whose instance is elsewhere: ${S.mism}`);
       check('scenery', trees > 10 && bushes > 3 && rocks > 3 && left > 5 && right > 5,
         `hole ${hole} "${S.name}": ${trees} trees, ${bushes} bushes, ${rocks} rocks; ${left} on the left of the tee-cup line and ${right} on the right`);
       check('scenery', onPlay === 0 && near === 0 && minLine >= 10, `hole ${hole}: none on a playable surface (${onPlay}), none within 3 m of one (${near}), nearest to the tee-cup line ${f1(minLine)} m${bad.length ? ': ' + bad.slice(0, 6).join('; ') : ''}`);
@@ -554,11 +574,32 @@ try {
           const [ax, az] = route[k], [bx, bz] = route[k + 1]; const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz; const t = Math.max(0, Math.min(1, ((it.x - ax) * dx + (it.z - az) * dz) / l2));
           const dd = Math.hypot(it.x - ax - dx * t, it.z - az - dz * t); if (dd < minR) { minR = dd; who = `${it.kind}@(${f1(it.x)},${f1(it.z)})`; }
         }
-        info(`long hole: nearest tree to the walking route round the plateau (05b's path) is ${f1(minR)} m (${who})`);
+        check('scenery', minR >= 4, `long hole: nearest tree trunk to the walking route round the plateau (05b's path, tee -> (80,19) -> (106,19) -> (137,17.8) -> (155,8.4) -> cup) is ${f1(minR)} m (${who}); limit 4 m`);
         p.__trees = items.filter((i) => i.kind.startsWith('tree'));
       }
       await p.mouse.click(640, 300); await p.waitForTimeout(300);
       await snap(p, `09-scenery-hole${hole}`);
+      if (hole === 1) {
+        // run (real keys) straight at the nearest tree to the tee, through it and 6 m out the far side, then back
+        const d = driver(p); await d.capture();
+        const g0 = await d.S();
+        const t = items.filter((i) => i.kind.startsWith('tree')).sort((a, b) => Math.hypot(a.x - g0.p.x, a.z - g0.p.z) - Math.hypot(b.x - g0.p.x, b.z - g0.p.z))[0];
+        const dx = t.x - g0.p.x, dz = t.z - g0.p.z, l = Math.hypot(dx, dz);
+        await p.exposeFunction('qaCrown', async () => { await snap(p, '09b-camera-in-tree'); });
+        await p.evaluate(CROWN_RECORDER);
+        await d.runTo(t.x - dx / l * 3.5, t.z - dz / l * 3.5, 1.0, 30000);
+        await snap(p, '09c-running-at-tree');
+        await d.runTo(t.x, t.z, 0.6, 15000);
+        await snap(p, '09d-at-tree-trunk');
+        await d.runTo(t.x + dx / l * 6, t.z + dz / l * 6, 1.0, 15000);
+        const R = await p.evaluate(() => { window.__crown.on = false; return { ...window.__crown, golfer: null, hiddenIds: window.__crown.hiddenIds.size }; });
+        await d.runTo(g0.p.x, g0.p.z, 1.5, 40000);
+        await d.turnTo(yawTo(t.x - g0.p.x, t.z - g0.p.z)); await p.waitForTimeout(600);
+        const back = await p.evaluate(() => { const e = window.game.art.state.holes.find((h) => h.group.parent); return { hidden: e.scenery.items.filter((i) => i.hidden).length, stat: e.scenery.stats.hidden }; });
+        await snap(p, '09e-tree-back');
+        check('scenery', R.visibleCrown === 0 && R.frames > 100, `hole 1: ran straight at the nearest tree (${t.kind} at (${f1(t.x)}, ${f1(t.z)}), ${f1(l)} m from the tee), through its trunk and 6 m beyond: ${R.frames} frames, camera inside a DRAWN crown ${R.visibleCrown}, inside a hidden crown ${R.hiddenCrown}${R.where.length ? ': ' + R.where.slice(0, 3).join(', ') : ''}`);
+        check('scenery', back.hidden === 0, `hole 1: back on the tee looking at that tree, trees/bushes still hidden: ${back.hidden} (shown again once the camera moved on)`);
+      }
     }
     await p.context().close();
   }
