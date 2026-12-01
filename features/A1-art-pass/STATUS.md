@@ -37,6 +37,10 @@ kit pieces copied to `core/art/assets/kit/` (the server only serves `/core/` and
   GPUs keep the full look.
 - The hidden grey golfer keeps running its update() under the character (loop 2), so feature 04's swing check
   reads real arm angles again.
+- Older tests, art on (default), loop 2 dev run on a heavily loaded machine (load ~10-12 on 8 cores, other
+  builds running): 05b's own items 6/6 PASS incl. the long-hole walk; feature 04 9/10 (swing and move PASS; its
+  only fail is the nested 03 -> 02 -> 01 chain, where 01's '60 fps on the island' failed under load). Feature 01
+  run alone afterwards: 10/10 PASS.
 
 Known for next loops: Puddle (G2) arms still dip 2-5 cm into the round body at top/finish.
 Impact poses are shifted 4-10 cm (driver/chipper) to land the face on the ball, so feet slide slightly in the
