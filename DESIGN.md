@@ -47,6 +47,7 @@ Every overarching decision is recorded here. The owner decides these; agents don
 | 27 | Build order | **Multiplayer (07) before golf carts (06)**, built alongside the art pass; carts get synced when they arrive | 2026-11-30 |
 | 28 | Scenery collision | Trees, bushes and rocks become **solid for balls and golfers** (a ball can hit a tree and drop; golfers walk around trunks). Its own small physics feature after multiplayer, run on the server | 2026-11-30 |
 | 29 | Stance distance | The ball-to-feet distance at address is **per character and club**, matching each character's swing pose, so the model doesn't shift when you step up. Physics change, done with the multiplayer + art merge so it syncs | 2026-11-30 |
+| 30 | Zoom (revises 5 and 10) | The **mouse wheel zooms** the camera (2.5–14 m, remembered between games); clubs switch with **1/2/3 only**. Default camera closer: 4 m behind the golfer (was 5.4) | 2026-11-30 |
 
 ### Still to decide (owner)
 - Working title.
