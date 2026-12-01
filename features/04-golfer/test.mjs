@@ -559,7 +559,7 @@ if (!SKIP_BROWSER) {
   await page.mouse.down();
   await moveRel(0, 100, 8);
   const sPull = await S(); dm = await dom();
-  const fillPull = parseFloat(dm.fill);
+  const fillPull = parseFloat(String(dm.fill).replace(/^calc\(/, '')); // A2: the power rod width is calc(<p*100>% - <n>em); the leading % is the power
   await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' }); await page.waitForTimeout(150);
   await page.mouse.up(); await page.waitForTimeout(400);
   const sRc = await S();

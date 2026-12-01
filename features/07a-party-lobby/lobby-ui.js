@@ -60,17 +60,20 @@ const CSS = `
 #pl button.ch.sel { border-color: var(--tr-flag); background: #fffbe9; transform: translateY(-.15em); }
 #pl #pl-colors { gap: .55em; margin: .5em 0; }
 /* the members on a pinned paper card */
-#pl .pl-card { margin: .9em 0 .4em; color: var(--tr-ink); text-shadow: none; padding: 1.2em 1em .7em; transform: rotate(-.8deg); }
+#pl .pl-card { margin: .7em 0 .3em; color: var(--tr-ink); text-shadow: none; padding: 1em 1em .5em; transform: rotate(-.8deg); }
 #pl .pl-card h3 { font-size: 1.3em; }
-#pl #pl-members td { white-space: nowrap; padding-top: .1em; padding-bottom: .1em; font-size: 1em; height: 1.95em; }
+#pl #pl-members td { white-space: nowrap; padding-top: 0; padding-bottom: 0; font-size: 1em; height: 1.55em; }
 #pl #pl-members { table-layout: fixed; }
 #pl #pl-members td:nth-child(1) { width: 2.7em !important; } #pl #pl-members td:nth-child(3) { width: 4.6em; } #pl #pl-members td:nth-child(4) { width: 3em; } #pl #pl-members td:nth-child(5) { width: 3em !important; }
 #pl #pl-members td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
 #pl #pl-members td:nth-child(2) b { display: inline-block; max-width: 7.2em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 #pl #pl-members .muted { opacity: .55; }
 #pl #pl-members button.pl-kick { padding: .15em .6em; font-size: .75em; }
-#pl img.chicon { width: 1.2em; height: 1.9em; object-fit: contain; vertical-align: middle; margin-left: .2em; }
+#pl img.chicon { width: 1.1em; height: 1.5em; object-fit: contain; vertical-align: middle; margin-left: .2em; }
 #pl #pl-lagstate { font-size: .9em; }
+/* inside a party the panel must fit 8 members + the latency test at 720p: smaller portrait cards */
+#pl .pl-card ~ .chars button.ch img { height: 3.4em; }
+#pl .pl-card ~ .chars { margin-bottom: .3em; }
 #pl #pl-members .tag { font-size: .55em; padding: .05em .3em; }
 #pl #pl-members .pl-ping { font-size: .75em; font-family: var(--tr-sign); }
 #pl #pl-members .pl-ready { font-size: .9em; }
