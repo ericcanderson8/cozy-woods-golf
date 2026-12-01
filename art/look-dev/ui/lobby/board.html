@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lobby Options Board</title>
+<style>
+  :root { --bg: #2a1c12; --ink: #f6ead0; --dim: #cdbb98; --brass: #e2b45c; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: Rockwell, "Roboto Slab", Georgia, serif; padding: 28px 32px 36px; }
+  h1 { margin: 0 0 4px; font-size: 30px; } p.lede { margin: 0 0 22px; color: var(--dim); font-size: 15px; max-width: 1100px; line-height: 1.45; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 22px; }
+  h2 { margin: 0 0 10px; font-size: 22px; color: var(--brass); } h2 span { color: var(--dim); font-size: 14px; font-weight: normal; margin-left: 8px; }
+  figure { margin: 0 0 18px; } img { width: 100%; display: block; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+  figcaption { font-size: 14px; color: var(--dim); margin-top: 6px; } figcaption b { color: var(--ink); }
+</style>
+</head>
+<body>
+<h1>Cozy Woods Golf: party lobby, option A "Clubhouse lawn"</h1>
+<p class="lede">This is a live three.js mock-up. The real golfers (G1 to G4) are tinted by each player's colour the same way the game does it, and they stand on log-slice pads over a still of the hole 1 island green. Your golfer is in front on the glowing pad. Players 2 to 4 stand beside you, and players 5 to 8 appear on a back row once the party has more than 4. The lobby keeps only the controls it already has: name and Rename, party list with Join, Create party, party name, members with ready state and ping, Ready, Start and Kick (host only), Leave, character and colour pickers, the dev lag test, note and error lines, and the "starting" banner.</p>
+<div class="grid">
+  <figure><img src="A-1.png" alt=""><figcaption><b>A-1</b>: not in a party. The party board (opened from the top bar) and the dev corner are open. There is an error slip after trying to join a full party, Create is the big call to action, and the empty pads show "+" markers.</figcaption></figure>
+  <figure><img src="A-2.png" alt=""><figcaption><b>A-2</b>: you host a party of 3. Start is locked until the others are ready, Ready up sits under it, there is a Kick on each tag and a note slip, and one front pad is empty.</figcaption></figure>
+  <figure><img src="A-3.png" alt=""><figcaption><b>A-3</b>: a full party of 8, with 4 in front and 4 on the back row. Ready states are mixed and the 16-character name fits. Back-row tags lift above the front ones when they would collide.</figcaption></figure>
+  <figure><img src="A-skin-swap.png" alt=""><figcaption><b>Skin check</b>: in A-2, Brock was picked from the locker with pink as the colour, and your golfer on the centre pad changed to match.</figcaption></figure>
+  <figure><img src="A-starting.png" alt=""><figcaption><b>Starting</b>: the "Game starting… loading the hole" banner.</figcaption></figure>
+  <figure><img src="A-720.png" alt=""><figcaption><b>1280×720</b>, full party: nothing is cut off or overlapping. A-1-720.png and A-2-720.png check the other states.</figcaption></figure>
+</div>
+</body>
+</html>
