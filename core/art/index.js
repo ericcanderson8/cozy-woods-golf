@@ -55,14 +55,16 @@ function buildSky(lite) {
   return sky;
 }
 
+let appRef = null; // for compiling grass shaders at load
 export function enable(app) {
+  appRef = app;
   const { scene, sun, camera } = app;
   const quality = detectQuality(app.renderer);
   art.quality = quality;
   if (quality.lite) {
     GRASS.FAR = 26; GRASS.NEAR = 8; GRASS.DENSITY = 3;
     // grass band 2 (blade clumps) sparser and shorter-reaching; band 3 (ground speckle) starts nearer to match
-    Object.assign(GRASS, { MID_IN0: 12, MID_IN1: 22, MID_NEAR: 35, MID_FAR: 60, MID_DENSITY: 0.6 });
+    Object.assign(GRASS, { MID_IN0: 12, MID_IN1: 22, MID_NEAR: 35, MID_FAR: 60, MID_DENSITY: 0.3 });
     // software rendering is paid per pixel: draw at 0.6 resolution (the canvas is scaled up by the page)
     app.renderer.setPixelRatio(Math.min(app.renderer.getPixelRatio(), 0.6));
     app.renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -181,4 +183,6 @@ async function dress(group, hole, flow, holes) {
   }
   const grass = await buildGrass(hole, look, heightAt);
   group.add(grass.group); entry.grass = grass;
+  // compile the grass shaders (both bands) and the terrain's now, not mid-swing when a band first comes into view
+  if (appRef) { grass.precompile(appRef.renderer, appRef.camera, appRef.scene); grass.update(appRef.camera, appRef.camera.position); }
 }

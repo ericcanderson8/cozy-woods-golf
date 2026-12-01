@@ -16,8 +16,8 @@ import * as THREE from 'three';
 import { kitMesh } from './kit.js';
 
 export const GRASS = {
-  TILE: 10, NEAR: 14, FAR: 30, DENSITY: 8,                                   // band 1: kit tufts per m² at full density
-  MID_IN0: 16, MID_IN1: 28, MID_NEAR: 60, MID_FAR: 100, MID_DENSITY: 1.6,   // band 2: blade clumps per m²
+  TILE: 10, NEAR: 14, FAR: 30, DENSITY: 10, TUFT_WIDE: 1.3,                 // band 1: kit tufts per m² at full density, x/z widening
+  MID_IN0: 16, MID_IN1: 28, MID_NEAR: 60, MID_FAR: 100, MID_DENSITY: 0.6,   // band 2: blade clumps per m² (matched on screen to band 1)
 };
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -30,25 +30,31 @@ export const midDensityAt = (d) => Math.min(clamp01((d - GRASS.MID_IN0) / (GRASS
 // the most band 2 density anywhere in [a, b] (the curve is a trapezoid)
 const midDensityIn = (a, b) => (b >= GRASS.MID_IN1 && a <= GRASS.MID_NEAR ? 1 : Math.max(midDensityAt(a), midDensityAt(b)));
 
-// band 2 clump: a few flat blades, one triangle each, leaning out from the centre; vertex colours from the style
-// guide's tuft colours (base #2E6223, mid #4E8A30, tip #8DB548); normals mostly up so the clump is lit like the ground
-function bladeClump(seed = 11, blades = 6) {
-  const R = rng(seed);
+// band 2 clump: a few short, broad flat blades (one triangle each, both windings so every face keeps its up-ish
+// normal: three's double-sided flip would light the back of half the blades from below and turn them dark).
+// Vertex colours from the style guide's tuft colours (base #2E6223, mid #4E8A30, tip #8DB548), weighted toward
+// mid and tip so a clump reads as light on screen as the kit tufts do.
+export const CLUMP = { blades: 5, h: [0.24, 0.42], halfW: [0.07, 0.1], lean: [0.05, 0.13], spread: 0.16, baseMix: 0.55, tip: [0.3, 0.7], tilt: 0.6 };
+function bladeClump(seed = 11) {
+  const R = rng(seed), C = CLUMP, rr = ([lo, hi]) => lo + R() * (hi - lo);
   const base = new THREE.Color(0x2e6223), mid = new THREE.Color(0x4e8a30), tipC = new THREE.Color(0x8db548);
   const pos = [], nor = [], col = [];
-  for (let b = 0; b < blades; b++) {
-    const a = (b / blades) * Math.PI * 2 + R() * 0.8, r = 0.05 + R() * 0.17;
+  for (let b = 0; b < C.blades; b++) {
+    const a = (b / C.blades) * Math.PI * 2 + R() * 0.8, r = 0.03 + R() * C.spread;
     const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
-    const h = 0.34 + R() * 0.3, lean = 0.07 + R() * 0.16, w = 0.07 + R() * 0.03;
+    const h = rr(C.h), lean = rr(C.lean), w = rr(C.halfW);
     const fa = a + Math.PI / 2 + (R() - 0.5) * 0.9;            // blade faces roughly across the lean
     const wx = Math.cos(fa) * w, wz = Math.sin(fa) * w;
     const tx = cx + Math.cos(a) * lean, tz = cz + Math.sin(a) * lean;
-    pos.push(cx - wx, 0, cz - wz, cx + wx, 0, cz + wz, tx, h, tz);
-    const t = new THREE.Color().copy(mid).lerp(tipC, 0.35 + R() * 0.5);
-    const bs = new THREE.Color().copy(base).lerp(mid, R() * 0.3);
-    col.push(bs.r, bs.g, bs.b, bs.r, bs.g, bs.b, t.r, t.g, t.b);
-    const n = new THREE.Vector3(Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35).normalize();
-    for (let k = 0; k < 3; k++) nor.push(n.x, n.y, n.z);
+    const t = new THREE.Color().copy(mid).lerp(tipC, rr(C.tip));
+    const bs = new THREE.Color().copy(base).lerp(mid, C.baseMix + R() * (1 - C.baseMix));
+    const n = new THREE.Vector3(Math.cos(a) * C.tilt, 1, Math.sin(a) * C.tilt).normalize();
+    const v0 = [cx - wx, 0, cz - wz], v1 = [cx + wx, 0, cz + wz], v2 = [tx, h, tz];
+    for (const tri of [[v0, v1, v2], [v1, v0, v2]]) {
+      for (const v of tri) pos.push(...v);
+      col.push(bs.r, bs.g, bs.b, bs.r, bs.g, bs.b, t.r, t.g, t.b);
+      for (let k = 0; k < 3; k++) nor.push(n.x, n.y, n.z);
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -83,7 +89,7 @@ export async function buildGrass(hole, look, heightAt, seed = 7) {
   });
   // band 2 material: the same keep/shrink fade with the trapezoid density, plus a gentle grow with distance
   const midU = { uIn: { value: new THREE.Vector2(GRASS.MID_IN0, GRASS.MID_IN1) }, uOut: { value: new THREE.Vector2(GRASS.MID_NEAR, GRASS.MID_FAR) } };
-  const midMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const midMat = new THREE.MeshLambertMaterial({ vertexColors: true }); // front side only: the clump has both windings
   midMat.onBeforeCompile = (sh) => {
     sh.uniforms.uCam = camPos; sh.uniforms.uIn = midU.uIn; sh.uniforms.uOut = midU.uOut;
     sh.vertexShader = sh.vertexShader
@@ -92,7 +98,7 @@ export async function buildGrass(hole, look, heightAt, seed = 7) {
   vec3 artBase = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   float artD = distance(artBase.xz, uCam.xz);
   float artDens = min(clamp((artD - uIn.x) / (uIn.y - uIn.x), 0.0, 1.0), 1.0 - clamp((artD - uOut.x) / (uOut.y - uOut.x), 0.0, 1.0));
-  transformed *= smoothstep(aKeep - 0.12, aKeep, artDens) * (1.0 + 0.35 * smoothstep(30.0, 100.0, artD));`);
+  transformed *= smoothstep(aKeep - 0.12, aKeep, artDens) * (1.0 + 0.15 * smoothstep(30.0, 100.0, artD));`);
   };
   midMat.customProgramCacheKey = () => 'art-grass-mid';
   const clumpGeo = bladeClump();
@@ -130,7 +136,7 @@ export async function buildGrass(hole, look, heightAt, seed = 7) {
       const keep = new Float32Array(list.length);
       list.forEach(([x, y, z, rot, scl, kp], i) => {
         e.set((R() - 0.5) * 0.2, rot, (R() - 0.5) * 0.2); q.setFromEuler(e);
-        p.set(x, y - 0.01, z); sc.set(scl, scl * (0.85 + R() * 0.3), scl);
+        p.set(x, y - 0.01, z); sc.set(scl * GRASS.TUFT_WIDE, scl * (0.85 + R() * 0.3), scl * GRASS.TUFT_WIDE);
         im.setMatrixAt(i, m4.compose(p, q, sc)); keep[i] = kp;
       });
       im.geometry = im.geometry.clone();
@@ -167,7 +173,7 @@ export async function buildGrass(hole, look, heightAt, seed = 7) {
       im.geometry.setAttribute('aKeep', new THREE.InstancedBufferAttribute(keep, 1));
       im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
       im.computeBoundingBox(); im.computeBoundingSphere();
-      im.boundingSphere.radius += 0.5; // the shader grows far clumps by up to 1.35x
+      im.boundingSphere.radius += 0.5; // the shader grows far clumps by up to 1.15x
       im.receiveShadow = false; im.castShadow = false;
       im.userData = { cx: tx + T / 2, cz: tz + T / 2, keep, full: mid.length, band: 2 };
       im.name = 'grass-tile-mid';
@@ -205,5 +211,11 @@ export async function buildGrass(hole, look, heightAt, seed = 7) {
     }
     stats.drawnMidTiles = mt; stats.drawnClumps = mn;
   }
-  return { group, update, stats };
+  // build every grass shader now (at load) instead of the first frame a band comes into view: three only compiles
+  // visible objects, so tiles hidden by distance are shown for the compile; the next update() sets them back
+  function precompile(renderer, camera, scene) {
+    for (const im of tiles.concat(midTiles)) im.visible = true;
+    try { renderer.compile(group, camera, scene); } catch (e) { /* drawn on first use instead */ }
+  }
+  return { group, update, stats, precompile };
 }

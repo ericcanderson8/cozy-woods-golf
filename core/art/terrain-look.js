@@ -201,9 +201,9 @@ float artN(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.
       float n = 0.5 + (artN(wp * 1.7) - 0.5) * a1 * 0.9 + (artN(wp * 4.1 + 17.0) - 0.5) * a2 * 0.7;
       n += (artN(wp * vec2(0.35, 0.9) + 3.0) - 0.5) * 0.35;  // long soft streaks, visible at any distance
       vec3 base = diffuseColor.rgb;
-      vec3 g = base * 0.78;                                   // long grass reads darker than mown ground
-      g = mix(g, base * 0.5, smoothstep(0.52, 0.85, n));      // shaded hollows between clumps
-      g = mix(g, base * vec3(1.12, 1.18, 0.92), smoothstep(0.42, 0.12, n) * 0.6);  // sunlit blade tips
+      vec3 g = base * 0.96;                                   // overall about as light as the near rough
+      g = mix(g, base * 0.8, smoothstep(0.55, 0.85, n));      // shaded hollows between clumps
+      g = mix(g, base * vec3(1.14, 1.2, 0.92), smoothstep(0.45, 0.15, n) * 0.7);  // sunlit blade tips
       diffuseColor.rgb = mix(base, g, artFar);
     }
   }

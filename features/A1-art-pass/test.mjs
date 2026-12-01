@@ -454,7 +454,66 @@ try {
       });
       return r;
     });
-    check('grass', V.band1 + V.band2 >= 300 && V.beyond110 === 0, `rough 60-90 m from the camera has grass in view (tee, facing the hole): ${V.band2} blade clumps + ${V.band1} tufts drawn at > 1/3 size; past 110 m: ${V.beyond110}`);
+    check('grass', V.band1 + V.band2 >= 150 && V.beyond110 === 0, `rough 60-90 m from the camera has grass in view (tee, facing the hole): ${V.band2} blade clumps + ${V.band1} tufts drawn at > 1/3 size; past 110 m: ${V.beyond110}`);
+    // owner's criterion (2026-12-01): "in a screenshot both should look pretty similar". From a few viewpoints the
+    // frame is drawn three times in one task (as is, without the grass, and with the terrain coded as distance +
+    // rough mask and everything else black; the page is restored right after) and the rough pixels whose ground lies
+    // where band 1 is full (3-13 m) are compared with those where band 2 is full (32-60 m): mean sRGB luminance and
+    // hue, and coverage (share of those pixels the grass changes). Only viewpoints where both regions fill >= 2%
+    // of the screen are judged.
+    const bandLook = () => page.evaluate(async () => {
+      const THREE = await import('three');
+      const g = window.game, app = g.app, r = app.renderer, scene = app.scene, cam = app.camera;
+      const gl = r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+      const read = () => { const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+      const e = g.art.state.holes.find((x) => x.group.parent);
+      const terrain = e.group.getObjectByName('terrain');
+      r.render(scene, cam); const A = read();
+      e.grass.group.visible = false; r.render(scene, cam); const B = read();
+      const coder = new THREE.ShaderMaterial({ uniforms: { uMask: { value: terrain.material.map.userData.roughMask } },
+        vertexShader: 'varying vec3 vW; varying vec2 vUv; void main() { vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }',
+        fragmentShader: 'uniform sampler2D uMask; varying vec3 vW; varying vec2 vUv; void main() { gl_FragColor = vec4(distance(vW.xz, cameraPosition.xz) / 200.0, texture2D(uMask, vUv).r, 1.0, 1.0); }' });
+      const black = new THREE.MeshBasicMaterial({ color: 0, fog: false });
+      const saved = []; const bg = scene.background, fog = scene.fog;
+      try {
+        scene.traverse((o) => { if (o === terrain) { saved.push([o, 'material', o.material]); o.material = coder; } else if (o.isMesh) { saved.push([o, 'material', o.material]); o.material = black; } else if (o.isLine || o.isPoints || o.isSprite) { saved.push([o, 'visible', o.visible]); o.visible = false; } });
+        scene.background = new THREE.Color(0); scene.fog = null;
+        r.render(scene, cam);
+      } finally {
+        var C = read();
+        for (const [o, k, v] of saved) o[k] = v; scene.background = bg; scene.fog = fog; e.grass.group.visible = true; coder.dispose(); black.dispose();
+      }
+      const out = {};
+      for (const [z, [lo, hi]] of Object.entries({ b1: [3, 13], b2: [32, 60] })) {
+        let n = 0, cov = 0, sr = 0, sg = 0, sb = 0, sy = 0;
+        for (let i = 0; i < w * h * 4; i += 4) {
+          if (C[i + 2] < 200 || C[i + 1] < 128) continue; // terrain on rough only
+          const d = C[i] / 255 * 200; if (d < lo || d >= hi) continue;
+          n++; sr += A[i]; sg += A[i + 1]; sb += A[i + 2]; sy += 0.2126 * A[i] + 0.7152 * A[i + 1] + 0.0722 * A[i + 2];
+          if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 12) cov++;
+        }
+        let hue = null;
+        if (n) { const R = sr / n / 255, G = sg / n / 255, Bb = sb / n / 255, mx = Math.max(R, G, Bb), dd = mx - Math.min(R, G, Bb); hue = dd === 0 ? 0 : mx === R ? 60 * (((G - Bb) / dd) % 6) : mx === G ? 60 * ((Bb - R) / dd + 2) : 60 * ((R - G) / dd + 4); if (hue < 0) hue += 360; }
+        out[z] = { share: n / (w * h), lum: n ? sy / n : null, hue, cover: n ? cov / n : null };
+      }
+      return out;
+    });
+    const looks = [];
+    const views = [['tee, facing the hole', 0, 0, 0], ['tee, facing the right rough', 0, 0, -Math.PI / 2], ['in the right rough, looking up the slope', -Math.PI / 2, 1800, -Math.PI / 4], ['in the left rough, looking up the slope', Math.PI / 2, 3600, Math.PI / 4]];
+    for (const [name, wy, walk, ly] of views) {
+      if (walk) { await d.turnTo(wrap(yaw0 + wy)); await page.keyboard.down('w'); await page.waitForTimeout(walk); await page.keyboard.up('w'); await page.waitForTimeout(800); }
+      await d.turnTo(wrap(yaw0 + ly)); await page.waitForTimeout(600);
+      const m = await bandLook();
+      const judged = m.b1.share >= 0.02 && m.b2.share >= 0.02;
+      const dLum = judged ? (m.b2.lum - m.b1.lum) / m.b1.lum : null, cRatio = judged ? m.b2.cover / m.b1.cover : null;
+      looks.push({ name, judged, dLum, cRatio, dHue: judged ? Math.abs(m.b2.hue - m.b1.hue) : null });
+      const f = (o) => `lum ${f1(o.lum)}, hue ${o.hue == null ? '-' : o.hue.toFixed(0)}, grass on ${o.cover == null ? '-' : (o.cover * 100).toFixed(0)}% (${(o.share * 100).toFixed(1)}% of screen)`;
+      info(`grass bands look (${name}): band 1 region ${f(m.b1)} | band 2 region ${f(m.b2)}${judged ? ` | luminance ${dLum >= 0 ? '+' : ''}${(dLum * 100).toFixed(1)}%, coverage x${cRatio.toFixed(2)}` : ' | not judged (a region under 2% of the screen)'}`);
+      if (name.startsWith('in the right')) await snap(page, '04b-grass-bands-rough');
+    }
+    const judged = looks.filter((l) => l.judged);
+    check('grass', judged.length >= 2 && judged.some((l) => l.name.startsWith('in the')) && judged.every((l) => Math.abs(l.dLum) <= 0.08 && l.cRatio >= 0.6 && l.cRatio <= 1.5 && l.dHue <= 8),
+      `near (band 1) and middle (band 2) grass look alike on screen: ${judged.map((l) => `${l.name}: luminance ${l.dLum >= 0 ? '+' : ''}${(l.dLum * 100).toFixed(1)}%, coverage x${l.cRatio.toFixed(2)}, hue ${l.dHue.toFixed(0)} deg`).join('; ')} (limits: luminance within 8%, coverage x0.6-1.5, hue within 8 deg; ${judged.length} of ${looks.length} viewpoints judged)`);
     const shader = await page.evaluate(() => { const e = window.game.art.state.holes.find((h) => h.group.parent); let src = ''; e.grass.group.traverse((o) => { if (o.isInstancedMesh && !src) src = String(o.material.onBeforeCompile); }); return src; });
     info(`grass fade: per-tuft shrink in the vertex shader (${/smoothstep\(aKeep/.test(shader) ? 'smoothstep on each tuft\'s keep value' : 'NOT FOUND'}), so a tuft scales to nothing before its tile drops it`);
     await snap(page, '04-grass-rough');
