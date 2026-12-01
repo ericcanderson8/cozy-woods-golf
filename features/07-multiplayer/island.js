@@ -96,7 +96,7 @@ export default async function mount(app) {
   const hud = mountPlayHud(app, S, {
     backToLobby() {
       try { if (S.partyId) sessionStorage.setItem('golf.partyId', S.partyId); } catch { /* blocked */ }
-      location.href = location.pathname + '?island=party';
+      location.href = location.pathname + '?island=party&t=' + encodeURIComponent(net.token);
     },
   });
 

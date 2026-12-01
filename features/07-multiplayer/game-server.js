@@ -77,6 +77,7 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
     game.board = board(game);
     game.timer = setInterval(() => tick(game), 4);
     games.set(party.id, game);
+    console.log(`[game] started ${party.id}: ${game.players.map((q) => `${q.name}:${String(q.token).slice(0, 6)}`).join(', ')}`);
     return game;
   }
   function stop(id) { const g = games.get(id); if (g) { clearInterval(g.timer); games.delete(id); } }
@@ -113,7 +114,10 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
     switch (msg.t) {
       case 'g_join': {
         const f = findByToken(c.token);
-        if (!f) { send(c, { t: 'g_welcome', error: 'no_game', text: 'No game to rejoin: back to the lobby.' }); return true; }
+        if (!f) {
+          console.log(`[game] no_game for client ${c.id} token ${String(c.token).slice(0, 6)}; games: ${[...games.values()].map((g) => g.players.map((q) => `${q.name}:${String(q.token).slice(0, 6)}${q.released ? '(released)' : ''}`).join(',')).join(' | ') || 'none'}`);
+          send(c, { t: 'g_welcome', error: 'no_game', text: 'No game to rejoin: back to the lobby.' }); return true;
+        }
         const { game, p } = f;
         const wasAway = p.away;
         p.conn = c; p.away = false; p.awayUntil = 0;

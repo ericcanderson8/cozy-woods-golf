@@ -25,7 +25,10 @@ export function createNet({ name, color, character } = {}) {
   };
   ssSet('golf.name', net.name);
   // per-tab token: survives a refresh (sessionStorage), lets the server swap the old connection for the new one
-  const token = ssGet('golf.token') || (Math.random().toString(36).slice(2) + Date.now().toString(36));
+  // the lobby also passes it in the game page's URL (&t=...): some browsers don't keep sessionStorage across the
+  // lobby -> game page load, and then every tab arrived as a stranger ("No game to rejoin", owner 2026-11-30)
+  const urlT = (() => { try { const v = new URLSearchParams(location.search).get('t'); return v && /^[a-z0-9]{8,64}$/i.test(v) ? v : null; } catch { return null; } })();
+  const token = urlT || ssGet('golf.token') || (Math.random().toString(36).slice(2) + Date.now().toString(36));
   ssSet('golf.token', token);
   let ws = null, nextRid = 1, lastHeard = 0, clockOffset = 0, bestRtt = Infinity;
   const waiters = []; // { rid, fn }
