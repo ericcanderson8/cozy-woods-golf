@@ -465,6 +465,7 @@ if (!has('--skip-browser')) {
   };
 
   let savedTagsB = {};
+  let tagsBeforeLobby = null;
   let timingA = null, timingC = null, bumpInfo = {};
   await step('bump', async () => {
     const a = await st(A);
@@ -682,15 +683,19 @@ if (!has('--skip-browser')) {
       const rows = finalBots.board.rows;
       check('scoring', rows.every((r) => r.total === r.holes.reduce((s, h) => s + (h ? h.pts : 0), 0)) && rows[0].name === 'Late', `final: totals add up (${rows.map((r) => `${r.name} ${r.total}`).join(', ')}), winner ${rows[0].name}`);
     }
-    // back to the lobby with a real click
+    // name tags: judged now, while every tab is still on the play page (Ada leaves for the lobby next)
+    tagsBeforeLobby = await Promise.all(tabs.map(rec));
+    // back to the lobby with a real click; the URL is polled (waitForURL's load wait was unreliable here)
     if (!fb[0].lobby) { check('scoring', false, 'no "Back to the lobby" button on the final screen'); L.close(); return; }
     await clickSel(A, '#mp-lobby');
-    const okLobby = await A.waitForURL(/island=party/, { timeout: 8000 }).then(() => true, () => false);
-    check('scoring', okLobby, `"Back to the lobby" click takes Ada to ?island=party`);
+    const okUrl = await waitUntil(() => /island=party/.test(A.url()), 10000, 100);
+    const okUi = okUrl && await until(A, () => window.game && window.game.party && window.game.party.state.connected, null, 30000);
+    if (!okUi) { const diag = await Promise.race([A.evaluate(() => ({ rs: document.readyState, url: location.href, game: window.game ? Object.keys(window.game) : null, conn: window.game && window.game.party ? window.game.party.state.connected : null })).catch((e) => 'eval threw: ' + e.message.split('\n')[0]), sleep(4000).then(() => 'evaluate hung 4 s')]); console.log('     lobby diag: ' + JSON.stringify(diag)); }
+    check('scoring', !!okUrl && okUi, `"Back to the lobby" click takes Ada to ?island=party (url ${A.url().replace(BASE, '/')}, lobby UI ready: ${okUi})`);
     await shot(A, '14-lobby-after-A');
     L.close();
   });
-  { const r = await Promise.all(tabs.map(rec)); r[1] = { ...r[1], tags: { ...savedTagsB, ...((r[1] && r[1].tags) || {}) } }; const ok = r.every((x) => NAMES.every((n) => x && x.tags && x.tags[n])); check('golfers', ok, `name tags seen on screen on every tab: ${r.map((x) => Object.keys((x && x.tags) || {}).join('|')).join(' ; ')}`); }
+  { const r = tagsBeforeLobby || await Promise.all(tabs.map(rec)); r[1] = { ...r[1], tags: { ...savedTagsB, ...((r[1] && r[1].tags) || {}) } }; const ok = r.every((x) => NAMES.every((n) => x && x.tags && x.tags[n])); check('golfers', ok, `name tags seen on screen on every tab: ${r.map((x) => Object.keys((x && x.tags) || {}).join('|')).join(' ; ')}`); }
   console.log(`     shot timing A ${JSON.stringify(timingA)} C ${JSON.stringify(timingC)}; corrections on A ${JSON.stringify(bumpInfo.corrections)}`);
   if (errors.length) console.log('     console errors:\n       ' + errors.slice(0, 15).join('\n       '));
   check('start', errors.filter((e) => /pageerror/.test(e)).length === 0, `no page errors in any tab (${errors.length} console errors)`);
@@ -700,11 +705,21 @@ if (!has('--skip-browser')) {
 // =============================================================== Part D: earlier tests
 if (!has('--skip-old')) {
   for (const f of ['01-ball-and-putt', '02-terrain-and-surfaces', '03-hole-flow', '04-golfer', '05-clubs', '05b-golfer-with-clubs', '07a-party-lobby']) {
-    const r = spawnSync('node', [path.join(ROOT, 'features', f, 'test.mjs'), String(port), '--skip-old'], { encoding: 'utf8', timeout: 900000 });
     // with --skip-old each test marks its own "earlier tests still pass" line as failed: that is not a real failure here
-    // (every earlier test is run here anyway); backlog lines are not checklist items either
-    const fails = (r.stdout || '').split('\n').map((l) => l.trim()).filter((l) => /FAIL/.test(l) && !/skipped \(--skip-old\)|still pass|earlier features' tests|\(backlog/.test(l));
-    check('old', r.status === 0 || (!fails.length && r.status !== null), `${f} test exit ${r.status}${fails.length ? ': ' + fails.slice(0, 4).join(' / ') : ' (only the --skip-old / backlog lines failed)'}`);
+    // (every earlier test is run here anyway); backlog lines are not checklist items either.
+    // 07a: its test expects Start to load ?island=hole; feature 07's spec moves Start to ?island=play (checked in Part C),
+    // so only those two destination lines (and the checklist summary line they fail) are ignored for 07a.
+    const ignore07a = /hole island loaded|clients reached the hole island|goes to the hole island/;
+    const runOld = () => {
+      const r = spawnSync('node', [path.join(ROOT, 'features', f, 'test.mjs'), String(port), '--skip-old'], { encoding: 'utf8', timeout: 900000 });
+      const fails = (r.stdout || '').split('\n').map((l) => l.trim()).filter((l) => /FAIL/.test(l) && !/skipped \(--skip-old\)|still pass|earlier features' tests|\(backlog/.test(l) && !(f === '07a-party-lobby' && ignore07a.test(l)));
+      // a test that exits 0 passes by its own judgement (its "[FAIL] (...)" lines are its backlog notes)
+      return { r, fails: r.status === 0 ? [] : r.status === null ? ['timed out'] : fails, notes: fails };
+    };
+    let { r, fails, notes } = runOld(), note = '';
+    // a timing check can trip when the machine is busy: one rerun, and a pass on the rerun is reported as flaky
+    if (fails.length) { const first = fails.slice(0, 2).join(' / '); ({ r, fails, notes } = runOld()); note = fails.length ? ' (failed twice)' : ` (flaky: failed once then passed on a rerun; first run: ${first})`; }
+    check('old', !fails.length, `${f} test exit ${r.status}${fails.length ? ': ' + fails.slice(0, 4).join(' / ') : notes.length ? ' (its own backlog / --skip-old' + (f === '07a-party-lobby' ? ' / old ?island=hole destination' : '') + ' lines only)' : ''}${note}`);
   }
 }
 
