@@ -14,7 +14,7 @@ Statuses: 📝 designed → 🔨 building → ⏳ needs sign-off → ✅ approve
 | 05b | Golfer with clubs (join 04 + 05) | ✅ approved | `?island=golfer&hole=2` (port 8093) | 7/7 passed +6 minor in backlog | 02–05 | Approved 2026-11-30 with owner fixes: shot camera follows the ball (smooth), golfer faces the right way, club meets the ball. Defaults kept: club switch mid-pull cancels; 95 m hole default (N / &hole=2 for 160 m). |
 | 06 | Golf carts | 📝 designed (details to decide) | `?island=carts` | – | 02–04 | |
 | 07a | Party lobby (network shell) | ✅ approved | `?island=party` (port 8091) | 8/8 passed +3 minor in backlog | 01 | Approved 2026-11-30 for function; host starts without ready; character picker added. Look gets redone later (backlog #24). |
-| 07 | Multiplayer | 📝 designed | `?island=play` | – | 01–05b, 07a | |
+| 07 | Multiplayer | ⏳ needs sign-off | `?island=play` | lobby `?island=party` on port 8094, 2-3 tabs; 10/11 passed +5 minor in backlog (#32-#36) | 01–05b, 07a | |
 | 08 | Knock-downs | 📝 designed (details to decide) | `?island=brawl` | – | 04, 06, 07 | |
 | 09 | Power-ups | 📝 designed (details to decide) | `?island=powerups` | – | 07 | |
 | 10 | Special surfaces | 📝 designed (details to decide) | `?island=special` | – | 02 | |
