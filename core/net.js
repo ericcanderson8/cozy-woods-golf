@@ -7,6 +7,7 @@
 //                               or fn(msg) for system messages ('party', 'party_list', 'gameStart', 'kicked', ...)
 //   net.serverTime()            server clock in ms (Date.now() on the server, estimated)
 //   net.state.rttMs / jitterMs  your ping; each party member's ping is in net.state.party.members[i].ping
+//   net.sendServer(t, data)     a message for the server itself (feature 07's game: t = 'g_join', 'g_shot', ...)
 //   net.setFakeLag(ms, jitter)  latency test: delays every message in BOTH directions on this client (FIFO kept)
 //
 // getNet() returns one shared instance per page.
@@ -24,7 +25,10 @@ export function createNet({ name, color, character } = {}) {
   };
   ssSet('golf.name', net.name);
   // per-tab token: survives a refresh (sessionStorage), lets the server swap the old connection for the new one
-  const token = ssGet('golf.token') || (Math.random().toString(36).slice(2) + Date.now().toString(36));
+  // the lobby also passes it in the game page's URL (&t=...): some browsers don't keep sessionStorage across the
+  // lobby -> game page load, and then every tab arrived as a stranger ("No game to rejoin", owner 2026-11-30)
+  const urlT = (() => { try { const v = new URLSearchParams(location.search).get('t'); return v && /^[a-z0-9]{8,64}$/i.test(v) ? v : null; } catch { return null; } })();
+  const token = urlT || ssGet('golf.token') || (Math.random().toString(36).slice(2) + Date.now().toString(36));
   ssSet('golf.token', token);
   let ws = null, nextRid = 1, lastHeard = 0, clockOffset = 0, bestRtt = Infinity;
   const waiters = []; // { rid, fn }
@@ -138,6 +142,10 @@ export function createNet({ name, color, character } = {}) {
     state: net,
     // game channel
     send(type, data, { echo = false } = {}) { return sendQ({ t: 'msg', type, data, echo }); },
+    /** Feature 07: a message for the server itself (the game channel 'g_*': join, shot, golfer). */
+    sendServer(t, data = {}) { return sendQ({ ...data, t }); },
+    /** The page's session token (the server finds your held game place by it). */
+    get token() { return token; },
     on(type, fn) {
       if (typeof type === 'function') { any.add(type); return () => any.delete(type); }
       if (!typed.has(type)) typed.set(type, new Set());

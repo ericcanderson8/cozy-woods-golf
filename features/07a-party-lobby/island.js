@@ -60,7 +60,7 @@ export default function mount(app) {
     onChange: syncFigures,
     onGameStart(m) {
       // every client goes to the hole island (still solo for now); feature 07 will read sessionStorage 'golf.gameStart'
-      setTimeout(() => { location.href = location.pathname + '?island=' + encodeURIComponent(m.island || 'hole'); }, params.has('stay') ? 1e9 : 700);
+      setTimeout(() => { location.href = location.pathname + '?island=' + encodeURIComponent(m.island || 'hole') + '&t=' + encodeURIComponent(net.token); }, params.has('stay') ? 1e9 : 700);
     },
   });
   syncFigures();

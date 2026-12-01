@@ -7,6 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { createGameHost } from './features/07-multiplayer/game-server.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 function arg(name, def) {
@@ -78,6 +79,8 @@ const cleanChar = (v, old) => (CHARACTERS.includes(v) ? v : old || CHARACTERS[0]
 const clients = new Map(); // id -> { id, ws, name, color, partyId, ready, rtt, browsing, alive }
 const parties = new Map(); // id -> { id, name, hostId, players: [id], state }
 let nextId = 1;
+// Feature 07: the multiplayer game host (server-authoritative physics + scoring), one game per started party.
+const game = createGameHost({ root: ROOT, send: (c, obj) => send(c, obj), clients, parties });
 
 // Lagged delivery that keeps FIFO order even with jitter (each message leaves no earlier than the previous one).
 function delayer() {
@@ -112,7 +115,7 @@ function sweepParties() {
   for (const p of [...parties.values()]) {
     const live = p.players.filter((id) => clients.has(id) && clients.get(id).partyId === p.id);
     if (live.length !== p.players.length) { p.players = live; if (live.length && !live.includes(p.hostId)) p.hostId = live[0]; }
-    if (!p.players.length) parties.delete(p.id);
+    if (!p.players.length && !game.has(p.id)) parties.delete(p.id); // a party in a running game stays (feature 07)
   }
 }
 function partyList() { sweepParties(); return [...parties.values()].map(partyView); }
@@ -143,7 +146,7 @@ function leaveParty(c, why) {
   if (!p) return;
   p.players = p.players.filter((id) => id !== c.id);
   for (const id of p.players) { const o = clients.get(id); if (o) send(o, { t: 'peer_left', id: c.id, name: c.name, why: why || 'left' }); }
-  if (p.players.length === 0) parties.delete(p.id);
+  if (p.players.length === 0) { if (!game.has(p.id)) parties.delete(p.id); } // players navigating to the game keep it alive
   else {
     if (p.hostId === c.id) p.hostId = p.players[0]; // host hand-over: longest-standing member
     pushParty(p);
@@ -177,6 +180,18 @@ function handle(c, msg) {
     case 'join': {
       const p = parties.get(msg.id);
       if (p && p.players.includes(c.id)) { send(c, withRid({ t: 'party', party: partyView(p), you: c.id, already: true }, msg.rid)); break; }
+      // feature 07: joining a party that is already playing = a late join straight into the game
+      if (p && p.state === 'ingame' && game.has(p.id) && p.players.length < MAX_PLAYERS) {
+        leaveParty(c); p.players.push(c.id); enterParty(c, p, msg);
+        if (game.lateJoin(p, c)) {
+          send(c, withRid({ t: 'party', party: partyView(p), you: c.id }, msg.rid));
+          const players = p.players.map((id) => clients.get(id)).filter(Boolean).map((m, i) => ({ id: m.id, name: m.name, color: m.color, character: m.character, host: m.id === p.hostId, slot: i }));
+          send(c, { t: 'gameStart', partyId: p.id, partyName: p.name, you: c.id, hostId: p.hostId, players, island: 'play', serverTime: Date.now(), late: true });
+          broadcastList();
+          break;
+        }
+        leaveParty(c);
+      }
       if (!p || p.players.length >= MAX_PLAYERS || p.state !== 'lobby') {
         const error = !p ? 'not_found' : p.state !== 'lobby' ? 'in_game' : 'full';
         const text = error === 'full' ? `"${p.name}" is full (${MAX_PLAYERS}/${MAX_PLAYERS} players).` : error === 'in_game' ? `"${p.name}" has already started.` : 'That party no longer exists.';
@@ -225,7 +240,8 @@ function handle(c, msg) {
       p.state = 'ingame';
       const players = ms.map((m, i) => ({ id: m.id, name: m.name, color: m.color, character: m.character, host: m.id === p.hostId, slot: i }));
       const at = Date.now();
-      for (const m of ms) send(m, { t: 'gameStart', partyId: p.id, partyName: p.name, you: m.id, hostId: p.hostId, players, island: 'hole', serverTime: at });
+      game.start(p, ms); // feature 07: the server runs the game (physics for every ball, scoring)
+      for (const m of ms) send(m, { t: 'gameStart', partyId: p.id, partyName: p.name, you: m.id, hostId: p.hostId, players, island: 'play', serverTime: at });
       pushParty(p); broadcastList();
       break;
     }
@@ -236,7 +252,7 @@ function handle(c, msg) {
       for (const id of p.players) if (id !== c.id || msg.echo) { const o = clients.get(id); if (o) send(o, out); }
       break;
     }
-    default: break;
+    default: if (msg.t.startsWith('g_')) game.handle(c, msg); break; // feature 07: the game channel
   }
 }
 
@@ -259,6 +275,7 @@ wss.on('connection', (ws) => {
 /** Remove a client for good (closed tab, refresh, lost link): others see 'peer_left', slot freed, list updated. */
 function dropClient(c) {
   if (!clients.has(c.id)) return;
+  game.drop(c); // feature 07: hold their place in a running game for a minute
   leaveParty(c, 'disconnected'); clients.delete(c.id); broadcastList();
 }
 // Heartbeat (Linkbreak T46): a socket that answers nothing for one full interval is dropped.
