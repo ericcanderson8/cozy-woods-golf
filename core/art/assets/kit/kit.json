@@ -3,33 +3,33 @@
   "id": "K1",
   "file": "tree_round.glb",
   "label": "Broadleaf tree (v2 leafy)",
-  "tris": 4954,
+  "tris": 5061,
   "size_m": [
-   4.2,
-   3.78,
-   5.68
+   4.34,
+   3.83,
+   5.67
   ]
  },
  {
   "id": "K2",
   "file": "tree_pine.glb",
-  "label": "Pine",
-  "tris": 88,
+  "label": "Spruce (v2 sprays)",
+  "tris": 4610,
   "size_m": [
-   3.62,
-   3.71,
-   6.37
+   4.2,
+   4.19,
+   6.7
   ]
  },
  {
   "id": "K3",
   "file": "tree_autumn.glb",
   "label": "Autumn tree (v2 leafy, birch trunk)",
-  "tris": 4136,
+  "tris": 4270,
   "size_m": [
-   3.75,
-   3.5,
-   6.06
+   3.99,
+   3.88,
+   5.94
   ]
  },
  {

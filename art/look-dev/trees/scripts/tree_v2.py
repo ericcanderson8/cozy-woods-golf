@@ -44,8 +44,14 @@ def lin(h): return C.lin(h)
 def mix(a, b, t): return tuple(x + (y - x) * t for x, y in zip(a, b))
 
 # ───────── trunk ─────────
-def _tube(bm, path, radii, sides, rng, cap_top=True):
-    """Rings along a polyline (frame carried along the path so the tube never twists), smooth tube."""
+def _tube(bm, path, radii, sides, rng, cap_top=True, ridge=0.0, twist=0.0, nz=0.0):
+    """Rings along a polyline (frame carried along the path so the tube never twists), smooth tube.
+    Bark: with ridge > 0 every other vertex round the ring is pushed out (ridge) / in (furrow), the furrows spiral
+    a little up the trunk (twist, radians per ring) and nz adds low-frequency lumps. The 'groove' vertex layer
+    (1 = in a furrow) drives the bark colour later."""
+    from mathutils import noise
+    gl = bm.verts.layers.float.get('groove') or bm.verts.layers.float.new('groove')
+    off = Vector((rng.uniform(0, 40), rng.uniform(0, 40), rng.uniform(0, 40)))
     rings = []
     t0 = (path[1] - path[0]).normalized()
     ref = Vector((1, 0, 0)) if abs(t0.x) < 0.9 else Vector((0, 1, 0))
@@ -55,9 +61,13 @@ def _tube(bm, path, radii, sides, rng, cap_top=True):
         u = (u - t * u.dot(t)).normalized(); w = t.cross(u)
         ring = []
         for k in range(sides):
-            a = 2 * math.pi * k / sides
-            rr = r * (1 + rng.uniform(-0.05, 0.05))
-            ring.append(bm.verts.new(p + (u * math.cos(a) + w * math.sin(a)) * rr))
+            a = 2 * math.pi * k / sides + twist * i
+            # bark plates: two ridge vertices then one furrow vertex round the ring (ring size a multiple of 3)
+            g = (0.0 if (k + i // 3) % 3 == 2 else rng.uniform(0.85, 1.0)) if ridge else 0.5   # 1 ridge, 0 furrow
+            d = (u * math.cos(a) + w * math.sin(a))
+            rr = r * (1 + rng.uniform(-0.03, 0.03) + ridge * (g - 0.7) * 1.6 + nz * noise.noise(p * 1.7 + d * 0.6 + off))
+            v = bm.verts.new(p + d * rr); v[gl] = 1.0 - g
+            ring.append(v)
         rings.append(ring)
     faces = []
     for a, b in zip(rings, rings[1:]):
@@ -73,7 +83,7 @@ def trunk(P, rng):
     H = P['height'] * 0.62                       # trunk top sits well inside the crown
     lean = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)).normalized()
     path, radii = [], []
-    n = 8
+    n = 14 if P['trunk'] == 'birch' else 8
     for i in range(n + 1):
         t = i / n
         bend = lean * (0.22 * math.sin(t * math.pi * 0.9) + 0.06 * math.sin(t * 7 + 1))
@@ -82,7 +92,7 @@ def trunk(P, rng):
         radii.append(0.27 * (1 - t) + 0.11 * t + flare)
     birch = P['trunk'] == 'birch'
     if birch: radii = [r * 0.78 for r in radii]
-    _tube(bm, path, radii, 8, rng)
+    _tube(bm, path, radii, 12 if birch else 15, rng, ridge=0.03 if birch else 0.12, twist=0.05, nz=0.07)
     tips = []
     # stubby branches: 3-4, leaving the upper trunk, angled up and out
     nb = rng.randint(3, 4)
@@ -94,7 +104,7 @@ def trunk(P, rng):
         L = rng.uniform(0.8, 1.25)
         bp = [base + d * (L * k / 3) + Vector((0, 0, 0.08 * (k / 3) ** 2)) for k in range(4)]
         br = [radii[i0] * 0.55 * (1 - 0.6 * k / 3) for k in range(4)]
-        _tube(bm, bp, br, 6, rng)
+        _tube(bm, bp, br, 6, rng, nz=0.05)
         tips.append(bp[-1])
     me = bpy.data.meshes.new('trunk'); bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = True
@@ -256,15 +266,7 @@ def colour(ob, P, part, rng, crown_c=None, crown_h=(0, 1)):
     vals = [0.0] * (len(me.loops) * 4)
     z0, z1 = crown_h
     if part == 'trunk':
-        base = lin(C.PAL['birch'] if P['trunk'] == 'birch' else C.PAL['bark'])
-        dark = lin('#4A4038' if P['trunk'] == 'birch' else C.PAL['bark_dk'])
-        for poly in me.polygons:
-            mark = P['trunk'] == 'birch' and rng.random() < 0.22
-            for li in poly.loop_indices:
-                v = me.vertices[me.loops[li].vertex_index].co
-                t = 0.7 if mark else (max(0.0, 0.12 - v.z * 0.05) if P['trunk'] == 'birch' else max(0.0, 0.35 - v.z * 0.12))
-                c = mix(base, dark, t)
-                vals[li * 4:li * 4 + 4] = (*c, 1)
+        bark_colours(me, P, rng, vals)
     elif part == 'blob':
         c0 = lin(P['blob']); c1 = lin(P['under'])
         for li, lp in enumerate(me.loops):
@@ -292,6 +294,40 @@ def colour(ob, P, part, rng, crown_c=None, crown_h=(0, 1)):
     attr.data.foreach_set('color', vals)
     me.color_attributes.active_color = attr
 
+def bark_colours(me, P, rng, vals):
+    """Bark from vertex colours: per-tree tint/brightness, dark furrows, lighter ridges, soft patches, a darker
+    foot, moss creeping up one side of the base (broadleaf), dark horizontal streaks + rough dark foot (birch)."""
+    from mathutils import noise
+    kind = P['trunk']
+    hexes = {'bark': (C.PAL['bark'], '#3A2716', '#9A7650'), 'birch': (C.PAL['birch'], '#3F3832', '#F4EFE2'),
+             'spruce': ('#6E4532', '#331E13', '#9A6A50')}[kind]
+    base, dark, light = (lin(h) for h in hexes)
+    k = 1 + rng.uniform(-0.12, 0.12)                       # per-tree brightness
+    warm = rng.uniform(-0.06, 0.06)                        # per-tree warm/cool shift
+    base = (base[0] * k * (1 + warm), base[1] * k, base[2] * k * (1 - warm))
+    off = Vector((rng.uniform(0, 50), rng.uniform(0, 50), rng.uniform(0, 50)))
+    moss = lin(C.PAL['moss']); mdir = Vector((math.cos(rng.uniform(0, 6.3)), math.sin(rng.uniform(0, 6.3)), 0))
+    gl = me.attributes.get('groove')
+    for poly in me.polygons:
+        fc = poly.center
+        streak = kind == 'birch' and fc.z > 0.45 and noise.noise(Vector((fc.x * 2.5, fc.y * 2.5, fc.z * 5.0)) + off) > 0.3
+        for li in poly.loop_indices:
+            vi = me.loops[li].vertex_index; v = me.vertices[vi].co
+            g = gl.data[vi].value if gl else 0.5
+            n = noise.noise(v * 1.4 + off)
+            if kind == 'birch':
+                c = mix(base, light, 0.3 * (1 - g))
+                c = mix(c, dark, min(0.8, 0.12 * g + (0.55 if streak else 0) + max(0, 0.4 - v.z) * 1.6 * g))
+            else:
+                c = mix(base, dark, 0.95 * g ** 0.8)                # furrows
+                c = mix(c, light, 0.65 * (1 - g) ** 1.5)            # ridge tops
+                c = mix(c, dark if n > 0 else light, abs(n) * 0.35)  # patchiness
+                c = mix(c, dark, max(0.0, 0.3 - v.z * 0.15))        # darker foot
+                if kind == 'bark':
+                    side = max(0.0, Vector((v.x, v.y, 0)).normalized().dot(mdir)) if v.xy.length > 1e-4 else 0
+                    c = mix(c, moss, min(0.75, max(0.0, 1.1 - v.z * 0.9) * side * (0.6 + 0.4 * n) * (0.5 + 0.5 * (1 - g))))
+            vals[li * 4:li * 4 + 4] = (*c, 1)
+
 def vcol_material():
     m = bpy.data.materials.get('tree_v2_smooth')
     if m: return m
@@ -311,6 +347,7 @@ def corner_normals(ob):
     return [tuple(cn.vector) for cn in me.corner_normals]
 
 def build(variant='round', seed=None, name=None):
+    if variant.startswith('spruce'): return build_spruce(variant, seed, name)
     P = dict(VARIANTS[variant]); seed = P['seed'] if seed is None else seed
     rng = random.Random(seed)
     tr, top, tips = trunk(P, rng)
@@ -321,7 +358,7 @@ def build(variant='round', seed=None, name=None):
     print('PARTS', variant, 'trunk', tris(tr), 'blob', tris(bl), 'leaves', len(lv.data.vertices) // 8, 'blob z', round(min(v.co.z for v in bl.data.vertices), 2), round(max(v.co.z for v in bl.data.vertices), 2))
     zs = [v.co.z for v in bl.data.vertices]; z0, z1 = min(zs), max(zs)
     cc = sum((v.co for v in bl.data.vertices), Vector()) / len(bl.data.vertices)
-    colour(tr, P, 'trunk', rng); colour(bl, P, 'blob', rng, crown_h=(z0, z1)); colour(lv, P, 'leaves', rng, cc, (z0, z1))
+    facet_normals(tr); colour(tr, P, 'trunk', rng); colour(bl, P, 'blob', rng, crown_h=(z0, z1)); colour(lv, P, 'leaves', rng, cc, (z0, z1))
     # capture each part's corner normals (leaves: the transferred custom normals), join, then set them back
     # explicitly so the join can never lose them
     parts = [tr, bl, lv]
@@ -337,8 +374,231 @@ def build(variant='round', seed=None, name=None):
     for p in ob.data.polygons: p.use_smooth = True
     ob.data.normals_split_custom_set(norms)
     ob.data.materials.clear(); ob.data.materials.append(vcol_material())
-    for o in list(bpy.data.objects):
-        if o.type == 'MESH' and o.data.users == 0: pass
+    for a in [a.name for a in ob.data.attributes if a.name in ('groove', 'leaf_rand', 'sk', 'sr', 'st')]:
+        ob.data.attributes.remove(ob.data.attributes[a])
+    return ob
+
+# ───────── spruce: many feathery sprays round a tapered trunk ─────────
+SPRUCE = {
+    'spruce':   dict(seed=11, height=6.6, base_r=2.1, whorls=14, trunk='spruce',
+                     rib='#8A4A2E', inner='#2E5A2A', mid='#467E35', tip='#7FA545', filler='#2E5A2A',
+                     top_tint='#86AA4A'),
+    'spruce_b': dict(seed=31, height=6.2, base_r=1.95, whorls=13, trunk='spruce',
+                     rib='#8A4A2E', inner='#2E5A2A', mid='#467E35', tip='#7FA545', filler='#2E5A2A',
+                     top_tint='#86AA4A'),
+}
+
+def _strip(bm, A, B, flip):
+    """Triangulate between two polylines given as [(t, vert)], walking both by their t (handles unequal counts)."""
+    i = j = 0
+    while i < len(A) - 1 or j < len(B) - 1:
+        adv_a = j >= len(B) - 1 or (i < len(A) - 1 and A[i + 1][0] <= B[j + 1][0])
+        if adv_a: tri = (A[i][1], A[i + 1][1], B[j][1]); i += 1
+        else: tri = (A[i][1], B[j + 1][1], B[j][1]); j += 1
+        if len(set(tri)) == 3: bm.faces.new(tri[::-1] if flip else tri)
+
+def spray(bm, M, L, rng, layers, rnd, teeth=8, segs=4, droop=0.18, hang=0.42, twig=False):
+    """ONE spruce spray, in local space along +X (length L), transformed by M into bm.
+       - a short bare woody twig (3-sided prism) from the trunk to where the green starts
+       - the midrib: reddish-brown vertices down the centre (vertex colour), rising a touch then drooping to the tip
+       - a frond on each side: a narrow dark band next to the rib, then the blade hanging `hang` rad below the
+         horizontal, its outer edge a zigzag of `teeth` forward-swept points (the feathery side sprays), widest about
+         40% along, narrowing to a pointed drooping tip. The lobe points hang a little lower than the blade.
+       Cost per spray: 6 + 2 * (3 * segs + 2 * teeth) tris (62 with the defaults)."""
+    sk, sr, st = layers
+    W = 0.46 * L
+    t0 = 0.12 if twig else 0.04
+    def rib(t):
+        return Vector((t * L, 0.05 * L * t * t * rnd[0], 0.05 * L * t - droop * L * t ** 2.2))
+    def width(t):
+        u = (t - t0) / (1 - t0)
+        return W * max(0.0, math.sin(math.pi * min(1.0, u * 0.82 + 0.1))) ** 0.7 * (1 - 0.3 * u)
+    def new(co, kind, t):
+        v = bm.verts.new(M @ co); v[sk] = kind; v[sr] = rnd[1]; v[st] = t
+        return v
+    def side_pt(t, frac, sgn, extra=0.0):
+        w = width(t) * frac; hh = hang + extra * frac
+        return rib(min(1.0, t)) + Vector((0, sgn * w * math.cos(hh), -w * math.sin(hh)))
+    a, b = rib(0.0), rib(t0)
+    r0, r1 = 0.03 * (L / 1.6) + 0.012, 0.016
+    if twig:   # bare woody twig at the base (only worth it for close-ups; on the tree it is inside the crown)
+        ring0 = [new(a + Vector((0, math.cos(k * 2.094) * r0, math.sin(k * 2.094) * r0)), 0, 0.0) for k in range(3)]
+        ring1 = [new(b + Vector((0, math.cos(k * 2.094) * r1, math.sin(k * 2.094) * r1)), 0, t0) for k in range(3)]
+        for k in range(3): bm.faces.new((ring0[k], ring0[(k + 1) % 3], ring1[(k + 1) % 3], ring1[k]))
+    ts = [t0 + (1 - t0) * i / segs for i in range(segs + 1)]
+    R = [(t, new(rib(t), 0, t)) for t in ts]
+    for sgn in (1, -1):
+        I = [(t, new(side_pt(t, 0.09, sgn), 1, t)) for t in ts[:-1]] + [R[-1]]
+        E = []
+        for j in range(teeth):
+            tv = t0 + (1 - t0) * j / teeth
+            E.append((tv, new(side_pt(tv, 0.64 + rng.uniform(-0.06, 0.06), sgn, 0.12), 2, tv)))
+            tp = t0 + (1 - t0) * (j + 0.85) / teeth
+            E.append((tp, new(side_pt(tp - 0.05, 1.0 + rng.uniform(-0.1, 0.12), sgn, 0.2) + Vector((0.06 * L / teeth, 0, 0)), 3, tp)))
+        E.append(R[-1])
+        _strip(bm, R, I, sgn < 0)
+        _strip(bm, I, E, sgn < 0)
+
+def spruce_sprays(P, rng, trunk_top):
+    """Whorls of sprays up the trunk: long and drooping at the bottom, short and lifted toward the tip; random yaw,
+    pitch, roll, size and droop so no two match. Returns (object, envelope radius function)."""
+    bm = bmesh.new()
+    layers = (bm.verts.layers.float.new('sk'), bm.verts.layers.float.new('sr'), bm.verts.layers.float.new('st'))
+    H = P['height']; z0 = 0.95; n = P['whorls']
+    def length(h): return 0.55 + (P['base_r'] - 0.55) * (1 - h) ** 0.95
+    count = 0
+    for wi in range(n):
+        h = wi / (n - 1)
+        z = z0 + (H - 0.55 - z0) * h ** 0.92 + rng.uniform(-0.06, 0.06)
+        k = max(4, round(9 - 4.5 * h))
+        ph = rng.uniform(0, 6.3)
+        for j in range(k):
+            yaw = ph + 2 * math.pi * j / k + rng.uniform(-0.25, 0.25)
+            L = length(h) * rng.uniform(0.85, 1.12)
+            pitch = math.radians(rng.uniform(-4, 10) + 18 * h)           # lifts toward the top
+            roll = math.radians(rng.uniform(-12, 12))
+            M = Matrix.Translation((0, 0, z)) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(-pitch, 4, 'Y') @ Matrix.Rotation(roll, 4, 'X')
+            spray(bm, M, L, rng, layers, (rng.uniform(-1, 1), rng.random()), teeth=9 if L > 1.3 else 7 if L > 0.9 else 5,
+                  segs=3 if L > 0.9 else 2, droop=rng.uniform(0.12, 0.24) * (1.2 - 0.5 * h))
+            count += 1
+    # leader: a few short sprays turned up round the tip
+    for j in range(3):
+        yaw = 2 * math.pi * j / 3 + rng.uniform(-0.3, 0.3)
+        M = Matrix.Translation((0, 0, H - 0.75)) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(-math.radians(62), 4, 'Y')
+        spray(bm, M, 0.75, rng, layers, (rng.uniform(-1, 1), rng.random()), teeth=4, segs=2, droop=0.05)
+        count += 1
+    me = bpy.data.meshes.new('sprays'); bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = True
+    ob = bpy.data.objects.new('sprays', me); bpy.context.scene.collection.objects.link(ob)
+    print('SPRAYS', count)
+    return ob, length
+
+def spruce_cone(P, length, sides, rings, scale, z_lo, name, cap=True):
+    """Envelope cone of the crown (radius from the spray length per height), used both as the dark filler inside
+    (scale < 1) and, smooth and a bit bigger, as the normal source."""
+    bm = bmesh.new(); H = P['height']
+    rs = []
+    for i in range(rings + 1):
+        t = i / rings; z = z_lo + (H - z_lo) * t
+        h = min(1.0, max(0.0, (z - 0.95) / (H - 0.55 - 0.95)))
+        r = length(h) * scale if i < rings else 0.0
+        ring = [bm.verts.new((math.cos(2 * math.pi * k / sides) * r, math.sin(2 * math.pi * k / sides) * r, z)) for k in range(sides)] if i < rings else [bm.verts.new((0, 0, H + 0.05))]
+        rs.append(ring)
+    for a, b in zip(rs, rs[1:]):
+        for k in range(sides):
+            if len(b) == 1: bm.faces.new((a[k], a[(k + 1) % sides], b[0]))
+            else: bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
+    if cap: bm.faces.new(list(reversed(rs[0])))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = True
+    ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+def spruce_trunk(P, rng):
+    bm = bmesh.new(); H = P['height']
+    lean = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)).normalized() * 0.05
+    path, radii = [], []
+    n = 7
+    for i in range(n + 1):
+        t = i / n
+        path.append(Vector((lean.x * t, lean.y * t, -0.05 + t * (H - 0.6))))
+        radii.append(0.24 * (1 - t) + 0.03 * t + 0.12 * max(0, 1 - t * 7) ** 2)
+    _tube(bm, path, radii, 12, rng, ridge=0.14, twist=0.04, nz=0.06)
+    me = bpy.data.meshes.new('trunk'); bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = True
+    ob = bpy.data.objects.new('trunk', me); bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+def spruce_colours(ob, P, rng):
+    """Rib reddish-brown, frond dark near the rib -> mid green -> light olive lobe tips; per-spray shade; inner/lower
+    sprays darker, the top lighter."""
+    me = ob.data; H = P['height']
+    attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); vals = [0.0] * (len(me.loops) * 4)
+    rib, inner, mid, tip, top = (lin(P[k]) for k in ('rib', 'inner', 'mid', 'tip', 'top_tint'))
+    sk = me.attributes['sk'].data; sr = me.attributes['sr'].data
+    for li, lp in enumerate(me.loops):
+        vi = lp.vertex_index; v = me.vertices[vi].co; kind = sk[vi].value; r = sr[vi].value
+        green = mix(inner, mid, 0.35 + 0.4 * r)
+        if kind < 0.5: c = rib
+        elif kind < 1.5: c = mix(inner, green, 0.4)
+        elif kind < 2.5: c = mix(green, tip, 0.2 + 0.2 * r)
+        else: c = mix(green, tip, 0.6 + 0.35 * r)
+        h = min(1.0, max(0.0, v.z / H))
+        c = mix(c, inner, max(0.0, 0.35 - h * 0.5))                 # lower sprays in the shade
+        c = mix(c, top, max(0.0, h - 0.7) * 0.8 * (kind / 3))        # sunlit top
+        vals[li * 4:li * 4 + 4] = (*c, 1)
+    attr.data.foreach_set('color', vals); me.color_attributes.active_color = attr
+
+def flat_colour(ob, hexv):
+    me = ob.data; c = lin(hexv)
+    attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+    attr.data.foreach_set('color', [*c, 1] * len(me.loops)); me.color_attributes.active_color = attr
+
+def build_spruce(variant='spruce', seed=None, name=None):
+    P = dict(SPRUCE[variant]); seed = P['seed'] if seed is None else seed
+    rng = random.Random(seed)
+    tr = spruce_trunk(P, rng)
+    sp, length = spruce_sprays(P, rng, P['height'])
+    fill = spruce_cone(P, length, 10, 5, 0.32, 1.05, 'filler')
+    src = spruce_cone(P, length, 24, 10, 1.05, 0.6, 'spruce_normals')
+    # the sprays borrow the crown's normals (Data Transfer, nearest face interpolated), partly: mix 0.7 keeps a little
+    # of each spray's own droop in the shading so the tiers still read
+    dt = sp.modifiers.new('cone_normals', 'DATA_TRANSFER')
+    dt.object = src; dt.use_loop_data = True; dt.data_types_loops = {'CUSTOM_NORMAL'}
+    dt.loop_mapping = 'POLYINTERP_NEAREST'; dt.mix_factor = P.get('normal_mix', 0.7)
+    with bpy.context.temp_override(object=sp, active_object=sp):
+        bpy.ops.object.modifier_apply(modifier=dt.name)
+    df = fill.modifiers.new('cone_normals', 'DATA_TRANSFER')
+    df.object = src; df.use_loop_data = True; df.data_types_loops = {'CUSTOM_NORMAL'}; df.loop_mapping = 'POLYINTERP_NEAREST'
+    with bpy.context.temp_override(object=fill, active_object=fill):
+        bpy.ops.object.modifier_apply(modifier=df.name)
+    facet_normals(tr); _trunk_colour(tr, P, rng); spruce_colours(sp, P, rng); flat_colour(fill, P['filler'])
+    print('PARTS', variant, 'trunk', tris(tr), 'filler', tris(fill), 'sprays', tris(sp))
+    parts = [tr, fill, sp]
+    norms = []
+    for o in parts: norms += corner_normals(o)
+    bpy.data.objects.remove(src, do_unlink=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in parts: o.select_set(True)
+    bpy.context.view_layer.objects.active = tr
+    bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    ob.name = name or f'tree_v2_{variant}'; ob.data.name = ob.name
+    for p in ob.data.polygons: p.use_smooth = True
+    ob.data.normals_split_custom_set(norms)
+    ob.data.materials.clear(); ob.data.materials.append(vcol_material())
+    for a in [a.name for a in ob.data.attributes if a.name in ('groove', 'sk', 'sr', 'st')]:
+        ob.data.attributes.remove(ob.data.attributes[a])
+    return ob
+
+def facet_normals(ob, k=0.6):
+    """Corner normals = mix of the smooth vertex normal and the face normal (k = face share): the trunk's ridges
+    read as chunky bark plates while the trunk outline still shades round."""
+    me = ob.data; out = []
+    for p in me.polygons:
+        for li in p.loop_indices:
+            vn = me.vertices[me.loops[li].vertex_index].normal
+            out.append(tuple((vn * (1 - k) + p.normal * k).normalized()))
+    me.normals_split_custom_set(out)
+
+def _trunk_colour(ob, P, rng):
+    me = ob.data
+    attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); vals = [0.0] * (len(me.loops) * 4)
+    bark_colours(me, P, rng, vals)
+    attr.data.foreach_set('color', vals); me.color_attributes.active_color = attr
+
+def single_spray(variant='spruce', L=1.4, seed=5):
+    """One spray on its own (for the close-up render), coloured like on the tree, normals left as modelled."""
+    P = dict(SPRUCE[variant]); rng = random.Random(seed)
+    bm = bmesh.new()
+    layers = (bm.verts.layers.float.new('sk'), bm.verts.layers.float.new('sr'), bm.verts.layers.float.new('st'))
+    spray(bm, Matrix(), L, rng, layers, (0.4, 0.5), teeth=9, segs=3, droop=0.18, twig=True)
+    me = bpy.data.meshes.new('spray'); bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = True
+    ob = bpy.data.objects.new('spray', me); bpy.context.scene.collection.objects.link(ob)
+    P['height'] = 3.0
+    spruce_colours(ob, P, rng); ob.data.materials.append(vcol_material())
     return ob
 
 def tris(ob): return sum(len(p.vertices) - 2 for p in ob.data.polygons)
@@ -393,7 +653,7 @@ if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     stats = {}
     if 'export' in argv:
-        for v in ('round', 'autumn', 'round_b'):
+        for v in ('round', 'autumn', 'round_b', 'spruce', 'spruce_b'):
             ob = build(v)
             p = os.path.join(EXPORTS, f'tree_v2_{v}.glb'); export(ob, p)
             stats[v] = dict(tris=tris(ob), verts=len(ob.data.vertices), size_m=bbox(ob), glb_kb=round(os.path.getsize(p) / 1024))
@@ -415,3 +675,29 @@ if __name__ == '__main__':
             render(os.path.join(RENDERS, 'v2-closeup.png'), (0.0, -13.0, 1.9), (0.0, 1.0, 3.3), 30, samples)
             # looking up into the crown from close underneath: underside + gaps check
             render(os.path.join(RENDERS, 'v2-underside.png'), (-1.2, -3.2, 1.5), (-3.4, 0.6, 4.0), 22, samples)
+    if 'spruce' in argv:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        ground_and_light(samples)
+        old = C.tree_pine(); old.location = (-3.4, 0.5, 0); old.rotation_euler = (0, 0, 0.9)
+        new = build('spruce'); new.location = (3.2, 0.5, 0); new.rotation_euler = (0, 0, 0.9)
+        golfer((0.0, -2.2, 0), 200)
+        render(os.path.join(RENDERS, 'spruce-compare.png'), (0.0, -15.5, 2.2), (0.0, 1.0, 3.2), 32, samples)
+        # edge of the crown, framed like the reference photo (sprays against the sky)
+        render(os.path.join(RENDERS, 'spruce-edge.png'), (5.6, -2.4, 3.1), (4.4, 0.6, 3.4), 40, samples, res=(1200, 1000))
+        for o in (old, new): bpy.data.objects.remove(o, do_unlink=True)
+        sp = single_spray(); sp.location = (0, 0, 2.0); sp.rotation_euler = (0, 0, math.radians(-15))
+        bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 4, 2), rotation=(math.radians(90), 0, 0)); bd = bpy.context.object
+        bd.data.materials.append(C.mat('flower_wh', rough=1.0))
+        render(os.path.join(RENDERS, 'spruce-spray.png'), (0.66, -1.95, 1.72), (0.66, 0.0, 1.86), 40, samples, res=(1200, 1000))
+        bpy.data.objects.remove(bd, do_unlink=True)
+        bpy.data.objects.remove(sp, do_unlink=True)
+    if 'bark' in argv:
+        # trunks only (crowns left off so the bark is visible): broadleaf, spruce, birch, and a second broadleaf seed
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        ground_and_light(samples)
+        for v, x, seed in (('round', -2.1, 4), ('spruce', -0.7, 11), ('autumn', 0.7, 7), ('round_b', 2.1, 21)):
+            rng = random.Random(seed)
+            if v == 'spruce': P = dict(SPRUCE[v]); o = spruce_trunk(P, rng)
+            else: P = dict(VARIANTS[v]); o, _, _ = trunk(P, rng)
+            facet_normals(o); _trunk_colour(o, P, rng); o.data.materials.append(vcol_material()); o.location = (x, 0, 0)
+        render(os.path.join(RENDERS, 'bark-closeup.png'), (0.0, -5.2, 1.4), (0.0, 0.0, 1.3), 32, samples)

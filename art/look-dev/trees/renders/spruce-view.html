@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New spruce – look-dev</title>
+<style>
+  body { margin: 0; background: #1f2420; color: #efe7d8; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #b9b2a3; margin: 0 0 32px; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p { margin: 0 0 12px; color: #d6cfc0; max-width: 75ch; }
+  img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .pair figure { margin: 0; }
+  figcaption { font-size: 14px; color: #b9b2a3; margin-top: 6px; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td, th { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid #3a413b; }
+  th { color: #b9b2a3; font-weight: 500; }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; }
+  dialog img { max-height: 94vh; width: auto; max-width: 96vw; cursor: zoom-out; }
+  dialog::backdrop { background: rgba(0,0,0,.85); }
+  @media (max-width: 800px) { .pair { grid-template-columns: 1fr; } }
+</style></head>
+<body><main>
+  <h1>New spruce (one branch, copied many times)</h1>
+  <p class="sub">Look-dev on branch poc/tree-v2. Click any picture to enlarge. Live preview: <a style="color:#9fd0a0" href="http://localhost:8750/?island=golfer&hole=2">localhost:8750 hole 2</a>. Earlier leafy tree page: <a style="color:#9fd0a0" href="v2-view.html">v2-view.html</a></p>
+
+  <h2>Current pine vs new spruce</h2>
+  <p>Left: the cone pine in the game today. Right: the new spruce, made of about 100 copies of one branch around a trunk, long and drooping at the bottom, short at the top.</p>
+  <img src="spruce-compare.png" alt="Current cone pine next to the new spruce">
+
+  <h2>One branch, next to your reference</h2>
+  <p>Wood down the middle, green hanging down both sides, a jagged edge. The brown twig at the base is only on this close-up copy; on the tree, that part is hidden inside the crown.</p>
+  <div class="pair">
+    <figure><img src="spruce-spray.png" alt="One spruce branch on its own"><figcaption>One branch, as modelled</figcaption></figure>
+    <figure><img src="spruce-reference.png" alt="Reference photo of spruce branches"><figcaption>Your reference</figcaption></figure>
+  </div>
+
+  <h2>Branches on the tree, close up</h2>
+  <img src="spruce-edge.png" alt="Close-up of the spruce branches against the sky">
+
+  <h2>In the game: near the trees</h2>
+  <div class="pair">
+    <figure><img src="spruce-ingame-near-before.png" alt="In-game view of the old pines"><figcaption>Before: cone pines</figcaption></figure>
+    <figure><img src="spruce-ingame-near-after.png" alt="In-game view of the new spruces"><figcaption>After: new spruces (round trees have the new bark too)</figcaption></figure>
+  </div>
+
+  <h2>In the game: from the tee</h2>
+  <div class="pair">
+    <figure><img src="spruce-ingame-tee-before.png" alt="Tee view before"><figcaption>Before</figcaption></figure>
+    <figure><img src="spruce-ingame-tee-after.png" alt="Tee view after"><figcaption>After</figcaption></figure>
+  </div>
+
+  <h2>Bark</h2>
+  <p>Broadleaf, spruce, birch, and a second broadleaf. Ridges and grooves are in the shape, with darker grooves, lighter ridges and patches from vertex colours. Every tree gets its own bark tint and bend, and broadleaf trunks get moss on one side near the ground. Up close, this reads softer than a painted bark texture would.</p>
+  <img src="bark-closeup.png" alt="Close-up of four tree trunks">
+
+  <h2>Cost</h2>
+  <table>
+    <tr><th>Tree</th><th>Old</th><th>New</th></tr>
+    <tr><td>Spruce (replaces the pine)</td><td>88 triangles</td><td>4,610 triangles</td></tr>
+    <tr><td>Round (now with bark)</td><td>352 triangles</td><td>5,061 triangles</td></tr>
+    <tr><td>Autumn (now with bark)</td><td>428 triangles</td><td>4,270 triangles</td></tr>
+  </table>
+  <p style="margin-top:12px">Hole 2 draws about 775,000 triangles per frame now (673,000 before the spruce, 254,000 with the original trees). Still 60 fps on this Mac. Timed frames moved within the noise of other work running on the machine (about 3 to 6 ms both before and after).</p>
+</main>
+<dialog id="d"><img id="di" alt=""></dialog>
+<script>
+  const d = document.getElementById('d'), di = document.getElementById('di');
+  document.querySelectorAll('main img').forEach(i => i.onclick = () => { di.src = i.src; di.alt = i.alt; d.showModal(); });
+  d.onclick = () => d.close();
+</script>
+</body></html>
