@@ -16,9 +16,14 @@
 //   clubs.cycle(+1 | -1)                  next / previous (scroll)
 //   clubs.suggest(distanceToCup, surface, rise?) -> club id that fits (pure, no side effects)
 //   clubs.autoSelect(distanceToCup, surface, rise?)  selects the suggestion ("stepping up to the ball")
-//   clubs.shoot(direction, power, club?, curve?)  hit with the given (or current) club; false if the ball is moving.
+//   clubs.shoot(direction, power, club?, curve?, wind?)  hit with the given (or current) club; false if the ball is moving.
 //                                         curve (feature 11, default 0): signed sideways acceleration (m/s², + = to the
 //                                         right of the shot direction) applied while the ball is in its first flight
+//                                         wind (feature 12, default none): the wind's push {x,z} (m/s², world axes, from
+//                                         features/12-wind/wind.js windAccel), locked at impact and applied, like the
+//                                         curve, only while an air club's ball is in its first flight. Putts: never.
+//   clubs.windDrift                       {x,z} m: how far the wind has moved the ball so far this shot (null if no wind)
+//   clubs.relockWind(wind)                multiplayer: the server's wind for the shot in flight wins over the predicted one
 //   clubs.step()                          one fixed step: just shooter.step() (the sim applies the landing
 //                                         rule itself since feature 05b); kept so existing callers still work
 //   clubs.on('change', fn)                fn({ club, reason: 'key' | 'scroll' | 'suggest' | 'api' })
@@ -115,7 +120,7 @@ export function createClubs(shooter, options = {}) {
     return true;
   }
 
-  function shoot(direction, power, club, curve = 0) {
+  function shoot(direction, power, club, curve = 0, wind = null) {
     const c = club ? (typeof club === 'object' ? club : clubById(club)) : current;
     if (!c) return false;
     let dx, dz;
@@ -127,6 +132,10 @@ export function createClubs(shooter, options = {}) {
     // air clubs only; 0 (the default) leaves the shot exactly as before
     const cv = Number(curve) || 0, dl = Math.sqrt(dx * dx + dz * dz);
     curveAcc = cv && c.air && dl > 1e-9 ? { x: (-dz / dl) * cv, z: (dx / dl) * cv } : null;
+    // feature 12: the wind at impact is this shot's wind for its whole flight (a later shift never bends it)
+    const wx = wind ? Number(wind.x) || 0 : 0, wz = wind ? Number(wind.z) || 0 : 0;
+    windAcc = (wx || wz) && c.air ? { x: wx, z: wz } : null;
+    windDrift = windAcc ? { x: 0, z: 0, vx: 0, vz: 0 } : null;
     const ls = sim.lastShot;
     const eff = ls ? ls.power * ls.powerKept : clamp01(power);
     const v = launchVelocity(c, { x: dx, z: dz }, eff, sim.groundNormal);
@@ -134,16 +143,23 @@ export function createClubs(shooter, options = {}) {
     lastShot = { club: c.id, power: clamp01(power), effPower: eff, speed: Math.hypot(v.x, v.y, v.z), from: { ...sim.lastShotFrom } };
     return true;
   }
-  let lastShot = null, curveAcc = null;
+  let lastShot = null, curveAcc = null, windAcc = null, windDrift = null;
 
   // the landing rule now runs inside the sim's own step (feature 02), so this is a thin wrapper
   // (feature 11: plus the shot's curve while the ball is still in its first flight)
   function step() { curveStep(); shooter.step(); }
   function curveStep() {
-    if (!curveAcc) return;
+    if (!curveAcc && !windAcc) return;
     const a = sim.airShot;
-    if (a && a.inFlight) { const v = sim.ball.velocity; v.x += curveAcc.x * FIXED_DT; v.z += curveAcc.z * FIXED_DT; }
-    else curveAcc = null;
+    if (a && a.inFlight) {
+      const v = sim.ball.velocity;
+      if (!windAcc) { v.x += curveAcc.x * FIXED_DT; v.z += curveAcc.z * FIXED_DT; return; } // exactly as before feature 12
+      const ax = (curveAcc ? curveAcc.x : 0) + windAcc.x, az = (curveAcc ? curveAcc.z : 0) + windAcc.z;
+      v.x += ax * FIXED_DT; v.z += az * FIXED_DT;
+      // how far the wind alone has moved it (for the result plank's note)
+      windDrift.vx += windAcc.x * FIXED_DT; windDrift.vz += windAcc.z * FIXED_DT;
+      windDrift.x += windDrift.vx * FIXED_DT; windDrift.z += windDrift.vz * FIXED_DT;
+    } else { curveAcc = null; windAcc = null; }
   }
 
   return {
@@ -151,6 +167,16 @@ export function createClubs(shooter, options = {}) {
     get current() { return current; },
     get lastShot() { return lastShot ? { ...lastShot } : null; },
     get curve() { return curveAcc ? { ...curveAcc } : null; },
+    get wind() { return windAcc ? { ...windAcc } : null; },
+    relockWind(w) {
+      const a = sim.airShot;
+      if (!a || !a.inFlight) return false;
+      const wx = w ? Number(w.x) || 0 : 0, wz = w ? Number(w.z) || 0 : 0;
+      windAcc = wx || wz ? { x: wx, z: wz } : null;
+      if (windAcc && !windDrift) windDrift = { x: 0, z: 0, vx: 0, vz: 0 };
+      return true;
+    },
+    get windDrift() { return windDrift ? { x: windDrift.x, z: windDrift.z } : null; },
     get landing() { const a = sim.airShot; return a && a.landing ? a.landing : null; },
     get inFlight() { const a = sim.airShot; return !!(a && a.inFlight); },
     select(n, reason = 'api') { return setClub(clubById(n), reason); },

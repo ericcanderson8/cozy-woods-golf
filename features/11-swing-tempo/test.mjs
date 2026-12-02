@@ -28,7 +28,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 const SHOTS = path.join(ROOT, 'playtest/shots');
-const port = process.argv[2] || 8902;
+// feature 12: wind is on by default; this test measures exact landings, so it plays on its own still-air server
+const { stillAirServer } = await import(pathToFileURL(path.join(ROOT, 'features/12-wind/still-air.mjs')).href);
+const port = await stillAirServer(process.argv[2] || 8902);
 const has = (f) => process.argv.includes(f);
 const BASE = `http://localhost:${port}/`;
 const WS = `ws://localhost:${port}/ws`;
@@ -212,7 +214,7 @@ const until = (page, fn, arg, ms = 10000) => page.waitForFunction(fn, arg, { tim
 async function openGolfer(ctx, VW, VH, hole = 1) {
   const page = await ctx.newPage();
   watch(page, `golfer ${VW}`);
-  await page.goto(`${BASE}?island=golfer&hole=${hole}`);
+  await page.goto(`${BASE}?island=golfer&hole=${hole}&wind=0`);
   await page.waitForFunction(() => window.game && window.game.ready && window.game.golfer, null, { timeout: 60000 });
   await page.waitForTimeout(1200);
   const mo = mouseOf(page, VW, VH);
@@ -380,7 +382,7 @@ if (!has('--skip-golfer')) {
   await step('plank', async () => {
     // second visit in the same browser: no tip
     const p2 = await ctx.newPage(); watch(p2, 'golfer reload');
-    await p2.goto(`${BASE}?island=golfer`);
+    await p2.goto(`${BASE}?island=golfer&wind=0`);
     await p2.waitForFunction(() => window.game && window.game.ready && window.game.golfer, null, { timeout: 60000 });
     await p2.waitForTimeout(1000); await p2.mouse.click(VW / 2, VH / 2); await p2.waitForTimeout(300);
     await p2.keyboard.press('e'); await p2.waitForTimeout(450);

@@ -407,7 +407,7 @@ if (!SKIP_BROWSER) {
   page.on('pageerror', (e) => errors.push(e.message));
   const snap = (n) => page.screenshot({ path: path.join(SHOTS, `qa-gc-${n}.png`) });
   try {
-    await page.goto(`http://localhost:${port}/?island=golfer`);
+    await page.goto(`http://localhost:${port}/?island=golfer&wind=0`);
     await page.waitForFunction(() => window.game && window.game.ready && window.game.golfer, null, { timeout: 60000 });
     await page.waitForTimeout(1200);
     const S = () => page.evaluate(() => {

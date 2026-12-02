@@ -67,7 +67,7 @@ console.log('PART A: shared files untouched');
   const files = ['features/01-ball-and-putt/physics.js', 'features/02-terrain-and-surfaces/terrain-physics.js', 'features/04-golfer/golfer-physics.js',
     'features/05-clubs/clubs.js', 'features/03-hole-flow/hole-flow.js'].filter((f) => fs.existsSync(path.join(ROOT, f)));
   // owner-approved physics changes made after A1 move that file's baseline forward (the art layer still must not touch it)
-  const LATER = { 'features/03-hole-flow/hole-flow.js': 'fb290b8', 'features/05-clubs/clubs.js': '35a596c' }; // 2026-12-01: chips and drives can go in (owner bug); putting a bit easier (fb290b8)
+  const LATER = { 'features/03-hole-flow/hole-flow.js': 'fb290b8', 'features/05-clubs/clubs.js': '7f42787' }; // 2026-12-01: chips and drives can go in (owner bug); putting a bit easier (fb290b8); feature 12 wind parameter (7f42787)
   const changed = files.map((f) => execSync(`git -C "${ROOT}" diff --name-only ${LATER[f] || BASE} -- ${f}`, { encoding: 'utf8' }).trim()).filter(Boolean).join(' ');
   const unstaged = execSync(`git -C "${ROOT}" status --porcelain -- ${files.join(' ')}`, { encoding: 'utf8' }).trim();
   check('off', !changed && !unstaged, `physics files identical to ${BASE} (main before A1): ${files.join(', ')}${changed ? ' CHANGED: ' + changed : ''}${unstaged ? ' UNCOMMITTED: ' + unstaged : ''}`);

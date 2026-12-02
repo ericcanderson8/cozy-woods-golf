@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { scoreName } from '../03-hole-flow/hole-flow.js';
 import { useTrail, esc, holeSign, strokeSign, banner, pinSign, powerRod, helpBoard, helpToggle, kbd, inkSigns, refreshInk, flagTop, estTag, rodWidth } from '../../core/ui/trail.js';
 import { HELP_LINE as SWING_HELP } from '../11-swing-tempo/swing-hud.js'; // feature 11: the swing's help line
+import { HELP_TEXT as WIND_HELP } from '../12-wind/wind.js'; // feature 12: the wind's help line
 
 const CSS = `
   .mp-mini { position:absolute; right:calc(34 * var(--tu)); top:calc(30 * var(--tu)); width:21em; font-size:1em; transform:rotate(.8deg); padding:1em 1.1em .7em; }
@@ -56,6 +57,7 @@ export function mountPlayHud(app, S, { backToLobby }) {
       [kbd('E'), 'by your ball: address it (the right club is picked)'],
       [kbd('1', '2', '3'), 'putter, chipper, driver · scroll zooms'],
       SWING_HELP,
+      [kbd('Wind'), WIND_HELP], // feature 12
       [kbd('V', 'Tab'), 'fly over the hole · hold Tab for the scoreboard'],
       [kbd('Esc'), 'settings &amp; report a bug']])}`); // B1: the Esc menu
   const $ = (id) => document.getElementById(id);
