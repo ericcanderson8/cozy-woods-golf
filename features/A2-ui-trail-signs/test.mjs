@@ -485,7 +485,7 @@ for (const k of ['A', 'B']) check(`play-overlap-${k}-timer`, clean(timerM[k]), f
     if (!s.active) { await A.mouse.click(640, 360); mx = 640; await A.waitForTimeout(200); continue; }
     let err = s.want - s.yaw; while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
     if (Math.abs(err) > 0.06) { mx += Math.max(-150, Math.min(150, -err / 0.0032)); await A.mouse.move(mx, my); }
-    if (mx < 80 || mx > 1200) { await A.keyboard.press('Escape'); mx = 640; await A.mouse.move(mx, my); await A.mouse.click(mx, my); await A.waitForTimeout(200); }
+    if (mx < 80 || mx > 1200) { await A.keyboard.press('Escape'); await A.waitForTimeout(150); { const r = A.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */ mx = 640; await A.mouse.move(mx, my); await A.mouse.click(mx, my); await A.waitForTimeout(200); }
     await A.waitForTimeout(100);
   }
   await A.keyboard.up('w'); await A.keyboard.up('Shift');

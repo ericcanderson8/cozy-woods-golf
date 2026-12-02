@@ -424,7 +424,7 @@ if (!SKIP_BROWSER) {
     const SENS = 0.0032;
     let mx = 640, my = 300;
     const capture = async () => { await page.mouse.click(mx, my); await page.waitForTimeout(400); };
-    const recentre = async () => { await page.keyboard.press('Escape'); mx = 640; my = 300; await page.mouse.move(mx, my); await page.waitForTimeout(60); await capture(); };
+    const recentre = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(150); { const r = page.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */ mx = 640; my = 300; await page.mouse.move(mx, my); await page.waitForTimeout(60); await capture(); };
     const moveRel = async (dx, dy, steps = 8) => {
       if (mx + dx < 5 || mx + dx > 1275 || my + dy < 5 || my + dy > 715) await recentre();
       for (let i = 1; i <= steps; i++) await page.mouse.move(Math.round(mx + dx * i / steps), Math.round(my + dy * i / steps));

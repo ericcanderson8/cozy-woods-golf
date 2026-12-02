@@ -1,0 +1,78 @@
+diff -ruN a/features/04-golfer/test.mjs b/features/04-golfer/test.mjs
+--- a/features/04-golfer/test.mjs	2026-12-01 16:07:07
++++ b/features/04-golfer/test.mjs	2026-12-01 16:13:59
+@@ -381,7 +381,7 @@
+   let mx = 640, my = 360;
+   await page.mouse.move(mx, my);
+   async function capture() { await page.mouse.click(mx, my); await page.waitForTimeout(450); }
+-  async function recentre(x = 640, y = 360) { await page.keyboard.press('Escape'); mx = x; my = y; await page.mouse.move(mx, my); await page.waitForTimeout(80); await capture(); }
++  async function recentre(x = 640, y = 360) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); { const r = page.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */ mx = x; my = y; await page.mouse.move(mx, my); await page.waitForTimeout(80); await capture(); }
+   async function moveRel(dx, dy, steps = 8) {
+     if (mx + dx < 5 || mx + dx > 1275 || my + dy < 5 || my + dy > 715) await recentre(dx > 0 ? 60 : dx < 0 ? 1220 : 640, dy > 0 ? 60 : dy < 0 ? 660 : 360);
+     for (let i = 1; i <= steps; i++) await page.mouse.move(mx + (dx * i) / steps, my + (dy * i) / steps);
+@@ -454,7 +454,7 @@
+   const s3 = await S();
+   check('look', !s2.active && !dm.pointerLockElement && Math.abs(wrap(s3.cam.yaw - s2.cam.yaw)) < 1e-6 && dm.capture === 'block',
+     `Esc frees the cursor: look off, no pointer lock, "Click to play" back, and moving the mouse 300 px no longer turns the view (yaw ${f3(s2.cam.yaw)} -> ${f3(s3.cam.yaw)})`);
+-  await shot('03-esc-freed');
++  await shot('03-esc-freed'); await page.waitForTimeout(150); { const r = page.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */
+   await capture();
+   await moveRel(-120, 0, 6);
+   const s4 = await S();
+@@ -539,7 +539,7 @@
+     `moving the mouse 150 px left turns the aim ${f2(aim0)} -> ${f2(s.aim)} rad and the camera turns with it`);
+   // Esc cancels
+   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+-  const sEsc = await S();
++  const sEsc = await S(); await page.waitForTimeout(150); { const r = page.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */
+   await capture();
+   await page.keyboard.press('e'); await page.waitForTimeout(400);
+   const sE1 = await S();
+diff -ruN a/features/05b-golfer-with-clubs/test.mjs b/features/05b-golfer-with-clubs/test.mjs
+--- a/features/05b-golfer-with-clubs/test.mjs	2026-12-01 16:07:07
++++ b/features/05b-golfer-with-clubs/test.mjs	2026-12-01 16:13:59
+@@ -424,7 +424,7 @@
+     const SENS = 0.0032;
+     let mx = 640, my = 300;
+     const capture = async () => { await page.mouse.click(mx, my); await page.waitForTimeout(400); };
+-    const recentre = async () => { await page.keyboard.press('Escape'); mx = 640; my = 300; await page.mouse.move(mx, my); await page.waitForTimeout(60); await capture(); };
++    const recentre = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(150); { const r = page.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */ mx = 640; my = 300; await page.mouse.move(mx, my); await page.waitForTimeout(60); await capture(); };
+     const moveRel = async (dx, dy, steps = 8) => {
+       if (mx + dx < 5 || mx + dx > 1275 || my + dy < 5 || my + dy > 715) await recentre();
+       for (let i = 1; i <= steps; i++) await page.mouse.move(Math.round(mx + dx * i / steps), Math.round(my + dy * i / steps));
+diff -ruN a/features/07-multiplayer/test.mjs b/features/07-multiplayer/test.mjs
+--- a/features/07-multiplayer/test.mjs	2026-12-01 16:07:07
++++ b/features/07-multiplayer/test.mjs	2026-12-01 16:13:59
+@@ -448,7 +448,7 @@
+   }
+   // free the cursor (Esc), put the mouse back in the middle, click to capture again: lets the next turn start in bounds
+   async function recentre(p) {
+-    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
++    await p.keyboard.press('Escape'); await p.waitForTimeout(150); { const r = p.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */
+     await p.mouse.move(VW / 2, VH / 2); mpos.set(p, { x: VW / 2, y: VH / 2 });
+     await p.mouse.click(VW / 2, VH / 2); await p.waitForTimeout(250);
+   }
+diff -ruN a/features/A1-art-pass/test.mjs b/features/A1-art-pass/test.mjs
+--- a/features/A1-art-pass/test.mjs	2026-12-01 16:07:07
++++ b/features/A1-art-pass/test.mjs	2026-12-01 16:13:59
+@@ -119,7 +119,7 @@
+       impacts: ch ? ch.impacts.length : 0 };
+   });
+   d.capture = async () => { await page.mouse.click(mx, my); await page.waitForTimeout(350); };
+-  d.recentre = async () => { await page.keyboard.press('Escape'); mx = 640; my = 300; await page.mouse.move(mx, my); await page.waitForTimeout(60); await d.capture(); };
++  d.recentre = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(150); { const r = page.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */ mx = 640; my = 300; await page.mouse.move(mx, my); await page.waitForTimeout(60); await d.capture(); };
+   d.moveRel = async (dx, dy, steps = 8) => {
+     if (mx + dx < 5 || mx + dx > 1275 || my + dy < 5 || my + dy > 715) await d.recentre();
+     for (let i = 1; i <= steps; i++) await page.mouse.move(Math.round(mx + dx * i / steps), Math.round(my + dy * i / steps));
+diff -ruN a/features/A2-ui-trail-signs/test.mjs b/features/A2-ui-trail-signs/test.mjs
+--- a/features/A2-ui-trail-signs/test.mjs	2026-12-01 16:07:07
++++ b/features/A2-ui-trail-signs/test.mjs	2026-12-01 16:13:59
+@@ -484,7 +484,7 @@
+     if (!s.active) { await A.mouse.click(640, 360); mx = 640; await A.waitForTimeout(200); continue; }
+     let err = s.want - s.yaw; while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
+     if (Math.abs(err) > 0.06) { mx += Math.max(-150, Math.min(150, -err / 0.0032)); await A.mouse.move(mx, my); }
+-    if (mx < 80 || mx > 1200) { await A.keyboard.press('Escape'); mx = 640; await A.mouse.move(mx, my); await A.mouse.click(mx, my); await A.waitForTimeout(200); }
++    if (mx < 80 || mx > 1200) { await A.keyboard.press('Escape'); await A.waitForTimeout(150); { const r = A.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */ mx = 640; await A.mouse.move(mx, my); await A.mouse.click(mx, my); await A.waitForTimeout(200); }
+     await A.waitForTimeout(100);
+   }
+   await A.keyboard.up('w'); await A.keyboard.up('Shift');

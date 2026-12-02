@@ -45,5 +45,6 @@ export default function mount(app) {
       }, params.has('stay') ? 1e9 : 700);
     },
   });
+  import('../../core/ui/menu.js').then((m) => m.mountMenu(app, { page: 'lobby', net })); // B1: Esc settings menu + bug reports
   app.expose('party', { net, state: net.state, ui, figures, stage });
 }

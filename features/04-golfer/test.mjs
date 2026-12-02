@@ -381,7 +381,7 @@ if (!SKIP_BROWSER) {
   let mx = 640, my = 360;
   await page.mouse.move(mx, my);
   async function capture() { await page.mouse.click(mx, my); await page.waitForTimeout(450); }
-  async function recentre(x = 640, y = 360) { await page.keyboard.press('Escape'); mx = x; my = y; await page.mouse.move(mx, my); await page.waitForTimeout(80); await capture(); }
+  async function recentre(x = 640, y = 360) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); { const r = page.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */ mx = x; my = y; await page.mouse.move(mx, my); await page.waitForTimeout(80); await capture(); }
   async function moveRel(dx, dy, steps = 8) {
     if (mx + dx < 5 || mx + dx > 1275 || my + dy < 5 || my + dy > 715) await recentre(dx > 0 ? 60 : dx < 0 ? 1220 : 640, dy > 0 ? 60 : dy < 0 ? 660 : 360);
     for (let i = 1; i <= steps; i++) await page.mouse.move(mx + (dx * i) / steps, my + (dy * i) / steps);
@@ -454,7 +454,7 @@ if (!SKIP_BROWSER) {
   const s3 = await S();
   check('look', !s2.active && !dm.pointerLockElement && Math.abs(wrap(s3.cam.yaw - s2.cam.yaw)) < 1e-6 && dm.capture === 'block',
     `Esc frees the cursor: look off, no pointer lock, "Click to play" back, and moving the mouse 300 px no longer turns the view (yaw ${f3(s2.cam.yaw)} -> ${f3(s3.cam.yaw)})`);
-  await shot('03-esc-freed');
+  await shot('03-esc-freed'); await page.waitForTimeout(150); { const r = page.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */
   await capture();
   await moveRel(-120, 0, 6);
   const s4 = await S();
@@ -539,7 +539,7 @@ if (!SKIP_BROWSER) {
     `moving the mouse 150 px left turns the aim ${f2(aim0)} -> ${f2(s.aim)} rad and the camera turns with it`);
   // Esc cancels
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-  const sEsc = await S();
+  const sEsc = await S(); await page.waitForTimeout(150); { const r = page.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */
   await capture();
   await page.keyboard.press('e'); await page.waitForTimeout(400);
   const sE1 = await S();
