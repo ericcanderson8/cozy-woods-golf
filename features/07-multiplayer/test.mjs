@@ -50,6 +50,7 @@ const ITEMS = {
   cheat: "can't cheat by sending a fake ball position (server ignores it)",
   old: 'tests for 01-05b and 07a still pass',
   bots: 'a headless 4-player bot match (scripted players) completes both holes with consistent scores on all clients',
+  hostback: 'after a game the host is still the host back in the lobby, alone or with others (owner bug 2026-12-01)',
 };
 const results = {};
 function check(key, ok, note) {
@@ -124,6 +125,32 @@ async function startMatch(list, lag = 0) {
 const finalOf = (b) => b.events.find((e) => e.type === 'final');
 
 if (!has('--skip-bots')) {
+  // ---------------- host back in the lobby after the final board (owner bug 2026-12-01): playing alone, the host came
+  // back as "Waiting for the host" because the party still named the closed play-page connection as its host
+  await step('hostback', async () => {
+    const back = async (b) => { // the play page closes, the lobby page opens with the same tab token and rejoins
+      b.close(); await sleep(300);
+      const n = createBot({ url: WS, name: b.name, root: ROOT, play: false, token: b.token });
+      await n.ready; const r = await n.joinParty(b.gameStart.partyId); return { n, party: r.party };
+    };
+    const solo = async () => {
+      const [H] = bots(1, { prefix: 'Solo' }); await startMatch([H]);
+      await H.waitFor((m) => m.t === 'g_event' && m.type === 'final', 400000);
+      const { n, party } = await back(H);
+      check('hostback', !!party && party.hostId === n.id && party.members.length === 1, `alone: back in the lobby after the final board, still the host (hostId ${party && party.hostId}, me ${n.id})`);
+      n.close();
+    };
+    const duo = async () => {
+      const [A, B] = bots(2, { prefix: 'Duo' }); await startMatch([A, B]);
+      await Promise.all([A, B].map((b) => b.waitFor((m) => m.t === 'g_event' && m.type === 'final', 400000)));
+      const a = await back(A); // the host goes back first while B is still on the final board
+      check('hostback', !!a.party && a.party.hostId === a.n.id, `host goes back first while the other player is on the final board: still the host (hostId ${a.party && a.party.hostId}, me ${a.n.id})`);
+      const b = await back(B);
+      check('hostback', !!b.party && b.party.hostId === a.n.id && b.party.members.length === 2, `then the other player comes back: the host is unchanged, 2 in the party (hostId ${b.party && b.party.hostId})`);
+      a.n.close(); b.n.close();
+    };
+    await Promise.all([solo(), duo()]);
+  });
   // ---------------- B1: 4-bot match, no lag
   await step('bots', async () => {
     const L = bots(4, { prefix: 'Alpha' });

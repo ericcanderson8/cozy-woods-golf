@@ -1,0 +1,82 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Shot mechanics board</title>
+<!-- Overview board for the shot-mechanics design round (owner 2026-12-01: "the game is too easy"). Every PNG here is made by
+     shoot.mjs from mock.html. Design only: nothing in the game has changed. -->
+<style>
+  :root { --cream:#f6ead0; --dim:#cdbb98; --brass:#e2b45c; --ink:#2b1c12; --paper:#efe3c6;
+    --sign:Rockwell,"Rockwell Nova",Georgia,serif; --hand:Noteworthy,"Bradley Hand",cursive; }
+  * { box-sizing:border-box; }
+  body { margin:0; width:1600px; background:#1a120c; color:var(--cream); font-family:var(--sign); padding:36px 40px 50px; }
+  h1 { font-size:44px; margin:0; } .sub { color:var(--dim); font-size:17px; margin:6px 0 22px; line-height:1.45; }
+  h2 { font-size:26px; margin:34px 0 12px; color:var(--brass); border-bottom:1px solid rgba(226,180,92,.3); padding-bottom:6px; }
+  h2 small { font-size:15px; color:var(--dim); font-weight:normal; margin-left:10px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  figure { margin:0; } figure img { width:100%; display:block; border-radius:6px; box-shadow:0 8px 20px rgba(0,0,0,.5); }
+  figcaption { font-size:15px; color:var(--dim); margin-top:8px; line-height:1.4; } figcaption b { color:var(--cream); font-size:17px; }
+  .cards { display:grid; grid-template-columns:1fr 1fr 1fr; gap:26px 22px; margin-top:16px; }
+  .card { background:var(--paper); color:var(--ink); padding:18px 22px; border-radius:3px; box-shadow:0 8px 18px rgba(0,0,0,.5); position:relative; font-size:15.5px; line-height:1.5; }
+  .card::before { content:""; position:absolute; left:50%; top:-8px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ff8a70,#b8321e); }
+  .card h3 { margin:0 0 8px; font-size:20px; } .card ul { margin:0; padding-left:20px; } .card .h { font-family:var(--hand); font-size:18px; color:#1d3f7a; }
+  .card li { margin:2px 0; }
+  table.cmp { width:100%; border-collapse:collapse; background:var(--paper); color:var(--ink); border-radius:3px; overflow:hidden; box-shadow:0 8px 18px rgba(0,0,0,.5); font-size:16px; }
+  .cmp th, .cmp td { padding:10px 14px; border-bottom:1px solid rgba(43,28,18,.15); text-align:left; vertical-align:top; }
+  .cmp th { background:#e2d3ae; font-size:17px; } .cmp td:first-child { font-weight:bold; width:190px; }
+  .dots { letter-spacing:2px; color:#b8321e; }
+  .rec { background:#e9f5d6; color:#1f3a18; border-left:8px solid #4c9a3c; padding:16px 22px; border-radius:3px; font-size:17px; line-height:1.5; box-shadow:0 8px 18px rgba(0,0,0,.5); }
+  .rec b { font-size:19px; }
+</style></head><body>
+<h1>Shot mechanics · design round 1</h1>
+<div class="sub">Cozy Woods Golf · the owner: “you can become the best at this in 2 minutes”. Three ways a shot could work, so getting better takes practice.
+  Pictures are the real game frame and the real HUD signs; the meters, rings and flights are drawn on top. The blue boxes are designer notes, not game UI. <b>Nothing in the game has changed yet.</b></div>
+
+<h2>Option A · Classic 3-click meter <small>click: swing → click: power → click: accuracy · Everybody's Golf style</small></h2>
+<div class="row">
+  <figure><img src="A-aim.png"><figcaption><b>A-aim</b> · after the power click the bar runs back; click again on the narrow green accuracy line. The ring is a target, not a promise.</figcaption></figure>
+  <figure><img src="A-result.png"><figcaption><b>A-result</b> · perfect lands on the ring; early/late accuracy click = left/right; a short power click = short. A plank at the top says what happened.</figcaption></figure>
+</div>
+
+<h2>Option B · Hold-and-release with a sweet spot <small>today's pull-back, plus a timing needle · smallest change</small></h2>
+<div class="row">
+  <figure><img src="B-aim.png"><figcaption><b>B-aim</b> · pull back exactly as today (that sets the distance). A needle swings across a strip on top of the rod; release in the green band.</figcaption></figure>
+  <figure><img src="B-result.png"><figcaption><b>B-result</b> · early release hooks left, late slices right, and both lose distance: the misses make a banana shape short of the ring.</figcaption></figure>
+</div>
+
+<h2>Option C · Swing tempo <small>mouse toward you = backswing, push away = through the ball · hardest to master</small></h2>
+<div class="row">
+  <figure><img src="C-aim.png"><figcaption><b>C-aim</b> · the backswing length sets the power; the “Your swing” card draws your mouse path, with timing and straightness.</figcaption></figure>
+  <figure><img src="C-result.png"><figcaption><b>C-result</b> · the widest spread: a rushed or crooked push shows up as a hook, a slice or a short shot.</figcaption></figure>
+</div>
+
+<h2>Shared by all three <small>putting · wind · what the marker means · spin later</small></h2>
+<div class="row">
+  <figure><img src="putt.png"><figcaption><b>putt</b> · the ring shows where the ball stops on flat ground; it doesn't bend with the slope. Reading the green (slope arrows) is the skill. How each option putts is on the cards.</figcaption></figure>
+  <figure><img src="wind.png"><figcaption><b>wind</b> · a wind sign, new every hole. The marker ignores wind on purpose: a perfect hit drifts, so good players aim off. The marker shows the landing, not where it stops.</figcaption></figure>
+</div>
+<div class="row" style="margin-top:22px">
+  <figure><img src="B-aim-720.png"><figcaption><b>B-aim-720</b> · 1280×720 check, no notes: the strip, rod and wind sign fit.</figcaption></figure>
+  <div>
+    <table class="cmp"><tr><th></th><th>A · 3-click</th><th>B · sweet spot</th><th>C · swing tempo</th></tr>
+      <tr><td>Feels like</td><td>a classic arcade golf game</td><td>today's game, with a timing test</td><td>swinging a real club</td></tr>
+      <tr><td>Learn it</td><td><span class="dots">●</span> 1 minute</td><td><span class="dots">●</span> nothing new</td><td><span class="dots">●●●</span> a few rounds</td></tr>
+      <tr><td>Room to master</td><td><span class="dots">●●●</span></td><td><span class="dots">●●</span></td><td><span class="dots">●●●●</span></td></tr>
+      <tr><td>Fair on a trackpad</td><td>yes (just clicks)</td><td>yes</td><td>harder than a mouse</td></tr>
+      <tr><td>Party-friendly</td><td>yes</td><td>yes, most</td><td>new friends may struggle</td></tr>
+      <tr><td>Build size</td><td>medium</td><td>small</td><td>large</td></tr></table>
+  </div>
+</div>
+
+<h2>My recommendation</h2>
+<div class="rec"><b>B + wind first.</b> It keeps the pull-back you already like, so nothing has to be relearned, and adds the one thing that was missing: a shot you can <i>mess up</i>.
+  Wind turns every hole into a small puzzle. Both are small builds, and the needle speed and band width are tuning knobs, so we can make it harder after you've played it.
+  If B still feels too easy, A is the step up, and the wind/marker/putting parts carry over unchanged. C is the most “real” but the riskiest for a party game on laptops.</div>
+
+<h2>Decisions for you</h2>
+<div class="cards">
+  <div class="card"><h3>1 · Which swing?</h3><span class="h">A (3-click), B (sweet spot) or C (swing tempo). Recommended: B, then judge by playing it.</span></div>
+  <div class="card"><h3>2 · Wind</h3><span class="h">A new wind each hole, 0 to 25 km/h, the same for everyone in the party? Recommended: yes, the same for all (fair).</span></div>
+  <div class="card"><h3>3 · The landing marker</h3><span class="h">Keep it as the target for a perfect, no-wind hit (as shown)? Or hide it on a “Pro” setting later? Recommended: keep it; a Pro toggle later.</span></div>
+  <div class="card"><h3>4 · Putting</h3><span class="h">Same rule as the other clubs but more forgiving (as shown), and greens get real slopes to read? Recommended: yes.</span></div>
+  <div class="card"><h3>5 · Spin</h3><span class="h">Backspin / topspin / sidespin as a later add-on, after the swing and wind feel right? Recommended: later.</span></div>
+  <div class="card"><h3>6 · Misses vs your friends</h3><span class="h">Should a bad miss be punishing (out of bounds, water) or gentle (just a bit off)? Recommended: gentle on the driver at first, then let course hazards do the punishing.</span></div>
+</div>
+</body></html>
