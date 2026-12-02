@@ -344,7 +344,7 @@
   "id": "K-spruce-v0",
   "file": "tree_spruce_v0.glb",
   "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 0 (seed 411, round 9: flared cone, tier-to-tier variation)",
-  "tris": 1343,
+  "tris": 1519,
   "size_m": [
    4.9,
    4.7,
@@ -355,7 +355,7 @@
   "id": "K-spruce-v1",
   "file": "tree_spruce_v1.glb",
   "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 1 (seed 422, round 9: flared cone, tier-to-tier variation)",
-  "tris": 1787,
+  "tris": 1995,
   "size_m": [
    6.15,
    6.22,
@@ -366,7 +366,7 @@
   "id": "K-spruce-v2",
   "file": "tree_spruce_v2.glb",
   "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 2 (seed 433, round 9: flared cone, tier-to-tier variation)",
-  "tris": 1939,
+  "tris": 2163,
   "size_m": [
    3.6,
    3.31,
@@ -377,7 +377,7 @@
   "id": "K-spruce-v3",
   "file": "tree_spruce_v3.glb",
   "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 3 (seed 444, round 9: flared cone, tier-to-tier variation)",
-  "tris": 1663,
+  "tris": 1855,
   "size_m": [
    4.44,
    4.61,
@@ -388,7 +388,7 @@
   "id": "K-spruce-v4",
   "file": "tree_spruce_v4.glb",
   "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 4 (seed 455, round 9: flared cone, tier-to-tier variation)",
-  "tris": 1495,
+  "tris": 1687,
   "size_m": [
    6.22,
    6.02,
@@ -432,7 +432,7 @@
   "id": "K-bush_flower-v0",
   "file": "bush_flower_v0.glb",
   "label": "Flower bush, leaf cards on puffs + flowers, variant 0 (seed 14, round 9)",
-  "tris": 474,
+  "tris": 783,
   "size_m": [
    1.88,
    1.59,
@@ -443,7 +443,7 @@
   "id": "K-bush_flower-v1",
   "file": "bush_flower_v1.glb",
   "label": "Flower bush, leaf cards on puffs + flowers, variant 1 (seed 25, round 9)",
-  "tris": 539,
+  "tris": 962,
   "size_m": [
    2.53,
    1.61,
@@ -454,7 +454,7 @@
   "id": "K-bush_flower-v2",
   "file": "bush_flower_v2.glb",
   "label": "Flower bush, leaf cards on puffs + flowers, variant 2 (seed 36, round 9)",
-  "tris": 642,
+  "tris": 1123,
   "size_m": [
    2.3,
    2.02,

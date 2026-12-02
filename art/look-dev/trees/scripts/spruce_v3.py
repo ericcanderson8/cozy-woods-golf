@@ -106,6 +106,9 @@ def needle_image(seed=3, w=256, h=512):
         L = min(L, h * 0.22)
         stroke(x0, y0, ang, L, rng.uniform(1.0, 1.9), rng.uniform(0.82, 1.0))
     A[:, int(0.89 * w):int(0.97 * w)] = 1.0; V[:, int(0.89 * w):int(0.97 * w)] = 1.0   # (transparent past 0.97: the texture repeats, u=0 must not see white)
+    # pad: every transparent texel takes a mid strand tone (alpha stays 0), so filtering / mipmapping at the
+    # strand edges can only pull the colour toward the strands, never toward white
+    V[A < 0.5] = 0.86
     px = np.ones((h, w, 4), np.float32)
     g = np.clip(V, 0, 1); g = np.where(g <= 0.0031308, g * 12.92, 1.055 * np.power(g, 1 / 2.4) - 0.055)
     px[:, :, 0] = px[:, :, 1] = px[:, :, 2] = g; px[:, :, 3] = A
@@ -211,7 +214,7 @@ def build(i=0, seed=None):
     # attach heights: the bottom tier hangs down to zb; the top tier sits under the point
     drop0 = card_drop(L0 * (1 + P['flare']), P['pitch'] * 0.85, P['bend'] * 0.8, P['flick'] * 1.25)
     za, zt = zb + drop0, H - 0.75
-    yaw0 = P['spin']; core_prof = []
+    yaw0 = P['spin']; core_prof = []; skirts = []
     cards = 0
     # each tier is the one below with a small random step (a random walk): droop, width, length, spin and clump
     # count drift tier to tier, so neighbours differ visibly but smoothly
@@ -228,7 +231,8 @@ def build(i=0, seed=None):
         n = max(3, round(5 - 2 * h ** 0.8 + n_f))
         yaw0 += math.pi / n + rng.uniform(-0.45, 0.45) * wk
         low = max(0.0, 1 - h / 0.35)                     # bottom third: flatter so it flares out
-        core_prof.append((z - 0.15, 0.1 + 0.13 * L))
+        core_prof.append((z - 0.2, 0.1 + 0.3 * L))
+        skirts.append((z, L, P['pitch'] * (1 - 0.15 * low) * d_k + 6 * h, P['bend'] * (0.8 + 0.3 * h) * d_k))   # wide enough that gaps between clumps show the dark core, not sky
         tier_light = 0.95 + 0.2 * h                      # lower tiers a touch darker, upper ones brighter
         for j in range(n):
             yaw = yaw0 + 2 * math.pi * j / n + rng.uniform(-0.22, 0.22)
@@ -260,6 +264,24 @@ def build(i=0, seed=None):
             top = base @ Matrix.Rotation(roll, 4, 'X') @ Matrix.Translation(q + Vector((0, 0, 0.08))) @ Matrix.Rotation(dy, 4, 'Z')
             card(bm, uvl, cl, top, Lj * rng.uniform(0.72, 0.82), 0.6 * w_k, p_top * 0.9, bend * 0.6, flick * 0.9, 0.36, c_top, S=3)
             cards += 2
+    # a dark skirt under each tier (round 10): an 8-sided cone from the trunk out to ~90% of the clumps' reach,
+    # so a thin gap between two hanging clumps shows dark underside, not a bright sliver of sky
+    sf = []
+    for si, (z, L, pit, bnd) in enumerate(skirts):
+        q = Vector((0, 0, 0))
+        for st in range(3):
+            th = math.radians(-pit - bnd * st / 4); q += Vector((math.cos(th), 0, math.sin(th))) * L / 4
+        kf = 0.6 if si == 0 else 0.92                    # the bottom one stays well inside (no hard edge from below)                    # the bottom one stays well inside (no hard edge from below)
+        rr, dz = 0.1 + q.x * kf, q.z * kf
+        a0 = rng.uniform(0, 1)
+        inner = [bm.verts.new(Vector((math.cos(a0 + 2 * math.pi * k / 8) * 0.1, math.sin(a0 + 2 * math.pi * k / 8) * 0.1, z - 0.05))) for k in range(8)]
+        outer = [bm.verts.new(Vector((math.cos(a0 + 2 * math.pi * k / 8) * rr, math.sin(a0 + 2 * math.pi * k / 8) * rr, z - 0.05 + dz))) for k in range(8)]
+        for k in range(8):
+            f = bm.faces.new((inner[k], outer[k], outer[(k + 1) % 8], inner[(k + 1) % 8]))
+            f.normal_update()
+            if f.normal.z < 0: f.normal_flip()
+            sf.append(f)
+    solid(bm, uvl, cl, sf, lambda co: tuple(x * 0.55 for x in DARK))
     # angular core: a 6-sided dark cone through the crown
     prof = [(za - 0.6, 0.05)] + core_prof + [(H - 0.55, 0.05)]
     rings = []

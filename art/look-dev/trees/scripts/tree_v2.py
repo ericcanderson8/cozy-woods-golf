@@ -583,38 +583,52 @@ def bush_layout(kind, seed):
     return out
 
 def flowers_on(cl, rng, count):
-    """Small five-petal flowers (flat stars, 10 tris) facing out of the upper half of the puffs."""
-    bm = bmesh.new(); recs = []
-    for k in range(count):
-        c, rad = rng.choice(cl)
-        for _ in range(20):
-            d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), abs(rng.gauss(0, 1)) + 0.3)).normalized()
-            if d.z > 0.25: break
-        p = c + Vector((d.x * rad.x, d.y * rad.y, d.z * rad.z)) * 1.02
-        n = clump_n(p, c, rad)
-        if any(clump_d(p, c2, r2) < 0.95 for c2, r2 in cl if (c2 - c).length > 1e-6): continue
-        t = n.orthogonal().normalized(); b = n.cross(t)
-        size = rng.uniform(0.09, 0.13); col = lin(rng.choice(FLOWERS)); rot = rng.uniform(0, 6.3)
-        ctr = bm.verts.new(p + n * 0.01); ring = []
-        for q in range(10):
-            a = rot + q * math.pi / 5; rr = size if q % 2 == 0 else size * 0.45
-            ring.append(bm.verts.new(p + (t * math.cos(a) + b * math.sin(a)) * rr))
-        for q in range(10):
-            f = bm.faces.new((ctr, ring[q], ring[(q + 1) % 10]))
+    """Soft blossoms (round 10): tiny round petals (5-tri fans) as single dots or 3-5 petal clusters with a gold
+    eye, sunk into the leaf layer of the upper puffs. Shaded with the puff normal; each petal is paler at its
+    middle than at its rim, so it reads soft, not like a flat sticker."""
+    bm = bmesh.new(); vcol = []; vnrm = []; polys_n = []
+    def fan(ctr, n, t, b, r, c_mid, c_rim, k=5, rot=0.0):
+        m = bm.verts.new(ctr); vcol.append(c_mid); vnrm.append(n)
+        ring = []
+        for q in range(k):
+            a = rot + q * 2 * math.pi / k
+            ring.append(bm.verts.new(ctr + (t * math.cos(a) + b * math.sin(a)) * r)); vcol.append(c_rim); vnrm.append(n)
+        for q in range(k):
+            f = bm.faces.new((m, ring[q], ring[(q + 1) % k]))
+            f.normal_update()
             if f.normal.dot(n) < 0: f.normal_flip()
-            recs.append((f, col, n))
-    me = bpy.data.meshes.new('flowers'); bm.normal_update()
-    cols = {}
-    bm.to_mesh(me); bm.free()
+    eye = lin('#F2C14E'); made = 0; tries = 0
+    while made < count and tries < count * 6:
+        tries += 1
+        c, rad = rng.choice(cl)
+        d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), abs(rng.gauss(0, 1)) + 0.15)).normalized()
+        if d.z < 0.1: continue
+        sink = rng.uniform(1.0, 1.07)                                 # inside the leaf layer (leaves reach ~1.1)
+        p = c + Vector((d.x * rad.x, d.y * rad.y, d.z * rad.z)) * sink
+        if any(clump_d(p, c2, r2) < 1.0 for c2, r2 in cl if (c2 - c).length > 1e-6): continue
+        n = clump_n(p, c, rad)
+        sn = (n + Vector((0, 0, 0.5))).normalized()                    # shading normal: the puff's, lifted a little
+        t = n.orthogonal().normalized(); b = n.cross(t)
+        base = lin(rng.choice(FLOWERS))
+        rim = tuple(x * 0.78 for x in base); mid = tuple(min(1.0, x * 1.12 + 0.03) for x in base)
+        s = rng.uniform(0.6, 1.25)                                     # varied size
+        if rng.random() < 0.4:                                         # a single soft dot
+            fan(p, sn, t, b, 0.04 * s, mid, rim, rot=rng.uniform(0, 6.3))
+        else:                                                          # 3-5 petals round a gold eye
+            np_ = rng.randint(3, 5); pr = 0.034 * s; rot = rng.uniform(0, 6.3)
+            for q in range(np_):
+                a = rot + q * 2 * math.pi / np_
+                off = (t * math.cos(a) + b * math.sin(a)) * pr * 0.95
+                fan(p + off - n * 0.006, sn, t, b, pr, mid, rim, rot=a)
+            fan(p + n * 0.006, sn, t, b, pr * 0.45, eye, tuple(x * 0.85 for x in eye), k=4, rot=rot)
+        made += 1
+    me = bpy.data.meshes.new('flowers'); bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new('flowers', me); bpy.context.scene.collection.objects.link(ob)
     attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); vals = []; norms = []
-    centre = lin('#F5D35A')
-    for pi_, poly in enumerate(me.polygons):
-        col, n = recs[pi_][1], recs[pi_][2]
+    for poly in me.polygons:
         for li in poly.loop_indices:
             vi = me.loops[li].vertex_index
-            is_c = all(me.vertices[vi].co != me.vertices[me.loops[l2].vertex_index].co for l2 in poly.loop_indices if l2 != li) and li == poly.loop_indices[0]
-            vals += [*(centre if is_c else col), 1]; norms.append(tuple((n + Vector((0, 0, 0.6))).normalized()))
+            vals += [*vcol[vi], 1]; norms.append(tuple(vnrm[vi]))
     attr.data.foreach_set('color', vals); me.color_attributes.active_color = attr
     return ob, norms
 
@@ -639,7 +653,7 @@ def build_bush(kind='bush_round', i=0):
     norms = clump_shading(bl, P, cl, z0, z1, 'blob') + clump_shading(lv, P, cl, z0, z1, 'leaves')
     parts = [bl, lv]
     if kind == 'bush_flower':
-        fl, fn = flowers_on(cl, rng, rng.randint(16, 22)); parts.append(fl); norms += fn
+        fl, fn = flowers_on(cl, rng, rng.randint(30, 40)); parts.append(fl); norms += fn
     bpy.data.objects.remove(lf, do_unlink=True)
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts: o.select_set(True)

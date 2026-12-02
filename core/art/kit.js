@@ -63,7 +63,11 @@ export function kitParts(name) {
       // *alpha* (spruce v3 clumps): the painted strand texture is alpha-tested, so the clump edges are a fringe of
       // pointed strokes; no blending, so no sorting. three's shadow pass picks up map + alphaTest by itself, so the
       // shadows are feathery too
-      if (/alpha/.test(o.material.name)) opts.alphaTest = 0.5;
+      if (/alpha/.test(o.material.name)) {
+        opts.alphaTest = 0.5;
+        // clamp: card UVs never wrap, so nothing from the far edge of the texture can filter in
+        if (opts.map) { opts.map.wrapS = opts.map.wrapT = THREE.ClampToEdgeWrapping; opts.map.needsUpdate = true; }
+      }
       const material = smooth && TOON ? new THREE.MeshToonMaterial({ ...opts, gradientMap: ramp || (ramp = toonRamp()) })
         : new THREE.MeshLambertMaterial({ ...opts, flatShading: !smooth });
       if (smooth) {
