@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New tree – look-dev</title>
+<style>
+  body { margin: 0; background: #1f2420; color: #efe7d8; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #b9b2a3; margin: 0 0 32px; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p { margin: 0 0 12px; color: #d6cfc0; max-width: 75ch; }
+  img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .pair figure { margin: 0; }
+  figcaption { font-size: 14px; color: #b9b2a3; margin-top: 6px; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td, th { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid #3a413b; }
+  th { color: #b9b2a3; font-weight: 500; }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; }
+  dialog img { max-height: 94vh; width: auto; max-width: 96vw; cursor: zoom-out; }
+  dialog::backdrop { background: rgba(0,0,0,.85); }
+  @media (max-width: 800px) { .pair { grid-template-columns: 1fr; } }
+</style></head>
+<body><main>
+  <h1>New tree (leaf scatter technique)</h1>
+  <p class="sub">Look-dev on branch poc/tree-v2. Click any picture to enlarge. Live preview: <a style="color:#9fd0a0" href="http://localhost:8750/?island=golfer&hole=2">localhost:8750 hole 2</a></p>
+
+  <h2>Current tree vs new tree</h2>
+  <p>Left: the round tree in the game today. Right: the new one (trunk, blob canopy, scattered leaves shaded from the blob).</p>
+  <img src="v2-compare-round.png" alt="Current round tree next to the new leafy tree">
+
+  <h2>In the game: before and after</h2>
+  <div class="pair">
+    <figure><img src="v2-ingame-before.png" alt="In-game view with current trees"><figcaption>Before: current trees</figcaption></figure>
+    <figure><img src="v2-ingame-after.png" alt="In-game view with new trees"><figcaption>After: new trees</figcaption></figure>
+  </div>
+
+  <h2>From the tee</h2>
+  <img src="v2-ingame-tee.png" alt="In-game view from the tee with new trees">
+
+  <h2>Green and autumn versions</h2>
+  <img src="v2-closeup.png" alt="Close-up of the green and autumn versions">
+
+  <h2>Looking up from underneath</h2>
+  <p>From directly under the crown, the blob still shows between the leaves. Normal play views don't see this.</p>
+  <img src="v2-underside.png" alt="View from under the crown">
+
+  <h2>Cost</h2>
+  <table>
+    <tr><th>Tree</th><th>Old</th><th>New</th></tr>
+    <tr><td>Round</td><td>352 triangles</td><td>4,954 triangles</td></tr>
+    <tr><td>Autumn</td><td>428 triangles</td><td>4,136 triangles</td></tr>
+  </table>
+  <p style="margin-top:12px">Still 60 fps on this Mac (under 1 ms extra per frame). It could matter on weaker laptops; one fix is drawing the simpler tree for faraway trees.</p>
+</main>
+<dialog id="d"><img id="di" alt=""></dialog>
+<script>
+  const d = document.getElementById('d'), di = document.getElementById('di');
+  document.querySelectorAll('main img').forEach(i => i.onclick = () => { di.src = i.src; di.alt = i.alt; d.showModal(); });
+  d.onclick = () => d.close();
+</script>
+</body></html>

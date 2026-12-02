@@ -88,7 +88,7 @@ function bladeClump(target, seed = 11) {
 
 export async function buildGrass(hole, look, heightAt, seed = 7) {
   const kinds = await Promise.all(['grass_tuft_short', 'grass_tuft_tall', 'grass_tuft_seed'].map(kitMesh));
-  const share = [0.55, 0.35, 0.10];
+  const share = [0.62, 0.35, 0.03];   // tall seed stalks kept rare (owner: grass too busy)
   const t = hole.terrain, [nx, nz] = t.size, s = t.spacing, [x0, z0] = t.origin;
   const W = nx * s, D = nz * s, T = GRASS.TILE;
   const group = new THREE.Group(); group.name = 'art-grass';

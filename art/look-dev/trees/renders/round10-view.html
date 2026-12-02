@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trees round 10 – look-dev</title>
+<style>
+  body { margin: 0; background: #1f2420; color: #efe7d8; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #b9b2a3; margin: 0 0 32px; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p, li { color: #d6cfc0; max-width: 80ch; }
+  p { margin: 0 0 12px; }
+  ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  figure { margin: 0; }
+  figcaption { font-size: 14px; color: #b9b2a3; margin-top: 6px; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td, th { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid #3a413b; }
+  th { color: #b9b2a3; font-weight: 500; }
+  a { color: #9fd0a0; }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; }
+  dialog img { max-height: 94vh; width: auto; max-width: 96vw; cursor: zoom-out; }
+  dialog::backdrop { background: rgba(0,0,0,.85); }
+  @media (max-width: 800px) { .pair, .three { grid-template-columns: 1fr; } }
+  .labels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 6px 0 0; font-size: 14px; color: #b9b2a3; text-align: center; }
+  .labels b { color: #efe7d8; font-weight: 600; }
+  .row { margin-bottom: 24px; }
+</style></head>
+<body><main>
+  <h1>Trees, round 10: spruce streak, soft blossoms</h1>
+  <p class="sub">Branch poc/tree-v2. Click any picture to enlarge. Live: <a href="http://localhost:8750/?island=golfer&hole=2">hole 2 (toon)</a> and <a href="http://localhost:8750/?island=golfer&hole=2&toon=0">&amp;toon=0</a>. Earlier: <a href="round9-view.html">round 9</a>.</p>
+
+  <h2>What changed</h2>
+  <ol>
+    <li><b>Spruce strand texture is padded.</b> Every transparent texel now carries a mid strand tone instead of near-white (alpha stays 0), so filtering and mipmaps at the strand edges can only pull toward the leaf colour. The alpha map is also clamped to its edges in the game, so nothing wraps in from the far side of the texture. The shadow pass uses the same map and cutoff, so it gets the same fix.</li>
+    <li><b>What the streak really was.</b> With the sky painted magenta, the streak in the round 9 shot turned out to be mostly pale sunset sky seen through a thin gap between two hanging tiers. The texture fringe only made it brighter. Each tier now has a dark 8-sided skirt underneath (+170 to +210 tris per tree), so gaps inside the crown show dark underside, not sky. One small gap at the very edge of the silhouette is still there from this low angle. It is a real gap between two branch tips, and it is now smaller.</li>
+    <li><b>Bush flowers are soft blossoms.</b> The five-point stars are gone. Each bush has 30 to 40 blossoms: 40% are single round dots, the rest are 3 to 5 round petals around a gold eye. They vary in size (0.6 to 1.25×), sit inside the leaf layer instead of on top, use the puff's normal for shading, and are paler in the middle than at the rim. Colours are still pink, white and gold.</li>
+  </ol>
+
+  <h2>Spruce streak, near (hole 2, low by a spruce)</h2>
+  <div class="three">
+    <figure><img src="r10-streak-near-before.png"><figcaption>Before (round 9, toon)</figcaption></figure>
+    <figure><img src="r10-streak-near-after.png"><figcaption>After (toon)</figcaption></figure>
+    <figure><img src="r10-streak-near-after-lambert.png"><figcaption>After (&amp;toon=0)</figcaption></figure>
+  </div>
+  <h2>Spruce, far (tee view, the far tree line)</h2>
+  <div class="pair">
+    <figure><img src="r10-far-before.png"><figcaption>Before</figcaption></figure>
+    <figure><img src="r10-far-after.png"><figcaption>After: no light fringes on the far spruces</figcaption></figure>
+  </div>
+  <h2>Spruce from below, and the 5 variants</h2>
+  <div class="pair">
+    <figure><img src="r10-spruce-low.png"><figcaption>Under a spruce: the skirts read as shade, with no hard rim</figcaption></figure>
+    <figure><img src="lineup-spruce.png"><figcaption>Variants v0 to v4 (Blender)</figcaption></figure>
+  </div>
+
+  <h2>Flower bush, close-up</h2>
+  <div class="pair">
+    <figure><img src="r10-flower-close-before.png"><figcaption>Before: star stickers</figcaption></figure>
+    <figure><img src="r10-flower-close.png"><figcaption>After: soft blossoms set into the leaves</figcaption></figure>
+  </div>
+  <h2>Flower bush, in the scene</h2>
+  <div class="pair">
+    <figure><img src="r10-flower-scene-before.png"><figcaption>Before</figcaption></figure>
+    <figure><img src="r10-flower-scene.png"><figcaption>After</figcaption></figure>
+  </div>
+  <h2>Bush line-up</h2>
+  <figure class="row"><img src="r10-before-lineup-bushes.png"><figcaption>Before</figcaption></figure>
+  <figure class="row"><img src="lineup-bushes.png"><figcaption>After. Round bushes are unchanged.</figcaption></figure>
+
+  <h2>Numbers</h2>
+  <table>
+    <tr><th></th><th>v0</th><th>v1</th><th>v2</th><th>v3</th><th>v4</th></tr>
+    <tr><td>Spruce tris (round 9)</td><td>1343</td><td>1787</td><td>1939</td><td>1663</td><td>1495</td></tr>
+    <tr><td>Spruce tris (round 10)</td><td>1519</td><td>1995</td><td>2163</td><td>1855</td><td>1687</td></tr>
+    <tr><td>Flower bush tris (round 9)</td><td>474</td><td>539</td><td>642</td><td></td><td></td></tr>
+    <tr><td>Flower bush tris (round 10)</td><td>783</td><td>962</td><td>1123</td><td></td><td></td></tr>
+  </table>
+  <p style="margin-top:12px">Hole 2: 234 draw calls, both before and after. Triangles went from about 446k to 453k.</p>
+</main>
+<dialog id="dlg" onclick="this.close()"><img id="dlgimg"></dialog>
+<script>document.querySelectorAll('main img').forEach(i => i.onclick = () => { dlgimg.src = i.src; dlg.showModal(); });</script>
+</body></html>

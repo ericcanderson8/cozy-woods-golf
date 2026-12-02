@@ -11,6 +11,11 @@ import { instanced } from './kit.js';
 import { walkingRoutes } from './routes.js';
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// tree kinds the placement asks for -> the kit variants drawn (5 each, tree_<type>_v0..4). 'tree_autumn' is the
+// warm-coloured slot: a mix of round autumn trees and birches; 'tree_pine' is the spruce (v3, round 8).
+const TREE_VARIANTS = ['tree_round', 'tree_autumn', 'tree_birch', 'tree_spruce'];
+const TREE_KIND = { tree_round: () => 'tree_round', tree_autumn: (r) => (r() < 0.5 ? 'tree_autumn' : 'tree_birch'), tree_pine: () => 'tree_spruce' };
+const BUSH_VARIANTS = ['bush_round', 'bush_flower'];
 const PLAY = new Set(['fairway', 'green', 'sand', 'water', 'chasm', 'ice', 'mud']);
 
 function segDist(px, pz, ax, az, bx, bz) {
@@ -48,7 +53,13 @@ export async function buildScenery(hole, look, heightAt, surfaceAt, { shadows = 
   const dist = playDistance(t, look);
   const routes = surfaceAt ? walkingRoutes(hole, heightAt, surfaceAt) : null;
   const [tx, tz] = hole.tee, [cx, cz] = hole.cup;
-  const kinds = { tree_round: [], tree_pine: [], tree_autumn: [], bush_round: [], bush_flower: [], rock_boulder: [], rock_cluster: [], rock_slab: [] };
+  const kinds = { rock_boulder: [], rock_cluster: [], rock_slab: [] };
+  for (const v of TREE_VARIANTS) for (let i = 0; i < 5; i++) kinds[`${v}_v${i}`] = [];
+  for (const v of BUSH_VARIANTS) for (let i = 0; i < 3; i++) kinds[`${v}_v${i}`] = [];
+  const tint = {};                       // per-instance colour shift (instanceColor), trees only
+  // per-tree variety (variant, size, squash, tilt, tint) comes from its own seeded stream so the positions drawn
+  // from R stay exactly where they were; the same seed gives the same course on every load
+  const RV = rng(seed * 7919 + 17);
   const placed = [];
   const items = []; // { kind, i, x, z, r (drawn crown radius), m }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
@@ -66,8 +77,31 @@ export async function buildScenery(hole, look, heightAt, surfaceAt, { shadows = 
       const h = heightAt(x + ox, z + oz); if (h == null) return false; y = Math.min(y, h);
     }
     placed.push([x, z, radius]);
-    q.setFromAxisAngle(up, R() * Math.PI * 2);
-    const m = m4.compose(new THREE.Vector3(x, y - sink * scale, z), q, new THREE.Vector3(scale, scale * (0.9 + R() * 0.2), scale)).clone();
+    const yaw = R() * Math.PI * 2, sq = 0.9 + R() * 0.2;
+    let m;
+    if (kind.startsWith('tree')) {
+      // trees: one of 5 shape variants, full turn, 0.8-1.2 size with width and height varied a little apart,
+      // a tilt of up to 3 degrees, sunk a touch so the tilted foot stays in the ground
+      kind = TREE_KIND[kind](RV) + '_v' + Math.floor(RV() * 5);
+      scale = 0.8 + RV() * 0.4;
+      const sxz = scale * (0.94 + RV() * 0.12), sy = scale * (0.94 + RV() * 0.12);
+      const ta = RV() * Math.PI * 2, tilt = RV() * 3 * Math.PI / 180;
+      q.setFromAxisAngle(up, yaw).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(ta), 0, Math.sin(ta)), tilt));
+      m = m4.compose(new THREE.Vector3(x, y - 0.12, z), q, new THREE.Vector3(sxz, sy, sxz)).clone();
+      // tint: brightness 0.9-1.08, and a small warm/cool hue shift (multiplies the baked vertex colours)
+      const b = 0.9 + RV() * 0.18, w = (RV() - 0.5) * 0.1;
+      (tint[kind] = tint[kind] || []).push(new THREE.Color(b * (1 + w), b * (1 + w * 0.3), b * (1 - w)));
+      scale = Math.max(sxz, sy);
+    } else {
+      if (kind.startsWith('bush')) {
+        // bushes (round 9, leaf cards on puffs): one of 3 variants, and a tint like the trees
+        kind = `${kind}_v${Math.floor(RV() * 3)}`;
+        const b = 0.92 + RV() * 0.16, w = (RV() - 0.5) * 0.08;
+        (tint[kind] = tint[kind] || []).push(new THREE.Color(b * (1 + w), b * (1 + w * 0.3), b * (1 - w)));
+      }
+      q.setFromAxisAngle(up, yaw);
+      m = m4.compose(new THREE.Vector3(x, y - sink * scale, z), q, new THREE.Vector3(scale, scale * sq, scale)).clone();
+    }
     items.push({ kind, i: kinds[kind].length, x, y, z, r: radius * scale, m, hidden: false });
     kinds[kind].push(m);
     return true;
@@ -94,7 +128,7 @@ export async function buildScenery(hole, look, heightAt, surfaceAt, { shadows = 
   const counts = {};
   for (const [kind, list] of Object.entries(kinds)) {
     counts[kind] = list.length;
-    if (list.length) group.add(await instanced(kind, list, { shadows: shadows && (kind.startsWith('tree') || kind.startsWith('rock')) }));
+    if (list.length) group.add(await instanced(kind, list, { shadows: shadows && (kind.startsWith('tree') || kind.startsWith('rock')), colors: tint[kind] }));
   }
   // camera clearance: hide (zero-scale) trees and bushes the camera is in, or that block its view of the
   // point it looks at (the golfer, ~6 m ahead); shown again as soon as the camera has moved on

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trees round 3 – look-dev</title>
+<style>
+  body { margin: 0; background: #1f2420; color: #efe7d8; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #b9b2a3; margin: 0 0 32px; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p, li { color: #d6cfc0; max-width: 80ch; }
+  p { margin: 0 0 12px; }
+  ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  figure { margin: 0; }
+  figcaption { font-size: 14px; color: #b9b2a3; margin-top: 6px; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td, th { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid #3a413b; }
+  th { color: #b9b2a3; font-weight: 500; }
+  a { color: #9fd0a0; }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; }
+  dialog img { max-height: 94vh; width: auto; max-width: 96vw; cursor: zoom-out; }
+  dialog::backdrop { background: rgba(0,0,0,.85); }
+  @media (max-width: 800px) { .pair, .three { grid-template-columns: 1fr; } }
+</style></head>
+<body><main>
+  <h1>Trees, round 3</h1>
+  <p class="sub">Branch poc/tree-v2. Click any picture to enlarge. Live preview: <a href="http://localhost:8750/?island=golfer&hole=2">localhost:8750 hole 2</a>. Earlier pages: <a href="v2-view.html">leafy tree</a>, <a href="spruce-view.html">spruce</a>.</p>
+
+  <h2>What changed (your six points)</h2>
+  <ol>
+    <li><b>Light-to-dark gradient.</b> Every crown is coloured by height: lighter, warmer yellow-green on top, darker, cooler blue-green underneath. The autumn tree goes gold on top to darker rust below, and the spruce's whole height runs the same way.</li>
+    <li><b>Smoother round trees.</b> The leaves now take their lighting from the round shape of the whole crown (blended with the blob underneath and tilted up a little so the underside isn't black). Leaf-to-leaf colour differences are down to ±6%. The leaves are fewer and bigger (about 300 per tree, 40% larger) and lie flatter. In the game the crown now reads as one soft shape.</li>
+    <li><b>Cleaner spruce.</b> The spruce is now six big drooping tiers instead of about 110 branch copies. Each tier is a smooth cone that is lighter on top, with a fringe of needle points only at the rim, a few needle cards to break up the outline, and a darker skin under it. The brown branch midribs are gone. The trunk shows at the base and stays the wooden core.</li>
+    <li><b>Better round trunks.</b> Thicker, with a wide root flare, splitting into two or three limbs that run up into the crown. Same bark, a little lighter.</li>
+    <li><b>Trees vs grass.</b> Tree greens moved bluer, so they separate from the grass; the fairway, rough and green are unchanged. Tall seed-stalk tufts went from 10% to 3% of the rough tufts.</li>
+    <li><b>Wind sway.</b> A vertex shader bends every tree: nothing at the base, most at the top and branch tips, a different phase per tree, plus a small flutter. It leans with the game's wind (direction and strength from the wind sign) and keeps a gentle sway when calm. Visual only. Shadows don't sway.</li>
+  </ol>
+
+  <h2>In the game: from the tee</h2>
+  <div class="pair">
+    <figure><img src="r3-ingame-tee-before.png" alt="Tee view before"><figcaption>Before</figcaption></figure>
+    <figure><img src="r3-ingame-tee-after.png" alt="Tee view after"><figcaption>After</figcaption></figure>
+  </div>
+
+  <h2>In the game: near the round trees</h2>
+  <div class="pair">
+    <figure><img src="r3-ingame-near-tree_round-before.png" alt="Round trees before"><figcaption>Before: speckled, flat, thin dark trunks</figcaption></figure>
+    <figure><img src="r3-ingame-near-tree_round-after.png" alt="Round trees after"><figcaption>After: soft crowns, light tops, thicker forked trunks</figcaption></figure>
+  </div>
+
+  <h2>In the game: near the spruces</h2>
+  <div class="pair">
+    <figure><img src="r3-ingame-near-tree_pine-before.png" alt="Spruces before"><figcaption>Before: many small sprays, brown midribs</figcaption></figure>
+    <figure><img src="r3-ingame-near-tree_pine-after.png" alt="Spruces after"><figcaption>After: big tiers, fringe at the edges, trunk at the base</figcaption></figure>
+  </div>
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="r3-ingame-low-pine-before.png" alt="Spruce from golfer height before"><figcaption>Before, golfer height</figcaption></figure>
+    <figure><img src="r3-ingame-low-pine-after.png" alt="Spruce from golfer height after"><figcaption>After, golfer height</figcaption></figure>
+  </div>
+
+  <h2>Wind sway (three frames, about half a second apart)</h2>
+  <p>Gentle on purpose: the top of the tree moves a few centimetres to a couple of decimetres, depending on the wind. Easiest to judge live in the preview.</p>
+  <div class="three">
+    <figure><img src="r3-sway-0.png" alt="Sway frame 1"></figure>
+    <figure><img src="r3-sway-1.png" alt="Sway frame 2"></figure>
+    <figure><img src="r3-sway-2.png" alt="Sway frame 3"></figure>
+  </div>
+
+  <h2>Old vs new, per tree</h2>
+  <p>Round tree: left is the original kit tree, right is the new one. Below that is the previous version for comparison.</p>
+  <img src="r3-v2-compare-round.png" alt="Original round tree next to the new round tree">
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="v2-compare-round-prev2.png" alt="Previous round tree"><figcaption>Previous round tree</figcaption></figure>
+    <figure><img src="r3-v2-compare-round.png" alt="New round tree"><figcaption>New</figcaption></figure>
+  </div>
+  <h2>Round and autumn</h2>
+  <div class="pair">
+    <figure><img src="v2-closeup-prev2.png" alt="Previous round and autumn trees"><figcaption>Previous</figcaption></figure>
+    <figure><img src="r3-v2-closeup.png" alt="New round and autumn trees"><figcaption>New</figcaption></figure>
+  </div>
+  <h2>Spruce</h2>
+  <div class="pair">
+    <figure><img src="spruce-compare-prev2.png" alt="Original pine and previous spruce"><figcaption>Original pine and the previous spruce</figcaption></figure>
+    <figure><img src="r3-spruce-compare.png" alt="Original pine and new spruce"><figcaption>Original pine and the new tiered spruce</figcaption></figure>
+  </div>
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="spruce-side-golfer-prev2.png" alt="Previous spruce side-on"><figcaption>Previous, side-on at golfer height</figcaption></figure>
+    <figure><img src="r3-spruce-side-golfer.png" alt="New spruce side-on"><figcaption>New, side-on at golfer height</figcaption></figure>
+  </div>
+  <h2>Trunks</h2>
+  <div class="pair">
+    <figure><img src="bark-closeup-prev2.png" alt="Previous trunks"><figcaption>Previous: thin, straight, dark</figcaption></figure>
+    <figure><img src="r3-bark-closeup.png" alt="New trunks"><figcaption>New: thicker, flared, forked (round trees); spruce and birch kept</figcaption></figure>
+  </div>
+
+  <h2>Cost</h2>
+  <table>
+    <tr><th>Tree</th><th>Original kit</th><th>Previous</th><th>Now</th></tr>
+    <tr><td>Round</td><td>352</td><td>5,061</td><td>3,542 triangles</td></tr>
+    <tr><td>Autumn</td><td>428</td><td>4,270</td><td>3,197 triangles</td></tr>
+    <tr><td>Spruce</td><td>88</td><td>5,324</td><td>2,770 triangles</td></tr>
+  </table>
+  <p style="margin-top:12px">Hole 2 now draws about 597,000 triangles per frame (789,000 before this round). Still 60 fps on this Mac, and timed frames are about the same (roughly 3 to 6 ms, noisy because other work is running).</p>
+</main>
+<dialog id="d"><img id="di" alt=""></dialog>
+<script>
+  const d = document.getElementById('d'), di = document.getElementById('di');
+  document.querySelectorAll('main img').forEach(i => i.onclick = () => { di.src = i.src; di.alt = i.alt; d.showModal(); });
+  d.onclick = () => d.close();
+</script>
+</body></html>

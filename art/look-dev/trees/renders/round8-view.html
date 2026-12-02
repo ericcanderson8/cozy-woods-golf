@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trees round 8 – look-dev</title>
+<style>
+  body { margin: 0; background: #1f2420; color: #efe7d8; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #b9b2a3; margin: 0 0 32px; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p, li { color: #d6cfc0; max-width: 80ch; }
+  p { margin: 0 0 12px; }
+  ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  figure { margin: 0; }
+  figcaption { font-size: 14px; color: #b9b2a3; margin-top: 6px; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td, th { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid #3a413b; }
+  th { color: #b9b2a3; font-weight: 500; }
+  a { color: #9fd0a0; }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; }
+  dialog img { max-height: 94vh; width: auto; max-width: 96vw; cursor: zoom-out; }
+  dialog::backdrop { background: rgba(0,0,0,.85); }
+  @media (max-width: 800px) { .pair, .three { grid-template-columns: 1fr; } }
+  .labels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 6px 0 0; font-size: 14px; color: #b9b2a3; text-align: center; }
+  .labels b { color: #efe7d8; font-weight: 600; }
+  .row { margin-bottom: 24px; }
+</style></head>
+<body><main>
+  <h1>Trees, round 8: the spruce, again</h1>
+  <p class="sub">Branch poc/tree-v2. Click any picture to enlarge. Live: <a href="http://localhost:8750/?island=golfer&hole=2">hole 2 (toon)</a> and <a href="http://localhost:8750/?island=golfer&hole=2&toon=0">&amp;toon=0</a>. Earlier: <a href="round7-view.html">round 7</a>.</p>
+
+  <h2>Beside the reference</h2>
+  <p>The reference is used for style only; the tree is our own, built from script.</p>
+  <img src="r8-vs-reference.png" alt="Reference beside our spruce" style="max-width:1000px">
+
+  <h2>What changed</h2>
+  <ol>
+    <li><b>Painted strand texture.</b> A small generated texture (256×512, RGBA) paints each clump. It has a solid body plus about 1,300 strokes raking out to the sides and the tip, each fading to transparent. The game alpha-tests it (alphaTest 0.5, no blending, so nothing to sort), so every clump edge is a fringe of pointed strokes. three.js uses the same map and alphaTest in the shadow pass, so the shadows are feathery too. It works with instancing, toon and &amp;toon=0, and the sway.</li>
+    <li><b>Distinct drooping tiers.</b> There are 11 to 15 tiers of 3 to 5 clumps. Each clump hangs steeply, bends further down, and flicks its stiff tip up, most on the bottom tier. The tiers shorten toward the top: slim top, flared bottom.</li>
+    <li><b>Light and dark per tier.</b> Each clump is two folded cards. The long one runs from mid green to dark teal at its fringe. A shorter lime card lies on its upper part, so each tier has a lime top and a dark edge underneath. The undersides are darker (back faces shaded).</li>
+    <li><b>Greens from the round trees.</b> The palette is #336B58 / #4A9258 / #B2CC55, so the set matches. The old spruce read olive; the cause was a winding bug that showed the clumps' back faces. That is fixed.</li>
+    <li><b>Flat shading.</b> Every face has its own normal, so the facets are crisp. Each normal is tipped up a little so the clumps take sky light rather than the olive ground bounce. The outward-pointing normals are gone. Each card is folded into a shallow V down the middle, so one side is lit and one shaded.</li>
+    <li><b>Bare trunk and point.</b> The trunk is bare for about the lower third. A dark six-sided core shows between the clumps, and one soft tapered point sits on top (no star).</li>
+    <li><b>Seeded variants.</b> spruce_v3.py builds 5 seeded variants. The seed sets height, crown start, tier count, bottom flare, how fast the clumps shorten, droop and flick, spin and a slight lean. In the game, tree_pine picks one of the 5, with one InstancedMesh each. Each tree also gets the round-7 jitter: rotation, scale, tilt, tint and sway phase.</li>
+  </ol>
+
+  <h2>The 5 variants</h2>
+  <img src="lineup-spruce.png" alt="Spruce variants">
+  <div class="labels"><div><b>v0</b> · seed 411 · 1,979 tris<br>15 tiers · 7.71 m</div><div><b>v1</b> · seed 422 · 1,759 tris<br>13 tiers · 8.15 m</div><div><b>v2</b> · seed 433 · 1,883 tris<br>14 tiers · 7.08 m</div><div><b>v3</b> · seed 444 · 1,607 tris<br>12 tiers · 7.61 m</div><div><b>v4</b> · seed 455 · 1,607 tris<br>12 tiers · 7.01 m</div></div>
+
+  <h2>In the game</h2>
+  <div class="pair">
+    <figure><img src="r6-ingame-near-pine-toon.png" alt="Near, round 6 spruce"><figcaption>Before (round 6 spruce)</figcaption></figure>
+    <figure><img src="r8-near.png" alt="Near, round 8 spruce"><figcaption>After, toon (default)</figcaption></figure>
+  </div>
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="r8-golfer-height.png" alt="Golfer height"><figcaption>Golfer height, 10 m away</figcaption></figure>
+    <figure><img src="r8-golfer-height-soft.png" alt="Golfer height soft"><figcaption>Another variant, &amp;toon=0</figcaption></figure>
+  </div>
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="r8-before-tee.png" alt="Tee before"><figcaption>Tee, before</figcaption></figure>
+    <figure><img src="r8-after-tee.png" alt="Tee after"><figcaption>Tee, after (spruces on the left)</figcaption></figure>
+  </div>
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="r8-spruce-needles.png" alt="The strand texture" style="max-width:256px;background:#444"><figcaption>The strand texture (alpha on grey; the white strip on the right is for the trunk, core and point)</figcaption></figure>
+    <figure><img src="spruce3-refframe.png" alt="Close Blender preview" style="max-width:460px"><figcaption>Blender preview, variant 0</figcaption></figure>
+  </div>
+
+  <h2>HUD bug: distance labels behind trees</h2>
+  <p>The "30 m" distance markers (posts every 10 m on the test holes, shown in ?island=hole and ?island=clubs) were 3D sprites with depth testing on, so a crown in front hid them. They now draw on top (depthTest false, renderOrder 20). The fix is one change in <b>features/02-terrain-and-surfaces/terrain-view.js</b> (label()); it needs to go to main. The other distance labels were already on top: the flag/landing sprites (screenLabel) and the DOM pin and ball markers.</p>
+  <div class="pair">
+    <figure><img src="r8-label-before.png" alt="Label hidden"><figcaption>Before: the label is behind the tree</figcaption></figure>
+    <figure><img src="r8-label-after.png" alt="Label on top"><figcaption>After: on top</figcaption></figure>
+  </div>
+
+  <h2>Cost</h2>
+  <table>
+    <tr><th>Hole 2</th><th>Round 7</th><th>Round 8</th></tr>
+    <tr><td>Draw calls</td><td>229</td><td>235 (spruce: 1 mesh → one per variant in use, 4 on hole 2)</td></tr>
+    <tr><td>Triangles</td><td>476,000</td><td>441,000</td></tr>
+    <tr><td>Frame rate</td><td>60 fps</td><td>60 fps, 3.5 to 6.5 ms (noisy: another suite is running)</td></tr>
+    <tr><td>Spruce triangles</td><td>1,988</td><td>1,607 to 1,979 (cards, core, trunk, point)</td></tr>
+    <tr><td>Texture</td><td>–</td><td>256×512 RGBA strand texture, embedded in each spruce glb (240–274 KB each)</td></tr>
+  </table>
+  <p style="margin-top:12px">Same course on every load: dev-tree-determinism.mjs still gives identical instances and pixels on two loads.</p>
+</main>
+<dialog id="d"><img id="di" alt=""></dialog>
+<script>
+  const d = document.getElementById('d'), di = document.getElementById('di');
+  document.querySelectorAll('main img').forEach(i => i.onclick = () => { di.src = i.src; di.alt = i.alt; d.showModal(); });
+  d.onclick = () => d.close();
+</script>
+</body></html>

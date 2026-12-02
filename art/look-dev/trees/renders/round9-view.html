@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trees round 9 – look-dev</title>
+<style>
+  body { margin: 0; background: #1f2420; color: #efe7d8; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #b9b2a3; margin: 0 0 32px; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p, li { color: #d6cfc0; max-width: 80ch; }
+  p { margin: 0 0 12px; }
+  ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  figure { margin: 0; }
+  figcaption { font-size: 14px; color: #b9b2a3; margin-top: 6px; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td, th { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid #3a413b; }
+  th { color: #b9b2a3; font-weight: 500; }
+  a { color: #9fd0a0; }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; }
+  dialog img { max-height: 94vh; width: auto; max-width: 96vw; cursor: zoom-out; }
+  dialog::backdrop { background: rgba(0,0,0,.85); }
+  @media (max-width: 800px) { .pair, .three { grid-template-columns: 1fr; } }
+  .labels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 6px 0 0; font-size: 14px; color: #b9b2a3; text-align: center; }
+  .labels b { color: #efe7d8; font-weight: 600; }
+  .row { margin-bottom: 24px; }
+</style></head>
+<body><main>
+  <h1>Trees, round 9: cone spruce, autumn shade, leafy bushes</h1>
+  <p class="sub">Branch poc/tree-v2. Click any picture to enlarge. Live: <a href="http://localhost:8750/?island=golfer&hole=2">hole 2 (toon)</a> and <a href="http://localhost:8750/?island=golfer&hole=2&toon=0">&amp;toon=0</a>. Earlier: <a href="round8-view.html">round 8</a>.</p>
+
+  <h2>What changed</h2>
+  <ol>
+    <li><b>Spruce: a cone.</b> The bottom third of the crown flares out: longer and a little flatter clumps, more so the lower the tier. The top stays narrow.</li>
+    <li><b>Spruce: each tier is based on the one below.</b> A random walk carries droop, clump width, clump length and clump count from tier to tier, plus a varied spin offset. Neighbouring tiers differ visibly but smoothly; no two are stacked copies.</li>
+    <li><b>Spruce: 5 variants pushed apart.</b> Each seed picks a style: classic, wide (strong flare), slender, droopy and shaggy (a bigger tier-to-tier walk). Height, crown start, tier count and lean also vary.</li>
+    <li><b>Spruce highlight green</b> moved toward the round trees' greens (#6FB85E → #7DB15A, between their mid and top colours).</li>
+    <li><b>Autumn undersides:</b> the shade side of the round-autumn puffs is now a warm reddish brown (#B85E3C, mixed in up to 80%). Before, it was the bottom colour at 32% brightness, which read near-black under the toon shadow step. The creases are also lighter.</li>
+    <li><b>Bushes rebuilt</b> with the round tree's method: leaf cards on puffs, with the puff normals, the height gradient, toon, no shadow receive and a gentle sway (bushes sway less than trees). There are 3 seeded variants each of bush_round and bush_flower; the flower bush carries 16–22 small five-petal flowers in pink, white and gold. In the game each bush picks a variant and gets a tint, like the trees.</li>
+  </ol>
+
+  <h2>Spruce variants</h2>
+  <div class="pair">
+    <figure><img src="r9-before-lineup-spruce.png" alt="Spruce round 8"><figcaption>Round 8</figcaption></figure>
+    <figure><img src="lineup-spruce.png" alt="Spruce round 9"><figcaption>Round 9</figcaption></figure>
+  </div>
+  <div class="labels"><div><b>v0</b> classic · seed 411<br>1,343 tris · 11 tiers · 4.9 m wide</div><div><b>v1</b> wide · seed 422<br>1,787 tris · 13 tiers · 6.15 m wide</div><div><b>v2</b> slender · seed 433<br>1,939 tris · 14 tiers · 3.6 m wide</div><div><b>v3</b> droopy · seed 444<br>1,663 tris · 12 tiers · 4.44 m wide</div><div><b>v4</b> shaggy · seed 455<br>1,495 tris · 12 tiers · 6.22 m wide</div></div>
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="r9-spruce-near-before.png" alt="Spruce near, round 8"><figcaption>In the game, round 8</figcaption></figure>
+    <figure><img src="r9-spruce-near.png" alt="Spruce near, round 9"><figcaption>Round 9: the wide variant beside round trees (highlight greens matched)</figcaption></figure>
+  </div>
+
+  <h2>Autumn undersides</h2>
+  <div class="pair">
+    <figure><img src="r9-autumn-before.png" alt="Autumn before toon"><figcaption>Before, toon</figcaption></figure>
+    <figure><img src="r9-autumn-after.png" alt="Autumn after toon"><figcaption>After, toon: warm reddish-brown shade</figcaption></figure>
+  </div>
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="r9-autumn-before-soft.png" alt="Autumn before soft"><figcaption>Before, &amp;toon=0</figcaption></figure>
+    <figure><img src="r9-autumn-after-soft.png" alt="Autumn after soft"><figcaption>After, &amp;toon=0 (the soft material shades deeper, but it stays brown)</figcaption></figure>
+  </div>
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="r9-before-lineup-autumn.png" alt="Autumn lineup before"><figcaption>Lineup before</figcaption></figure>
+    <figure><img src="lineup-autumn.png" alt="Autumn lineup after"><figcaption>Lineup after</figcaption></figure>
+  </div>
+
+  <h2>Bushes</h2>
+  <img src="lineup-bushes.png" alt="Bushes lineup">
+  <p style="margin-top:6px">Far left and far right: the old faceted bush_round and bush_flower. Between them, 3 new round bushes, then 3 new flower bushes.</p>
+  <div class="labels" style="grid-template-columns:repeat(6,1fr)"><div>round_v0 v0 · 475 tris</div><div>round_v1 v1 · 615 tris</div><div>round_v2 v2 · 606 tris</div><div>flower_v0 v0 · 474 tris</div><div>flower_v1 v1 · 539 tris</div><div>flower_v2 v2 · 642 tris</div></div>
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="r9-bush-before.png" alt="Bush before"><figcaption>Before (faceted)</figcaption></figure>
+    <figure><img src="r9-bush-after.png" alt="Bush after"><figcaption>After, close</figcaption></figure>
+  </div>
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="r9-flower-before.png" alt="Flower bush before"><figcaption>Flower bush before</figcaption></figure>
+    <figure><img src="r9-flower-after.png" alt="Flower bush after"><figcaption>Flower bush after, in the scene</figcaption></figure>
+  </div>
+
+  <h2>From the tee</h2>
+  <div class="pair">
+    <figure><img src="r9-before-tee.png" alt="Tee before"><figcaption>Before</figcaption></figure>
+    <figure><img src="r9-after-tee.png" alt="Tee after"><figcaption>After</figcaption></figure>
+  </div>
+
+  <h2>Cost</h2>
+  <table>
+    <tr><th>Hole 2</th><th>Round 8</th><th>Round 9</th></tr>
+    <tr><td>Draw calls</td><td>235</td><td>234</td></tr>
+    <tr><td>Triangles</td><td>441,000</td><td>446,000</td></tr>
+    <tr><td>Frame rate</td><td>60 fps</td><td>60 fps, 3.6 to 4.8 ms (noisy: another suite is running)</td></tr>
+    <tr><td>Bushes</td><td>2 meshes, 172–240 tris</td><td>6 meshes (3 variants each), 474–642 tris; 27 bushes on hole 2 ≈ 15,000 tris</td></tr>
+    <tr><td>Spruce</td><td>1,483–1,979 tris</td><td>1,343–1,939 tris</td></tr>
+  </table>
+  <p style="margin-top:12px">Same course on every load: dev-tree-determinism.mjs still gives identical instances and pixels.</p>
+</main>
+<dialog id="d"><img id="di" alt=""></dialog>
+<script>
+  const d = document.getElementById('d'), di = document.getElementById('di');
+  document.querySelectorAll('main img').forEach(i => i.onclick = () => { di.src = i.src; di.alt = i.alt; d.showModal(); });
+  d.onclick = () => d.close();
+</script>
+</body></html>

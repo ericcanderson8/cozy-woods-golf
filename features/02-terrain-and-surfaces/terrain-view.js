@@ -68,7 +68,9 @@ function label(text, size = 1.4) {
   g.fillText(text, 64, 33);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
+  // drawn on top of everything (trees, hills): a distance label hidden behind a crown is no use
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: false }));
+  sp.renderOrder = 20;
   sp.scale.set(size * 2, size, 1);
   return sp;
 }
