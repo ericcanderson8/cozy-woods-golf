@@ -503,7 +503,12 @@ if (!has('--skip-browser')) {
     await p.mouse.down();
     await moveBy(p, 0, px);
     await p.waitForTimeout(150);
+    // feature 11: push forward to hit (the hit lands on the last move, so the clock starts just before it)
+    const m = mpos.get(p);
+    for (let i = 0; i < 7; i++) { m.y -= 130 / 8; await p.mouse.move(m.x, m.y); await p.waitForTimeout(24); }
     const t = await p.evaluate(() => performance.now());
+    m.y -= 130 / 8; await p.mouse.move(m.x, m.y);
+    await p.waitForTimeout(40);
     await p.mouse.up();
     return t;
   }

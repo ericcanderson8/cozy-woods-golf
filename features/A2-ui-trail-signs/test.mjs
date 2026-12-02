@@ -169,6 +169,12 @@ async function inkGaps(page) {
 const inkOk = (g) => ['hole', 'stroke', 'badge'].every((k) => g[k].above >= 0 && Math.abs(g[k].diff) <= 3);
 const fmtInk = (g) => `${g.font}: ${['hole', 'stroke', 'badge'].map((k) => `${k} "${g[k].text}" above ${g[k].above} / below ${g[k].below} px (diff ${g[k].diff})`).join(', ')}`;
 
+// feature 11: the swing hits on a forward push (after addressAndPull: the mouse sits at its last pull spot)
+const pullEnd = new Map();
+async function pushForward(page) {
+  const e = pullEnd.get(page); if (!e) return;
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(e.x, e.y - i * 16.25); await page.waitForTimeout(24); }
+}
 // address the ball and pull back with the real mouse; returns once the rod shows a power
 async function addressAndPull(page, W, H, steps = 8, which = 'play') {
   await page.mouse.click(W / 2, H / 2); await page.waitForTimeout(400);
@@ -178,6 +184,7 @@ async function addressAndPull(page, W, H, steps = 8, which = 'play') {
   await page.keyboard.press('e'); await page.waitForTimeout(600);
   await page.mouse.move(W / 2, H / 2); await page.mouse.down();
   for (let i = 1; i <= steps; i++) { await page.mouse.move(W / 2, H / 2 + i * Math.round(H / 45)); await page.waitForTimeout(20); }
+  pullEnd.set(page, { x: W / 2, y: H / 2 + steps * Math.round(H / 45) });
   await page.waitForTimeout(400);
 }
 
@@ -205,7 +212,7 @@ for (const [w, h, tagS, opt] of [[1280, 720, '720', {}], [1920, 1080, '1080', {}
   if (tagS === '720') fs.copyFileSync(path.join(SHOTS, 'qa-A2-golfer-720-pull.png'), path.join(SHOTS, 'a2v2-golfer.png'));
   let f = null;
   if (tagS === '720') f = await fps(G);
-  await G.mouse.up(); await G.waitForTimeout(2500);
+  await pushForward(G); await G.mouse.up(); await G.waitForTimeout(2500);
   const after = await G.evaluate(() => ({ strokes: window.game.golfer.strokes, shown: document.querySelector('.tr-stroke .tr-badge').textContent.trim() }));
   if (tagS === '720' || tagS === 'fb') golferInkAfter[tagS] = await inkGaps(G); // a new digit (and Georgia's old-style figures on the fallback)
   // #14: after the shot, the "run to your ball" prompt, the ball marker (also pinned at the screen edge) and the fly-over markers
@@ -428,7 +435,7 @@ for (const [k, [P, w, h]] of Object.entries(TABS)) {
     sizeRuns.A.fpsOff = await fps(P);
     await P.evaluate(() => { for (const e of document.querySelectorAll('.tr-hud, .mp-tag')) e.style.visibility = ''; });
   }
-  await P.mouse.up(); await P.waitForTimeout(300);
+  await pushForward(P); await P.mouse.up(); await P.waitForTimeout(300);
   note(`play ${k} pull: ${fmt(pull)} rod ${JSON.stringify(rod)}`);
 }
 await A.waitForTimeout(3000);

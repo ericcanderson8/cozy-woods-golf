@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { scoreName } from '../03-hole-flow/hole-flow.js';
 import { useTrail, esc, holeSign, strokeSign, banner, pinSign, powerRod, helpBoard, helpToggle, kbd, inkSigns, refreshInk, flagTop, estTag, rodWidth } from '../../core/ui/trail.js';
+import { HELP_LINE as SWING_HELP } from '../11-swing-tempo/swing-hud.js'; // feature 11: the swing's help line
 
 const CSS = `
   .mp-mini { position:absolute; right:calc(34 * var(--tu)); top:calc(30 * var(--tu)); width:21em; font-size:1em; transform:rotate(.8deg); padding:1em 1.1em .7em; }
@@ -54,7 +55,7 @@ export function mountPlayHud(app, S, { backToLobby }) {
       [kbd('W', 'A', 'S', 'D'), `walk · ${kbd('Shift')} run · ${kbd('Space')} jump`],
       [kbd('E'), 'by your ball: address it (the right club is picked)'],
       [kbd('1', '2', '3'), 'putter, chipper, driver · scroll zooms'],
-      [kbd('Hold'), 'left button, pull the mouse back, release to hit'],
+      SWING_HELP,
       [kbd('V', 'Tab'), 'fly over the hole · hold Tab for the scoreboard']])}`);
   const $ = (id) => document.getElementById(id);
   const el = {
@@ -232,7 +233,7 @@ export function mountPlayHud(app, S, { backToLobby }) {
       el.fill.style.width = rodWidth(p * kept);
       set(el.est, 'textContent', estTag(est));
       set(el.label, 'textContent', `Power ${Math.round(p * kept * 100)}% · ${gc.current.name}${est ? ' · ' + est : ''}`);
-      set(el.hint, 'textContent', golfer.state === 'swinging' ? '' : !look.active ? 'Click to capture the mouse, then aim' : f.pulling ? 'Pull back… release to hit' : 'Hold the left button and pull back');
+      set(el.hint, 'textContent', golfer.state === 'swinging' ? '' : !look.active ? 'Click to capture the mouse, then aim' : f.swingPhase === 'back' ? 'Pull back… then push forward' : f.swingPhase === 'fwd' ? 'Push!' : 'Hold the left button, pull back, push forward');
     } else el.power.style.opacity = '0';
     let prompt = '';
     if (S.phase !== 'playing' || aiming) prompt = '';

@@ -7,9 +7,11 @@
 //     canSwitch()      -> false while the club can't change (mid-swing)
 //     onSwitch(club, reason)  called after the club changed (the island cancels a pull in progress)
 //     zoom(deltaY)     mouse wheel / trackpad scroll
+//     avoid()          (feature 11) -> a screen rectangle {left,top,right,bottom} (canvas px) the landing sign must not
+//                      cover (the swing trace card), or null; the sign is moved out of it, never hidden
 //   gc.setHole(flow, hole)   a new hole (or the first): fresh clubs on that flow, fresh preview sim
 //   gc.stepUp()              stepping up to the ball: pre-select the club that fits; returns its id
-//   gc.shoot(dir, power)     the impact: hit with the current club (false if the ball is moving)
+//   gc.shoot(dir, power, curve?)  the impact: hit with the current club (false if the ball is moving); curve = feature 11's hook/slice
 //   gc.step()                one fixed step of the ball (clubs.step: the sim applies the landing rule itself)
 //   gc.update(aim)           every frame; aim = { pulling, power, aimYaw, ball: {x,y,z} } or null
 //   gc.trail(pos, moving)    every frame with the ball's render position
@@ -91,7 +93,7 @@ export function createGolferClubs(app, opts = {}) {
 
   function hidePreview() {
     arc.visible = false; landing.visible = false; landPost.visible = false; landLabel.visible = false;
-    preview = null; pvKey = ''; side.style.opacity = '0';
+    preview = null; pvKey = ''; side.style.opacity = '0'; signBase = null;
   }
   function updatePreview(aim) {
     const c = clubs.current;
@@ -111,6 +113,7 @@ export function createGolferClubs(app, opts = {}) {
         arc.computeLineDistances();
         const L = preview.landing;
         if (L) {
+          signBase = { x: L.x, z: L.z };
           const carry = Math.hypot(L.x - p.x, L.z - p.z);
           const rad = Math.max(1.2, carry * 0.05); // the landing AREA: about 5% of the carry (as in 05)
           landFill.scale.setScalar(rad); landRing.scale.setScalar(rad);
@@ -121,6 +124,7 @@ export function createGolferClubs(app, opts = {}) {
           preview.carry = carry; preview.radius = rad;
           landPost.position.set(L.x, (gh ?? L.y) + 1.5, L.z);
           landLabel.position.set(L.x, (gh ?? L.y) + 3.6, L.z);
+          signBase.y = (gh ?? L.y) + 3.6;
           const bad = L.surface === 'water' || L.surface === 'chasm' || L.surface === 'offIsland';
           landLabel.setText(bad ? `${Math.round(carry)} m: ${L.surface === 'offIsland' ? 'out!' : L.surface + '!'}` : `lands ${Math.round(carry)} m`);
         }
@@ -129,6 +133,47 @@ export function createGolferClubs(app, opts = {}) {
     }
     arc.visible = !!preview;
     landing.visible = landPost.visible = landLabel.visible = !!(preview && preview.landing);
+    if (landLabel.visible && signBase) placeSign();
+  }
+
+  // feature 11 (owner fix): the landing sign never covers the swing trace card. Project the sign, and if its
+  // rectangle overlaps the card's, slide it the shortest way out (staying on screen) at the same depth.
+  let signBase = null, signMoved = false;
+  const pv3 = new THREE.Vector3();
+  function signRect() {
+    const cam = app.camera, W = app.canvas.clientWidth, H = app.canvas.clientHeight;
+    pv3.copy(landLabel.position).project(cam);
+    const sh = landLabel.scale.y * cam.projectionMatrix.elements[5] * H / 2; // sizeAttenuation off: view units at 1 m
+    const cx = (pv3.x + 1) / 2 * W, cy = (1 - pv3.y) / 2 * H, hw = sh * 2 * 0.9, hh = sh * 0.45; // the plank inside the sprite
+    return { cx, cy, hw, hh, z: pv3.z, W, H };
+  }
+  function placeSign() {
+    landLabel.position.set(signBase.x, signBase.y, signBase.z);
+    signMoved = false;
+    const box = opts.avoid?.();
+    if (!box) return;
+    app.camera.updateMatrixWorld();
+    const r = signRect();
+    if (r.z > 1 || r.z < -1) return;
+    // keep it on screen (a long drive's sign can sit above the top edge), then out of the trace card
+    let cx = Math.min(Math.max(r.cx, r.hw + 4), r.W - r.hw - 4), cy = Math.min(Math.max(r.cy, r.hh + 4), r.H - r.hh - 4);
+    const m = 10, L = box.left - m, R = box.right + m, T = box.top - m, B = box.bottom + m;
+    if (!(cx + r.hw <= L || cx - r.hw >= R || cy + r.hh <= T || cy - r.hh >= B)) {
+      const outs = [{ cx: R + r.hw, cy }, { cx: L - r.hw, cy }, { cx, cy: T - r.hh }, { cx, cy: B + r.hh }]
+        .filter((o) => o.cx - r.hw >= 0 && o.cx + r.hw <= r.W && o.cy - r.hh >= 0 && o.cy + r.hh <= r.H);
+      outs.sort((a, b) => Math.hypot(a.cx - cx, a.cy - cy) - Math.hypot(b.cx - cx, b.cy - cy));
+      if (outs.length) ({ cx, cy } = outs[0]);
+    }
+    if (Math.abs(cx - r.cx) < 0.5 && Math.abs(cy - r.cy) < 0.5) return;
+    pv3.set(cx / r.W * 2 - 1, 1 - cy / r.H * 2, r.z).unproject(app.camera);
+    landLabel.position.copy(pv3);
+    signMoved = true;
+  }
+  function signScreen() {
+    if (!landLabel.visible) return null;
+    app.camera.updateMatrixWorld();
+    const r = signRect();
+    return { left: r.cx - r.hw, right: r.cx + r.hw, top: r.cy - r.hh, bottom: r.cy + r.hh, moved: signMoved, text: landLabel.text };
   }
 
   // side view along the aim line: ground (surface colours), the flight, the landing (always visible, even
@@ -235,7 +280,7 @@ export function createGolferClubs(app, opts = {}) {
       drawClubs(); hidePreview();
       return suggested;
     },
-    shoot(dir, power) { return flow.status === 'playing' && clubs.shoot(dir, power); },
+    shoot(dir, power, curve = 0) { return flow.status === 'playing' && clubs.shoot(dir, power, undefined, curve); },
     step() { clubs.step(); },
     update(aim) { updatePreview(aim); trailLine.visible = !aim; }, // the last shot's trail hides while you address
     trail,
@@ -250,6 +295,7 @@ export function createGolferClubs(app, opts = {}) {
     get suggested() { return suggested; },
     get landing() { return clubs ? clubs.landing : null; },
     get inFlight() { return clubs ? clubs.inFlight : false; },
+    signScreen, // feature 11: the landing sign's screen rectangle (and whether it was moved off the trace card)
     preview: () => (preview ? { landing: preview.landing, carry: preview.carry, radius: preview.radius, visible: landing.visible, arc: arc.visible, path: preview.path.length / 3 } : null),
   };
   return api;

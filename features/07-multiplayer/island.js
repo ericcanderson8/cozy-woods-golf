@@ -18,8 +18,10 @@ import { createGolferCamera, createMouseLook } from '../04-golfer/golfer-camera.
 import { createGolferClubs } from '../05b-golfer-with-clubs/golfer-clubs.js';
 import { COURSE, holeForSlot, startSpot, yawToCup } from './rules.js';
 import { mountPlayHud } from './play-hud.js';
+import { SWING, createSwing, shotFromSwing, landingWords } from '../11-swing-tempo/swing.js';
+import { createSwingHud } from '../11-swing-tempo/swing-hud.js';
 
-export const PULL_PX = 260;   // pulling the mouse back this many pixels = full power (as on the golfer island)
+export const PULL_PX = SWING.pullPx; // pulling the mouse back this many pixels = full power (feature 11's swing, as on the golfer island)
 export const INTERP_MS = 150; // others are drawn this far behind the server clock
 const CORRECT_EPS = 0.02;     // m: a predicted step further than this from the server's is corrected
 const HISTORY = 1500;         // predicted steps kept (12.5 s)
@@ -81,7 +83,8 @@ export default async function mount(app) {
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const gc = createGolferClubs(app, {
     canSwitch: () => golfer && golfer.state !== 'swinging',
-    onSwitch: () => { if (pulling) { pulling = false; golfer.setPower(0); } },
+    onSwitch: () => { if (pulling) cancelSwing(); },
+    avoid: () => swingHud && swingHud.traceRect(), // feature 11: the landing sign never covers the swing trace
     zoom: (dy) => { cam.tuning.dist = clamp(cam.tuning.dist * (1 + dy * 0.0012), 2.5, 14); try { localStorage.setItem('golf.camDist', cam.tuning.dist.toFixed(2)); } catch {} },
   });
   const AIM_N = 24;
@@ -98,6 +101,26 @@ export default async function mount(app) {
       location.href = location.pathname + '?island=party&t=' + encodeURIComponent(net.token);
     },
   });
+  // feature 11: the swing (this screen judges it: it owns the mouse) and its trace card / result plank / tip
+  const swing = createSwing();
+  const swingHud = createSwingHud(app.hud);
+  let pending = null, flight = null;
+  function cancelSwing() { swing.cancel(); pulling = false; pending = null; if (golfer && golfer.state === 'addressing') golfer.setPower(0); }
+  function hitSwing(res) {
+    pulling = false;
+    const pv = gc.preview();
+    pending = { res, ideal: pv && pv.landing ? { x: pv.landing.x, z: pv.landing.z } : null };
+    golfer.setPower(res.power);
+    if (!golfer.release()) { pending = null; golfer.setPower(0); return; }
+    swingHud.hit(res);
+    S.log.push({ type: 'swing', tempo: res.tempo, ms: res.ms, miss: res.miss, title: res.title });
+  }
+  function landedAt(p) {
+    const fl = flight; flight = null;
+    const sub = landingWords({ aimYaw: fl.aimYaw, ideal: fl.ideal, start: fl.start, at: p, putt: fl.putt });
+    S.log.push({ type: 'swingResult', title: fl.title, sub, at: { x: p.x, z: p.z }, ideal: fl.ideal, curve: fl.curve });
+    swingHud.result(fl.title, sub, fl.perfect ? 'good' : 'bad');
+  }
 
   // ---- players
   function player(id) {
@@ -274,22 +297,32 @@ export default async function mount(app) {
   const canAddressNow = () => !!flow && myTurnOk() && golfer.canAddress(ballPos());
   function tryAddress() {
     if (!canAddressNow() || !golfer.address(ballPos(), cam.yaw)) return false;
-    cam.mode = 'address'; flyover = false; pulling = false;
+    cam.mode = 'address'; flyover = false; cancelSwing();
+    swingHud.address(); // the first time ever: the "How to swing" tip
     gc.stepUp();
     return true;
   }
   function leaveAddress() {
     if (golfer.state !== 'addressing') return;
-    golfer.cancel(); pulling = false; cam.mode = 'follow'; cam.yaw = golfer.aimYaw;
+    cancelSwing(); golfer.cancel(); cam.mode = 'follow'; cam.yaw = golfer.aimYaw;
   }
   function shoot(ev) {
+    const pend = pending; pending = null;
     if (!myTurnOk()) return false;
-    if (!gc.shoot(ev.dir, ev.power)) return false;
+    // feature 11: the judged swing bends the start line, costs power and (air clubs) curves the flight; the server
+    // gets the already-bent direction and power plus the curve, and runs the same shared physics
+    const putt = !gc.current.air, shot = shotFromSwing(pend && pend.res, ev.aimYaw, ev.power, putt);
+    if (pend && putt) pend.res.title = pend.res.title.replace(/ · (hook|slice)$/, ''); // putts never curve
+    if (!gc.shoot(shot.dir, shot.power, shot.curve)) return false;
+    if (pend) {
+      flight = { putt, aimYaw: ev.aimYaw, ideal: pend.ideal, start: { ...flow.ball.position }, title: pend.res.title, perfect: pend.res.perfect, curve: shot.curve };
+      swingHud.result(pend.res.title, putt ? 'putting: misses are smaller' : 'in the air…', pend.res.perfect ? 'good' : 'bad');
+    }
     S.shotId++; S.steps = 0; history.clear();
     const p = flow.ball.position;
     history.set(0, { x: p.x, y: p.y, z: p.z, r: false });
-    net.sendServer('g_shot', { shotId: S.shotId, dir: { x: ev.dir.x, z: ev.dir.z }, power: ev.power, club: gc.current.id, gx: golfer.position.x, gz: golfer.position.z });
-    S.log.push({ type: 'myShot', shotId: S.shotId, club: gc.current.id, power: ev.power, at: performance.now() });
+    net.sendServer('g_shot', { shotId: S.shotId, dir: { x: shot.dir.x, z: shot.dir.z }, power: shot.power, club: gc.current.id, gx: golfer.position.x, gz: golfer.position.z, curve: shot.curve });
+    S.log.push({ type: 'myShot', shotId: S.shotId, club: gc.current.id, power: shot.power, curve: shot.curve, at: performance.now() });
     ballCam = true; ballRestT = 0; cam.shotYaw = ev.aimYaw;
     return true;
   }
@@ -315,9 +348,14 @@ export default async function mount(app) {
   look.on('release', () => leaveAddress());
   look.on('down', (e) => {
     if (!golfer || golfer.state !== 'addressing') return;
-    if (e.button === 0) { pulling = true; golfer.setPower(0); } else if (e.button === 2 && pulling) { pulling = false; golfer.setPower(0); }
+    // feature 11: hold, pull back (power), push forward (the hit); right-click / Esc cancel; letting go early is no swing
+    if (e.button === 0) { swing.start(); swingHud.start(); pulling = true; golfer.setPower(0); }
+    else if (e.button === 2 && swing.swinging) { cancelSwing(); swingHud.result('Swing cancelled', '', '', 1.5); }
   });
-  look.on('up', (e) => { if (e.button !== 0 || !pulling) return; pulling = false; golfer.release(); });
+  look.on('up', (e) => {
+    if (e.button !== 0 || !swing.swinging) return;
+    cancelSwing(); swingHud.result('No swing', 'keep holding: pull back, then push forward to hit', '', 3);
+  });
   function readInput() {
     const has = (...ks) => ks.some((k) => keys.has(k));
     return { z: (has('w', 'arrowup') ? 1 : 0) - (has('s', 'arrowdown') ? 1 : 0), x: (has('d', 'arrowright') ? 1 : 0) - (has('a', 'arrowleft') ? 1 : 0), sprint: keys.has('shift'), jump: keys.has('space') || jumpQueued, yaw: cam.yaw };
@@ -374,8 +412,11 @@ export default async function mount(app) {
     if (S.phase === 'final' && (look.active || golfer.state === 'addressing')) { leaveAddress(); look.free(); }
     const m = look.take();
     if (golfer.state === 'addressing' && !flyover) {
-      golfer.setAim(golfer.aimYaw - m.x * cam.tuning.lookSens * 0.6);
-      if (pulling) golfer.setPower(golfer.power + m.y / PULL_PX);
+      if (swing.swinging) { // feature 11: the aim holds still while you swing
+        const res = swing.move(m.x, m.y, performance.now());
+        golfer.setPower(swing.power);
+        if (res) hitSwing(res);
+      } else golfer.setAim(golfer.aimYaw - m.x * cam.tuning.lookSens * 0.6);
       cam.yaw = golfer.aimYaw;
     } else if (golfer.state !== 'swinging' && !flyover) cam.look(m.x, m.y);
 
@@ -395,6 +436,11 @@ export default async function mount(app) {
         const p = flow.ball.position;
         history.set(S.steps, { x: p.x, y: p.y, z: p.z, r: flow.ball.atRest });
         history.delete(S.steps - HISTORY);
+        if (flight) { // feature 11: the result plank says where it came down (air) or how it rolled (putts)
+          const air = flow.sim.airShot;
+          if (!flight.putt && air && air.landed && air.landing) landedAt(air.landing);
+          else if (flow.ball.atRest || flow.status !== 'playing') landedAt(flow.ball.position);
+        }
       }
       copyBall(bCur); copyGolfer(gCur);
       if (flow.sim.events.length) bPrev.copy(bCur);
@@ -437,7 +483,6 @@ export default async function mount(app) {
       for (let i = 0; i < AIM_N; i++) { const t = (i / (AIM_N - 1)) * len, x = b.x + ax * t, z = b.z + az * t; arr[i * 3] = x; arr[i * 3 + 1] = (flow.sim.heightAt(x, z) ?? b.y) + 0.04; arr[i * 3 + 2] = z; }
       aimGeo.attributes.position.needsUpdate = true; aimLine.computeLineDistances();
     }
-    gc.update(golfer.state === 'addressing' && !flyover ? { pulling, power: golfer.power, aimYaw: golfer.aimYaw } : null);
     gc.trail(bRender, !flow.ball.atRest && flow.status === 'playing');
 
     if (ballCam) {
@@ -448,11 +493,14 @@ export default async function mount(app) {
     cam.mode = flyover ? 'flyover' : swingCam ? 'address' : ballCam ? 'ball' : 'follow';
     cam.headY = me && me.golfer && me.golfer.userData.height ? me.golfer.userData.height * cam.tuning.headOfHeight : null; // aim at this character's head
     cam.update(dt, gRender, golfer.ball, golfer.aimYaw, bRender);
+    // after the camera (feature 11): the landing sign is placed on screen clear of the swing trace
+    swingHud.update(dt, { addressing: (golfer.state === 'addressing' || golfer.state === 'swinging') && !flyover && S.phase === 'playing', swing, power: golfer.power });
+    gc.update(golfer.state === 'addressing' && !flyover ? { pulling, power: golfer.power, aimYaw: golfer.aimYaw } : null);
     app.sun.position.set(gRender.x - 12, gRender.y + 30, gRender.z + 14);
     app.sun.target.position.copy(gRender);
     view.label.setText(S.serverStatus === 'sunk' ? 'In!' : `${Math.round(flow.distanceToCup())} m`);
 
-    hud.update(dt, { flow, golfer, gc, look, pulling, flyover, near, bRender, gRender, cupLabel: view.label, view, strokes: S.serverStrokes + (S.shotId > S.serverShotId ? 1 : 0) });
+    hud.update(dt, { flow, golfer, gc, look, pulling, swingPhase: swing.phase, flyover, near, bRender, gRender, cupLabel: view.label, view, strokes: S.serverStrokes + (S.shotId > S.serverShotId ? 1 : 0) });
   });
 
   // ---- test / debug handle: window.game.play (read it; drive the game with real input)
@@ -469,6 +517,9 @@ export default async function mount(app) {
     get club() { return gc.current && gc.current.id; },
     get strokes() { return S.serverStrokes + (S.shotId > S.serverShotId ? 1 : 0); },
     get pulling() { return pulling; },
+    // feature 11
+    SWING, get swing() { return { phase: swing.phase, power: swing.power }; }, get swingResult() { return swingHud.resultText; },
+    traceRect: () => swingHud.traceRect(), signScreen: () => gc.signScreen(),
     get offset() { return offset.length(); },
     /** every ball as this screen draws it: id -> {x,y,z,visible} */
     balls() { const o = {}; for (const p of S.players.values()) if (p.ball) o[p.id] = { x: p.ball.position.x, y: p.ball.position.y, z: p.ball.position.z, visible: p.ball.visible, stat: p.stat, strokes: p.strokes }; return o; },

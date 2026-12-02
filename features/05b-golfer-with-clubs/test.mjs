@@ -600,10 +600,11 @@ if (!SKIP_BROWSER) {
       }
       if (n < 4) await snap(`1${n}-pull-${club}`);
       const before = await S();
+      for (let i = 0; i < 8; i++) { my -= 16.25; await page.mouse.move(mx, my); await page.waitForTimeout(24); } // feature 11: push forward to hit
       await page.mouse.up();
       await page.waitForTimeout(500);
       if (n < 4) await snap(`1${n}-flight-${club}`);
-      await moveRel(0, -Math.round(plan.power * 260), 4);
+      await moveRel(0, 130 - Math.round(plan.power * 260), 4);
       await page.waitForFunction(() => window.game.golfer.ball.atRest || window.game.golfer.status !== 'playing', null, { timeout: 60000 });
       await page.waitForTimeout(300);
       s = await S();

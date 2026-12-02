@@ -159,6 +159,7 @@ function driver(page) {
   d.pullRelease = async (px, hold = 250, onTop) => {
     await page.mouse.down(); await d.moveRel(0, px, 8); await page.waitForTimeout(hold);
     if (onTop) await onTop();
+    for (let i = 0; i < 8; i++) { await d.moveRel(0, -130 / 8, 1); await page.waitForTimeout(22); } // feature 11: push forward to hit
     await page.mouse.up();
   };
   return d;
