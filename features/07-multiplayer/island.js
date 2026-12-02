@@ -96,8 +96,18 @@ export default async function mount(app) {
   scene.add(aimLine, ring);
 
   const backToLobby = () => {
-    try { if (S.partyId) sessionStorage.setItem('golf.partyId', S.partyId); } catch { /* blocked */ }
-    location.href = location.pathname + '?island=party&t=' + encodeURIComponent(net.token);
+    const go = () => { location.href = location.pathname + '?island=party&t=' + encodeURIComponent(net.token); };
+    if (S.phase === 'final') { // the match is over: back to the same party, which is a lobby again
+      try { if (S.partyId) sessionStorage.setItem('golf.partyId', S.partyId); } catch { /* blocked */ }
+      go(); return;
+    }
+    // mid-game (Esc menu): really leave the game and the party, so the lobby doesn't put you straight back in as a
+    // duplicate (owner bug 2026-12-01); go once the server has answered (or after 1 s)
+    try { sessionStorage.removeItem('golf.partyId'); } catch { /* blocked */ }
+    let done = false; const once = () => { if (!done) { done = true; go(); } };
+    net.on('party', (m) => { if (m.party === null) once(); });
+    net.sendServer('leaveGame');
+    setTimeout(once, 1000);
   };
   const hud = mountPlayHud(app, S, { backToLobby });
   // B1: the Esc settings menu + bug reports; S.log and the banner messages feed the report's last 30 s

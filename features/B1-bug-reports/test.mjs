@@ -472,6 +472,14 @@ const sentNs = [];
   if (left) back = await until(A, () => window.game && window.game.party && window.game.party.state.connected, null, 20000);
   const bStill = await B.evaluate(() => /island=play/.test(location.search) && !!window.game.play.flow);
   check('leave', left && back && bStill, `play: Leave goes to the lobby (${A.url().replace(/t=[^&]+/, 't=…')}, lobby online ${back}); B keeps playing (${bStill})`);
+  // owner bug 2026-12-01: leaving mid-game put you straight back into the game as a duplicate. Now you stay in the
+  // lobby outside the party, and the others see you leave (no held 'away' copy, no second you)
+  await A.waitForTimeout(3000);
+  const aNow = await A.evaluate(() => ({ url: location.search, party: window.game && window.game.party && window.game.party.state.party }));
+  const bSees = await B.evaluate(() => [...window.game.play.S.players.values()].map((p) => ({ name: p.name, away: p.away })));
+  const aName = await B.evaluate(() => window.game.play.S.log.filter((e) => e.type === 'released').map((e) => e.name));
+  check('leave', /island=party/.test(aNow.url) && !aNow.party && bSees.length === 1 && aName.length === 1,
+    `play: after leaving mid-game A stays in the lobby, out of the party (url ${aNow.url.replace(/t=[^&]+/, 't=…')}, party ${aNow.party && aNow.party.name}); B's game has ${bSees.length} player(s) ${JSON.stringify(bSees)}, 'left' events ${JSON.stringify(aName)}`);
   await A.context().close(); await B.context().close();
 }
 

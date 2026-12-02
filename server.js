@@ -218,6 +218,7 @@ function handle(c, msg) {
       broadcastList();
       break;
     }
+    case 'leaveGame': game.release(c); leaveParty(c, 'left'); send(c, withRid({ t: 'party', party: null, you: c.id }, msg.rid)); break; // Esc menu mid-game
     case 'leave': leaveParty(c); send(c, withRid({ t: 'party', party: null, you: c.id }, msg.rid)); break;
     case 'kick': {
       const p = myParty(c);
