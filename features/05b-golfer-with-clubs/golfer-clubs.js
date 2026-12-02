@@ -73,6 +73,13 @@ export function createGolferClubs(app, opts = {}) {
     const nm = document.getElementById('gc-name'); if (nm && nm.textContent !== clubs.current.name) nm.textContent = clubs.current.name;
   }
 
+  const RING_TILT = 25 * Math.PI / 180;
+  function tiltCap(n, max) {
+    const len = Math.hypot(n.x, n.y, n.z) || 1, ny = n.y / len, ang = Math.acos(Math.min(1, Math.max(-1, ny)));
+    if (ang <= max) return { x: n.x / len, y: ny, z: n.z / len };
+    const h = Math.hypot(n.x, n.z) || 1, s = Math.sin(max);
+    return { x: (n.x / h) * s, y: Math.cos(max), z: (n.z / h) * s };
+  }
   // ---- 3D preview: flight arc, landing ring + post + label (yellow = interactive), like feature 05
   const ARC_N = 400;
   const arcGeo = new THREE.BufferGeometry();
@@ -80,11 +87,20 @@ export function createGolferClubs(app, opts = {}) {
   const arc = new THREE.Line(arcGeo, new THREE.LineDashedMaterial({ color: GREY.yellow, dashSize: 0.9, gapSize: 0.6, depthTest: false, transparent: true, opacity: 0.9 }));
   arc.renderOrder = 8; arc.frustumCulled = false; arc.visible = false;
   const landing = new THREE.Group();
-  const landFill = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: GREY.yellow, transparent: true, opacity: 0.28, depthWrite: false, depthTest: false }));
-  const landRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: GREY.yellow, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false }));
-  const landDot = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), new THREE.MeshBasicMaterial({ color: 0x1d2329, depthTest: false }));
+  // owner 2026-12-01: the ring was drawn over everything, so on the rock bank it sat in front of the grass that is in
+  // front of it. Now each piece is drawn twice: SOLID with depth (terrain, grass and rock in front hide it) and a faint
+  // GHOST without depth, so a landing spot behind a hill is still easy to find (backlog #28).
+  const OFFSET = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
+  const mk = (geo, color, opacity, solid) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthTest: solid, ...(solid ? OFFSET : {}) }));
+  const fillGeo = new THREE.CircleGeometry(1, 40), ringGeo = new THREE.RingGeometry(0.9, 1, 48), dotGeo = new THREE.CircleGeometry(0.12, 16);
+  const landFill = mk(fillGeo, GREY.yellow, 0.28, true), landRing = mk(ringGeo, GREY.yellow, 0.95, true), landDot = mk(dotGeo, 0x1d2329, 1, true);
+  const ghostFill = mk(fillGeo, GREY.yellow, 0.07, false), ghostRing = mk(ringGeo, GREY.yellow, 0.3, false);
+  for (const m of [ghostFill, ghostRing]) { m.renderOrder = 8; landing.add(m); }
   for (const m of [landFill, landRing, landDot]) { m.renderOrder = 9; landing.add(m); }
-  const landPost = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3, 8), new THREE.MeshBasicMaterial({ color: GREY.yellow, transparent: true, opacity: 0.85, depthTest: false }));
+  const postGeo = new THREE.CylinderGeometry(0.12, 0.12, 3, 8);
+  const landPost = new THREE.Mesh(postGeo, new THREE.MeshBasicMaterial({ color: GREY.yellow, transparent: true, opacity: 0.85, depthTest: true }));
+  const ghostPost = new THREE.Mesh(postGeo, new THREE.MeshBasicMaterial({ color: GREY.yellow, transparent: true, opacity: 0.25, depthTest: false, depthWrite: false }));
+  ghostPost.renderOrder = 8; landPost.add(ghostPost);
   landPost.renderOrder = 9; landPost.frustumCulled = false;
   const landLabel = screenLabel('', 22);
   landing.visible = false; landPost.visible = false; landLabel.visible = false;
@@ -116,11 +132,15 @@ export function createGolferClubs(app, opts = {}) {
           signBase = { x: L.x, z: L.z };
           const carry = Math.hypot(L.x - p.x, L.z - p.z);
           const rad = Math.max(1.2, carry * 0.05); // the landing AREA: about 5% of the carry (as in 05)
-          landFill.scale.setScalar(rad); landRing.scale.setScalar(rad);
-          const n2 = flow.sim.heightfield.normalAt(L.x, L.z) || { x: 0, y: 1, z: 0 };
+          landFill.scale.setScalar(rad); landRing.scale.setScalar(rad); ghostFill.scale.setScalar(rad); ghostRing.scale.setScalar(rad);
+          const n0 = flow.sim.heightfield.normalAt(L.x, L.z) || { x: 0, y: 1, z: 0 };
+          // tilt with the ground, but at most RING_TILT: on a rock face it used to stand upright like a sign on the
+          // wall (owner 2026-12-01); now it lies nearly flat and the rock hides the part that is inside it
+          const n2 = tiltCap(n0, RING_TILT);
           landing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(n2.x, n2.y, n2.z));
           const gh = flow.sim.heightAt(L.x, L.z);
-          landing.position.set(L.x, (gh ?? L.y) + 0.06, L.z);
+          // lifted out of the surface along its normal (straight up left half the ring inside a steep rock face)
+          landing.position.set(L.x + n2.x * 0.06, (gh ?? L.y) + n2.y * 0.06, L.z + n2.z * 0.06);
           preview.carry = carry; preview.radius = rad;
           landPost.position.set(L.x, (gh ?? L.y) + 1.5, L.z);
           landLabel.position.set(L.x, (gh ?? L.y) + 3.6, L.z);
@@ -296,7 +316,7 @@ export function createGolferClubs(app, opts = {}) {
     get landing() { return clubs ? clubs.landing : null; },
     get inFlight() { return clubs ? clubs.inFlight : false; },
     signScreen, // feature 11: the landing sign's screen rectangle (and whether it was moved off the trace card)
-    preview: () => (preview ? { landing: preview.landing, carry: preview.carry, radius: preview.radius, visible: landing.visible, arc: arc.visible, path: preview.path.length / 3 } : null),
+    preview: () => (preview ? { landing: preview.landing, carry: preview.carry, radius: preview.radius, visible: landing.visible, arc: arc.visible, path: preview.path.length / 3, ringTiltDeg: Math.acos(Math.min(1, new THREE.Vector3(0, 0, 1).applyQuaternion(landing.quaternion).y)) * 180 / Math.PI, ringDepth: { solid: [landFill, landRing, landDot, landPost].map((m) => m.material.depthTest), ghost: [ghostFill, ghostRing, ghostPost].map((m) => [m.material.depthTest, m.material.opacity]) } } : null),
   };
   return api;
 }
