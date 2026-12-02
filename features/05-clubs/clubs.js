@@ -16,7 +16,9 @@
 //   clubs.cycle(+1 | -1)                  next / previous (scroll)
 //   clubs.suggest(distanceToCup, surface, rise?) -> club id that fits (pure, no side effects)
 //   clubs.autoSelect(distanceToCup, surface, rise?)  selects the suggestion ("stepping up to the ball")
-//   clubs.shoot(direction, power, club?)  hit with the given (or current) club; false if the ball is moving
+//   clubs.shoot(direction, power, club?, curve?)  hit with the given (or current) club; false if the ball is moving.
+//                                         curve (feature 11, default 0): signed sideways acceleration (m/s², + = to the
+//                                         right of the shot direction) applied while the ball is in its first flight
 //   clubs.step()                          one fixed step: just shooter.step() (the sim applies the landing
 //                                         rule itself since feature 05b); kept so existing callers still work
 //   clubs.on('change', fn)                fn({ club, reason: 'key' | 'scroll' | 'suggest' | 'api' })
@@ -113,7 +115,7 @@ export function createClubs(shooter, options = {}) {
     return true;
   }
 
-  function shoot(direction, power, club) {
+  function shoot(direction, power, club, curve = 0) {
     const c = club ? (typeof club === 'object' ? club : clubById(club)) : current;
     if (!c) return false;
     let dx, dz;
@@ -121,6 +123,10 @@ export function createClubs(shooter, options = {}) {
     else { dx = direction.x; dz = direction.z; }
     // the sim's own shoot: stroke count, last spot, surface power loss, the ball leaves rest
     if (!shooter.shoot({ x: dx, z: dz }, power)) return false;
+    // feature 11: a hook / slice. Sideways (to the right of the shot) acceleration while the ball is in the air,
+    // air clubs only; 0 (the default) leaves the shot exactly as before
+    const cv = Number(curve) || 0, dl = Math.sqrt(dx * dx + dz * dz);
+    curveAcc = cv && c.air && dl > 1e-9 ? { x: (-dz / dl) * cv, z: (dx / dl) * cv } : null;
     const ls = sim.lastShot;
     const eff = ls ? ls.power * ls.powerKept : clamp01(power);
     const v = launchVelocity(c, { x: dx, z: dz }, eff, sim.groundNormal);
@@ -128,15 +134,23 @@ export function createClubs(shooter, options = {}) {
     lastShot = { club: c.id, power: clamp01(power), effPower: eff, speed: Math.hypot(v.x, v.y, v.z), from: { ...sim.lastShotFrom } };
     return true;
   }
-  let lastShot = null;
+  let lastShot = null, curveAcc = null;
 
   // the landing rule now runs inside the sim's own step (feature 02), so this is a thin wrapper
-  function step() { shooter.step(); }
+  // (feature 11: plus the shot's curve while the ball is still in its first flight)
+  function step() { curveStep(); shooter.step(); }
+  function curveStep() {
+    if (!curveAcc) return;
+    const a = sim.airShot;
+    if (a && a.inFlight) { const v = sim.ball.velocity; v.x += curveAcc.x * FIXED_DT; v.z += curveAcc.z * FIXED_DT; }
+    else curveAcc = null;
+  }
 
   return {
     get list() { return CLUBS; },
     get current() { return current; },
     get lastShot() { return lastShot ? { ...lastShot } : null; },
+    get curve() { return curveAcc ? { ...curveAcc } : null; },
     get landing() { const a = sim.airShot; return a && a.landing ? a.landing : null; },
     get inFlight() { const a = sim.airShot; return !!(a && a.inFlight); },
     select(n, reason = 'api') { return setClub(clubById(n), reason); },

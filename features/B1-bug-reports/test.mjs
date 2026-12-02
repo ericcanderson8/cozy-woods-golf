@@ -135,7 +135,10 @@ const sentNs = [];
   await G.keyboard.press('e'); await G.waitForTimeout(700);
   await G.keyboard.press('1'); await G.waitForTimeout(100);
   await G.mouse.move(640, 260, { steps: 3 });
-  await G.mouse.down(); await G.mouse.move(640, 380, { steps: 10 }); await G.waitForTimeout(150); await G.mouse.up();
+  // feature 11 swing: hold, pull back (power), then push forward smoothly (about 0.2 s) to hit
+  await G.mouse.down(); await G.mouse.move(640, 380, { steps: 10 }); await G.waitForTimeout(150);
+  for (let i = 1; i <= 8; i++) { await G.mouse.move(640, 380 - i * 16); await G.waitForTimeout(25); }
+  await G.mouse.up();
   await G.waitForTimeout(350);
   await G.evaluate(() => console.warn('qa-B1 marker warning')); // a console warning the report must carry
   const preEsc = await S();

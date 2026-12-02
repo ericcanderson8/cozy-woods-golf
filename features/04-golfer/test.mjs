@@ -576,6 +576,7 @@ if (!SKIP_BROWSER) {
   await page.waitForTimeout(150);
   const sP = await S(); dm = await dom();
   await shot('06-power');
+  for (let i = 0; i < 8; i++) { my -= 16.25; await page.mouse.move(mx, my); await page.waitForTimeout(24); } // feature 11: push forward to hit
   await page.mouse.up();
   await page.waitForTimeout(60);
   await shot('07-swing');
@@ -753,10 +754,12 @@ if (!SKIP_BROWSER) {
       await moveRel(-wrap(want - s.aim) / (SENS * 0.6), 0, 4);
       const dd = Math.hypot(tx - s.ball.x, tz - s.ball.z);
       const power = wp === PATH.length - 1 ? Math.min(1, 0.12 + dd / 24) : Math.min(1, dd / 22 + 0.1);
-      await page.mouse.down(); await moveRel(0, power * 260, 10); await page.waitForTimeout(80); await page.mouse.up();
+      await page.mouse.down(); await moveRel(0, power * 260, 10); await page.waitForTimeout(80);
+      for (let i = 0; i < 8; i++) { my -= 16.25; await page.mouse.move(mx, my); await page.waitForTimeout(24); } // feature 11: push forward to hit
+      await page.mouse.up();
       shots++;
       await page.waitForTimeout(400);
-      await moveRel(0, -power * 260, 4);
+      await moveRel(0, 130 - power * 260, 4);
       await page.waitForFunction(() => window.game.golfer.ball.atRest || window.game.golfer.status !== 'playing', null, { timeout: 60000 });
       if (n === 3) await shot('18-hole-mid');
     }

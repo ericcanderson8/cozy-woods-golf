@@ -87,7 +87,7 @@ console.log('PART A: shared physics in Node');
   const stepBody = (cj.match(/function step\(\)\s*\{([^}]*)\}/) || [])[1] || '';
   check('rule', !!AIR_LANDING && /export const AIR_LANDING/.test(tp) && /function launch\(/.test(tp),
     `terrain-physics.js (02) exports AIR_LANDING (keep green ${AIR_LANDING.keep.green}, fairway ${AIR_LANDING.keep.fairway}, rough ${AIR_LANDING.keep.rough}, sand ${AIR_LANDING.keep.sand}) and sim.launch(v, { airLanding })`);
-  check('rule', stepBody.replace(/\s|;/g, '') === 'shooter.step()' && !/function (before|after)\(sim/.test(cj),
+  check('rule', ['shooter.step()', 'curveStep()shooter.step()'].includes(stepBody.replace(/\s|;/g, '')) /* feature 11: + the optional curve */ && !/function (before|after)\(sim/.test(cj),
     `clubs.step() is a thin wrapper: body "${stepBody.trim()}"; clubs.js no longer holds before()/after() landing code`);
   // a bare sim (as the server would run it): shoot + launch, then sim.step() only
   const t = makeTerrain({});
@@ -600,10 +600,11 @@ if (!SKIP_BROWSER) {
       }
       if (n < 4) await snap(`1${n}-pull-${club}`);
       const before = await S();
+      for (let i = 0; i < 8; i++) { my -= 16.25; await page.mouse.move(mx, my); await page.waitForTimeout(24); } // feature 11: push forward to hit
       await page.mouse.up();
       await page.waitForTimeout(500);
       if (n < 4) await snap(`1${n}-flight-${club}`);
-      await moveRel(0, -Math.round(plan.power * 260), 4);
+      await moveRel(0, 130 - Math.round(plan.power * 260), 4);
       await page.waitForFunction(() => window.game.golfer.ball.atRest || window.game.golfer.status !== 'playing', null, { timeout: 60000 });
       await page.waitForTimeout(300);
       s = await S();

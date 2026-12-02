@@ -10,7 +10,7 @@
 //
 // Messages (client -> server)
 //   g_join   {}                                       this tab (by its hello token) enters its game
-//   g_shot   { shotId, dir:{x,z}, power, club, gx, gz } a shot from the golfer at gx,gz. NO ball position is ever
+//   g_shot   { shotId, dir:{x,z}, power, club, gx, gz, curve? } (curve: feature 11's hook/slice, m/s², |curve| <= MAX_CURVE, 0 for putts) a shot from the golfer at gx,gz. NO ball position is ever
 //                                                     taken from a client: the ball is wherever the server has it
 //   g_golfer { p:[x,y,z], f, st, sp, gr, sa }          your golfer (feet, facing, state, speed, grounded, swing angle)
 // Messages (server -> client)
@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHoleFlow, FIXED_DT } from '../03-hole-flow/hole-flow.js';
 import { createClubs, clubById } from '../05-clubs/clubs.js';
+import { MAX_CURVE } from '../11-swing-tempo/swing.js';
 import { GOLFER_TUNING } from '../04-golfer/golfer-physics.js';
 import { COURSE, RULES, scoreHole, collideBalls, holeForSlot } from './rules.js';
 
@@ -146,7 +147,10 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
         const b = p.flow.ball.position, reach = GOLFER_TUNING.addressReach + 1.5;
         if (!fin(msg.gx) || !fin(msg.gz) || Math.hypot(msg.gx - b.x, msg.gz - b.z) > reach) return reject('far'), true;
         if (p.golfer && !p.golfer.def && Math.hypot(p.golfer.p[0] - b.x, p.golfer.p[2] - b.z) > reach + 8) return reject('far'), true;
-        if (!p.clubs.shoot({ x: d.x, z: d.z }, msg.power, club)) return reject('bad'), true;
+        // feature 11: the swing's curve (the client judged the swing; the server checks the range and runs it)
+        const curve = msg.curve === undefined ? 0 : msg.curve;
+        if (!fin(curve) || Math.abs(curve) > MAX_CURVE + 1e-9 || (!club.air && curve !== 0)) return reject('bad'), true;
+        if (!p.clubs.shoot({ x: d.x, z: d.z }, msg.power, club, curve)) return reject('bad'), true;
         p.shotId = msg.shotId; p.seq = 0;
         event(game, { type: 'shot', id: p.id, shotId: p.shotId, club: club.id, strokes: p.flow.strokes });
         return true;
