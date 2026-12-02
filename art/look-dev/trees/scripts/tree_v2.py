@@ -380,10 +380,10 @@ def build(variant='round', seed=None, name=None):
 
 # ───────── spruce: many feathery sprays round a tapered trunk ─────────
 SPRUCE = {
-    'spruce':   dict(seed=11, height=6.6, base_r=2.1, whorls=14, trunk='spruce',
+    'spruce':   dict(seed=11, height=6.6, base_r=2.5, whorls=16, trunk='spruce',
                      rib='#8A4A2E', inner='#2E5A2A', mid='#467E35', tip='#7FA545', filler='#2E5A2A',
                      top_tint='#86AA4A'),
-    'spruce_b': dict(seed=31, height=6.2, base_r=1.95, whorls=13, trunk='spruce',
+    'spruce_b': dict(seed=31, height=6.2, base_r=2.35, whorls=15, trunk='spruce',
                      rib='#8A4A2E', inner='#2E5A2A', mid='#467E35', tip='#7FA545', filler='#2E5A2A',
                      top_tint='#86AA4A'),
 }
@@ -444,8 +444,8 @@ def spruce_sprays(P, rng, trunk_top):
     pitch, roll, size and droop so no two match. Returns (object, envelope radius function)."""
     bm = bmesh.new()
     layers = (bm.verts.layers.float.new('sk'), bm.verts.layers.float.new('sr'), bm.verts.layers.float.new('st'))
-    H = P['height']; z0 = 0.95; n = P['whorls']
-    def length(h): return 0.55 + (P['base_r'] - 0.55) * (1 - h) ** 0.95
+    H = P['height']; z0 = 1.35; n = P['whorls']
+    def length(h): return 0.6 + (P['base_r'] - 0.6) * (1 - h) ** 0.9
     count = 0
     for wi in range(n):
         h = wi / (n - 1)
@@ -455,11 +455,11 @@ def spruce_sprays(P, rng, trunk_top):
         for j in range(k):
             yaw = ph + 2 * math.pi * j / k + rng.uniform(-0.25, 0.25)
             L = length(h) * rng.uniform(0.85, 1.12)
-            pitch = math.radians(rng.uniform(-4, 10) + 18 * h)           # lifts toward the top
+            pitch = math.radians(rng.uniform(-22, -10) + 14 * h)         # angled down (less so toward the top)
             roll = math.radians(rng.uniform(-12, 12))
             M = Matrix.Translation((0, 0, z)) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(-pitch, 4, 'Y') @ Matrix.Rotation(roll, 4, 'X')
             spray(bm, M, L, rng, layers, (rng.uniform(-1, 1), rng.random()), teeth=9 if L > 1.3 else 7 if L > 0.9 else 5,
-                  segs=3 if L > 0.9 else 2, droop=rng.uniform(0.12, 0.24) * (1.2 - 0.5 * h))
+                  segs=3 if L > 0.9 else 2, droop=rng.uniform(0.26, 0.36) * (1.15 - 0.45 * h), hang=0.62)
             count += 1
     # leader: a few short sprays turned up round the tip
     for j in range(3):
@@ -502,9 +502,17 @@ def spruce_trunk(P, rng):
     n = 7
     for i in range(n + 1):
         t = i / n
-        path.append(Vector((lean.x * t, lean.y * t, -0.05 + t * (H - 0.6))))
-        radii.append(0.24 * (1 - t) + 0.03 * t + 0.12 * max(0, 1 - t * 7) ** 2)
+        path.append(Vector((lean.x * t, lean.y * t, -0.05 + t * (H - 0.15))))
+        radii.append(0.24 * (1 - t) + 0.02 * t + 0.12 * max(0, 1 - t * 7) ** 2)
     _tube(bm, path, radii, 12, rng, ridge=0.14, twist=0.04, nz=0.06)
+    # the core is just wood: a few short bare twig stubs on the trunk inside the crown (3-sided, 6 tris each)
+    r2 = random.Random(P['seed'] * 7 + 1)
+    for j in range(10):
+        t = r2.uniform(0.2, 0.8); z = -0.05 + t * (H - 0.15); a = r2.uniform(0, 6.3)
+        rt = 0.24 * (1 - t) + 0.02 * t
+        d = Vector((math.cos(a), math.sin(a), r2.uniform(-0.5, -0.1))).normalized()
+        base = Vector((lean.x * t, lean.y * t, z))
+        _tube(bm, [base, base + d * r2.uniform(0.35, 0.6)], [rt * 0.35, 0.012], 3, r2, cap_top=False)
     me = bpy.data.meshes.new('trunk'); bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = True
     ob = bpy.data.objects.new('trunk', me); bpy.context.scene.collection.objects.link(ob)
@@ -520,7 +528,7 @@ def spruce_colours(ob, P, rng):
     for li, lp in enumerate(me.loops):
         vi = lp.vertex_index; v = me.vertices[vi].co; kind = sk[vi].value; r = sr[vi].value
         green = mix(inner, mid, 0.35 + 0.4 * r)
-        if kind < 0.5: c = rib
+        if kind < 0.5: c = mix(rib, green, 0.35)
         elif kind < 1.5: c = mix(inner, green, 0.4)
         elif kind < 2.5: c = mix(green, tip, 0.2 + 0.2 * r)
         else: c = mix(green, tip, 0.6 + 0.35 * r)
@@ -540,7 +548,6 @@ def build_spruce(variant='spruce', seed=None, name=None):
     rng = random.Random(seed)
     tr = spruce_trunk(P, rng)
     sp, length = spruce_sprays(P, rng, P['height'])
-    fill = spruce_cone(P, length, 10, 5, 0.32, 1.05, 'filler')
     src = spruce_cone(P, length, 24, 10, 1.05, 0.6, 'spruce_normals')
     # the sprays borrow the crown's normals (Data Transfer, nearest face interpolated), partly: mix 0.7 keeps a little
     # of each spray's own droop in the shading so the tiers still read
@@ -549,13 +556,9 @@ def build_spruce(variant='spruce', seed=None, name=None):
     dt.loop_mapping = 'POLYINTERP_NEAREST'; dt.mix_factor = P.get('normal_mix', 0.7)
     with bpy.context.temp_override(object=sp, active_object=sp):
         bpy.ops.object.modifier_apply(modifier=dt.name)
-    df = fill.modifiers.new('cone_normals', 'DATA_TRANSFER')
-    df.object = src; df.use_loop_data = True; df.data_types_loops = {'CUSTOM_NORMAL'}; df.loop_mapping = 'POLYINTERP_NEAREST'
-    with bpy.context.temp_override(object=fill, active_object=fill):
-        bpy.ops.object.modifier_apply(modifier=df.name)
-    facet_normals(tr); _trunk_colour(tr, P, rng); spruce_colours(sp, P, rng); flat_colour(fill, P['filler'])
-    print('PARTS', variant, 'trunk', tris(tr), 'filler', tris(fill), 'sprays', tris(sp))
-    parts = [tr, fill, sp]
+    facet_normals(tr); _trunk_colour(tr, P, rng); spruce_colours(sp, P, rng)
+    print('PARTS', variant, 'trunk', tris(tr), 'sprays', tris(sp))
+    parts = [tr, sp]
     norms = []
     for o in parts: norms += corner_normals(o)
     bpy.data.objects.remove(src, do_unlink=True)
@@ -684,6 +687,8 @@ if __name__ == '__main__':
         render(os.path.join(RENDERS, 'spruce-compare.png'), (0.0, -15.5, 2.2), (0.0, 1.0, 3.2), 32, samples)
         # edge of the crown, framed like the reference photo (sprays against the sky)
         render(os.path.join(RENDERS, 'spruce-edge.png'), (5.6, -2.4, 3.1), (4.4, 0.6, 3.4), 40, samples, res=(1200, 1000))
+        # golfer height, side-on, 7 m away: is the core hidden?
+        render(os.path.join(RENDERS, 'spruce-side-golfer.png'), (3.2, -6.5, 1.6), (3.2, 0.5, 2.6), 30, samples)
         for o in (old, new): bpy.data.objects.remove(o, do_unlink=True)
         sp = single_spray(); sp.location = (0, 0, 2.0); sp.rotation_euler = (0, 0, math.radians(-15))
         bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 4, 2), rotation=(math.radians(90), 0, 0)); bd = bpy.context.object

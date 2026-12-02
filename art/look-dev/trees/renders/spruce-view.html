@@ -24,9 +24,19 @@
   <h1>New spruce (one branch, copied many times)</h1>
   <p class="sub">Look-dev on branch poc/tree-v2. Click any picture to enlarge. Live preview: <a style="color:#9fd0a0" href="http://localhost:8750/?island=golfer&hole=2">localhost:8750 hole 2</a>. Earlier leafy tree page: <a style="color:#9fd0a0" href="v2-view.html">v2-view.html</a></p>
 
+  <h2>What changed in this version</h2>
+  <p>Branches now hang down much more: they angle down from the trunk, curve down toward the tips, and are longer, so each ring covers the one below like a skirt. The dark green inner cone is gone; the middle of the tree is just the barked trunk running up to the tip, with a few short bare twig stubs, so anything you glimpse through the branches is wood. The bark is unchanged.</p>
+
   <h2>Current pine vs new spruce</h2>
-  <p>Left: the cone pine in the game today. Right: the new spruce, made of about 100 copies of one branch around a trunk, long and drooping at the bottom, short at the top.</p>
+  <p>Left: the cone pine in the game today. Right: the new spruce, made of about 110 copies of one branch around a trunk, long and hanging at the bottom, short at the top.</p>
   <img src="spruce-compare.png" alt="Current cone pine next to the new spruce">
+
+  <h2>From golfer height, side-on</h2>
+  <p>Eye height 1.6 m, looking at the side of the tree: the middle stays hidden; only a little trunk shows near the top.</p>
+  <div class="pair">
+    <figure><img src="spruce-side-golfer.png" alt="Spruce seen side-on from golfer height, render"><figcaption>Render, 7 m away</figcaption></figure>
+    <figure><img src="spruce-ingame-side-golfer.png" alt="Spruce seen side-on from golfer height in the game"><figcaption>In the game, 10 m away (closer than that, the game hides trees between the camera and the golfer)</figcaption></figure>
+  </div>
 
   <h2>One branch, next to your reference</h2>
   <p>Wood down the middle, green hanging down both sides, a jagged edge. The brown twig at the base is only on this close-up copy; on the tree, that part is hidden inside the crown.</p>
@@ -50,6 +60,14 @@
     <figure><img src="spruce-ingame-tee-after.png" alt="Tee view after"><figcaption>After</figcaption></figure>
   </div>
 
+  <h2>Previous version (for comparison)</h2>
+  <p>The first spruce: flatter branches and a dark green cone in the middle, which showed through.</p>
+  <img src="spruce-compare-prev1.png" alt="Previous spruce next to the cone pine">
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="spruce-edge-prev1.png" alt="Previous spruce branches close up"><figcaption>Previous: branches close up</figcaption></figure>
+    <figure><img src="spruce-ingame-near-after-prev1.png" alt="Previous spruce in the game"><figcaption>Previous: in the game</figcaption></figure>
+  </div>
+
   <h2>Bark</h2>
   <p>Broadleaf, spruce, birch, and a second broadleaf. Ridges and grooves are in the shape, with darker grooves, lighter ridges and patches from vertex colours. Every tree gets its own bark tint and bend, and broadleaf trunks get moss on one side near the ground. Up close, this reads softer than a painted bark texture would.</p>
   <img src="bark-closeup.png" alt="Close-up of four tree trunks">
@@ -57,11 +75,11 @@
   <h2>Cost</h2>
   <table>
     <tr><th>Tree</th><th>Old</th><th>New</th></tr>
-    <tr><td>Spruce (replaces the pine)</td><td>88 triangles</td><td>4,610 triangles</td></tr>
+    <tr><td>Spruce (replaces the pine)</td><td>88 triangles</td><td>5,324 triangles (previous version 4,610)</td></tr>
     <tr><td>Round (now with bark)</td><td>352 triangles</td><td>5,061 triangles</td></tr>
     <tr><td>Autumn (now with bark)</td><td>428 triangles</td><td>4,270 triangles</td></tr>
   </table>
-  <p style="margin-top:12px">Hole 2 draws about 775,000 triangles per frame now (673,000 before the spruce, 254,000 with the original trees). Still 60 fps on this Mac. Timed frames moved within the noise of other work running on the machine (about 3 to 6 ms both before and after).</p>
+  <p style="margin-top:12px">Hole 2 draws about 789,000 triangles per frame now (673,000 before the spruce, 254,000 with the original trees). Still 60 fps on this Mac. Timed frames stay within the noise of other work running on the machine (about 3 to 6 ms both before and after).</p>
 </main>
 <dialog id="d"><img id="di" alt=""></dialog>
 <script>

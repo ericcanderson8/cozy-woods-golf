@@ -43,8 +43,13 @@ await page.evaluate((kind) => {
   for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); p.setFromMatrixPosition(m); const d = p.distanceTo(cam); if (d < bd) { bd = d; best = p.clone(); } }
   const dir = new THREE.Vector3(cam.x - best.x, 0, cam.z - best.z).normalize();
   const eye = best.clone().addScaledVector(dir, 11).add(new THREE.Vector3(0, 2.2, 0)), look = best.clone().add(new THREE.Vector3(0, 3.2, 0));
-  window.game.app.onFrame(() => { camera.position.copy(eye); camera.lookAt(look); });
+  window.game.pin = { eye, look };
+  window.game.app.onFrame(() => { camera.position.copy(window.game.pin.eye); camera.lookAt(window.game.pin.look); });
+  // second pose: golfer eye height (1.6 m), 10 m away, side-on (closer and the camera-clearance code hides the tree)
+  window.game.low = { eye: best.clone().addScaledVector(dir, 10).add(new THREE.Vector3(0, 1.6, 0)), look: best.clone().add(new THREE.Vector3(0, 2.4, 0)) };
 }, kind);
 await page.waitForTimeout(1200);
 await page.screenshot({ path: `${out}tree-v2-${tag}-close-${kind}.png` });
+await page.evaluate(() => { window.game.pin = window.game.low; }); await page.waitForTimeout(800);
+await page.screenshot({ path: `${out}tree-v2-${tag}-low-${kind}.png` });
 await browser.close();
