@@ -50,6 +50,7 @@ await page.evaluate((kind) => {
 }, kind);
 await page.waitForTimeout(1200);
 await page.screenshot({ path: `${out}tree-v2-${tag}-close-${kind}.png` });
+for (let f = 0; f < 3; f++) { await page.waitForTimeout(450); await page.screenshot({ path: `${out}tree-v2-${tag}-sway${f}-${kind}.png`, clip: { x: 340, y: 120, width: 600, height: 480 } }); }
 await page.evaluate(() => { window.game.pin = window.game.low; }); await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}tree-v2-${tag}-low-${kind}.png` });
 await browser.close();

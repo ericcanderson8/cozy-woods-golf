@@ -9,7 +9,7 @@ import { art } from './registry.js';
 import { createSurfaceLook, bakeColourMap, terrainMaterial, PAL } from './terrain-look.js';
 import { buildGrass } from './grass.js';
 import { buildScenery } from './scenery.js';
-import { loadKit } from './kit.js';
+import { loadKit, setTreeWind } from './kit.js';
 import { detectQuality } from './quality.js';
 import { GRASS } from './grass.js';
 
@@ -104,7 +104,13 @@ export function enable(app) {
   for (const q of art.queue.splice(0)) layer.dressHole(...q);
   // per frame: the grass of every dressed hole that is still in the scene
   const focus = new THREE.Vector3();
+  const t0 = performance.now();
   app.onFrame(() => {
+    // tree sway follows the game wind (feature 12) when an island exposes it; visual only
+    const g = window.game || {};
+    let ws = null;
+    try { ws = (g.golfer && g.golfer.wind && g.golfer.wind()) || (g.play && g.play.wind && g.play.wind()) || null; } catch (e) { ws = null; }
+    setTreeWind(ws, (performance.now() - t0) / 1000);
     for (const h of holes) {
       if (!h.grass || !h.group.parent) continue;
       // fade the grass around the camera's target (the golfer) so the near ring is full where you stand

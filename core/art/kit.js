@@ -3,6 +3,18 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const loader = new GLTFLoader();
+
+// wind for the trees' sway (shared uniforms of every smooth kit material). setTreeWind(sample, seconds) each frame,
+// sample = windAt(...) from feature 12 ({ kmh, x, z, on }) or null: a gentle baseline sway when calm or unknown.
+export const treeWind = { time: { value: 0 }, dir: { value: new THREE.Vector2(0.6, 0.8) }, strength: { value: 0.35 } };
+export function setTreeWind(sample, seconds) {
+  treeWind.time.value = seconds;
+  const ms = sample && sample.on ? Math.hypot(sample.x, sample.z) : 0;
+  if (ms > 0.05) treeWind.dir.value.set(sample.x / ms, sample.z / ms);
+  const kmh = sample && sample.on ? sample.kmh : 0;
+  const target = 0.35 + Math.min(1, kmh / 20) * 0.9;   // calm 0.35 .. 20 km/h 1.25
+  treeWind.strength.value += (target - treeWind.strength.value) * 0.05;
+}
 const cache = new Map();
 export const KIT_URL = '/core/art/assets/kit/';
 export const GOLFER_URL = '/core/art/assets/golfers/';
@@ -35,10 +47,35 @@ export function kitParts(name) {
       // lights as one soft shape; they are two-sided, and the back of a leaf keeps the same (outward) normal
       const smooth = /smooth/.test(o.material.name);
       const material = new THREE.MeshLambertMaterial({ color: o.material.color, vertexColors: !!geometry.attributes.color, flatShading: !smooth, name: o.material.name });
-      if (smooth && o.material.side === THREE.DoubleSide) {
-        material.side = THREE.DoubleSide;
-        material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif'); };
-        material.customProgramCacheKey = () => 'kit-smooth-2s';
+      if (smooth) {
+        const twoSided = o.material.side === THREE.DoubleSide;
+        if (twoSided) material.side = THREE.DoubleSide;
+        const h = (geometry.computeBoundingBox(), Math.max(1, geometry.boundingBox.max.y));
+        material.onBeforeCompile = (sh) => {
+          sh.uniforms.uWTime = treeWind.time; sh.uniforms.uWDir = treeWind.dir; sh.uniforms.uWStr = treeWind.strength;
+          sh.uniforms.uWH = { value: h };
+          // wind sway (visual only): bend grows with height (none at the base, most at the crown top and branch
+          // tips), leans with the game wind, plus a per-instance phase and a small faster flutter
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nuniform float uWTime;\nuniform vec2 uWDir;\nuniform float uWStr;\nuniform float uWH;')
+            .replace('#include <begin_vertex>', `#include <begin_vertex>
+  #ifdef USE_INSTANCING
+  vec3 wOrg = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  vec3 wLoc = transpose(mat3(instanceMatrix)) * vec3(uWDir.x, 0.0, uWDir.y);
+  wLoc = dot(wLoc, wLoc) > 1e-8 ? normalize(wLoc) : vec3(0.0);
+  #else
+  vec3 wOrg = vec3(0.0); vec3 wLoc = vec3(uWDir.x, 0.0, uWDir.y);
+  #endif
+  float wPh = dot(wOrg.xz, vec2(0.37, 0.61));
+  float wH = clamp(transformed.y / uWH, 0.0, 1.2); float wK = wH * wH;
+  float wGust = 0.55 + 0.45 * sin(uWTime * 0.9 + wPh * 0.5);
+  float wSw = (0.5 + 0.5 * sin(uWTime * 1.4 + wPh)) * wGust + 0.25 * sin(uWTime * 2.3 + wPh * 1.7);
+  vec3 wSide = vec3(-wLoc.z, 0.0, wLoc.x);
+  transformed += (wLoc * wSw + wSide * 0.25 * sin(uWTime * 1.1 + wPh * 1.3)) * (uWStr * 0.22 * wK);
+  transformed += vec3(sin(uWTime * 4.1 + position.x * 2.3 + wPh), 0.0, cos(uWTime * 3.7 + position.z * 2.1 + wPh)) * (uWStr * 0.025 * wK);`);
+          if (twoSided) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif');
+        };
+        material.customProgramCacheKey = () => `kit-smooth-${twoSided ? 2 : 1}-${h.toFixed(2)}`;
       }
       out.push({ geometry, material });
     });
