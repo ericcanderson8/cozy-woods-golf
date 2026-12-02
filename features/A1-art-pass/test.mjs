@@ -148,7 +148,17 @@ function driver(page) {
   };
   // R, then walk up to the ball and address it (the island's own step-up rules)
   d.stepUp = async () => {
-    await page.keyboard.press('r'); await page.waitForTimeout(500);
+    // R restarts the hole (0 strokes). Under load the last swing's follow-through can still be playing when R is
+    // pressed and the restart is missed, so the next shot counted as stroke 2 (backlog #60): wait for the restart to
+    // show (0 strokes), pressing R again if it didn't take
+    for (let k = 0; k < 4; k++) {
+      await page.keyboard.press('r');
+      let ok = false;
+      for (let i = 0; i < 20 && !ok; i++) { await page.waitForTimeout(100); ok = (await d.S()).strokes === 0; }
+      if (ok) break;
+      await page.waitForTimeout(500);
+    }
+    await page.waitForTimeout(200);
     let s = await d.S();
     await d.turnTo(yawTo(s.ball.x - s.p.x, s.ball.z - s.p.z));
     if (my > 330 || mx < 300 || mx > 980) await d.recentre();

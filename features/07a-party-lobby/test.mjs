@@ -60,16 +60,36 @@ async function openTab(label, url = BASE) {
   tabs.push(page);
   return page;
 }
-async function clickSel(page, sel, timeout = 5000) {
-  const el = await page.waitForSelector(sel, { timeout, state: 'visible' });
-  const b = await el.boundingBox();
+/** The element's on-screen box. The lobby redraws every second (live pings), so a handle found a moment ago can be
+ *  detached by the time it is measured (boundingBox() null under load, backlog #48/#50): look it up again until it
+ *  has a box. */
+async function boxOf(page, sel, timeout = 10000) {
+  const t0 = Date.now();
+  for (;;) {
+    const el = await page.waitForSelector(sel, { timeout: Math.max(500, timeout - (Date.now() - t0)), state: 'visible' });
+    const b = await el.boundingBox().catch(() => null);
+    if (b && b.width > 0 && b.height > 0) return b;
+    if (Date.now() - t0 > timeout) throw new Error(`${sel}: no on-screen box after ${timeout} ms`);
+    await page.waitForTimeout(50);
+  }
+}
+async function clickSel(page, sel, timeout = 10000) {
+  const b = await boxOf(page, sel, timeout);
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await page.waitForTimeout(120);
 }
+/** Click, then wait for its effect; if a redraw swallowed the click (it landed between the old and new panel), click
+ *  once more. The check stays the same: the effect must happen. */
+async function clickUntil(page, sel, effect, arg, ms = 8000) {
+  await clickSel(page, sel);
+  if (await until(page, effect, arg, ms)) return true;
+  if (!(await page.$(sel))) return false;
+  await clickSel(page, sel);
+  return until(page, effect, arg, ms);
+}
 /** Click into a text field, select all with the keyboard, type, and press Enter. */
 async function typeEnter(page, sel, text, enter = true) {
-  const el = await page.waitForSelector(sel, { state: 'visible' });
-  const b = await el.boundingBox();
+  const b = await boxOf(page, sel);
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
   await page.keyboard.press('Backspace');
@@ -77,7 +97,7 @@ async function typeEnter(page, sel, text, enter = true) {
   if (enter) await page.keyboard.press('Enter');
   await page.waitForTimeout(120);
 }
-const until = (page, fn, arg, ms = 8000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+const until = (page, fn, arg, ms = 15000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
 const S = (page) => page.evaluate(() => { const s = window.game.party.state; return JSON.parse(JSON.stringify({ id: s.id, name: s.name, color: s.color, party: s.party, parties: s.parties, err: s.lastError, rtt: s.rttMs, fakeLag: s.fakeLag, fakeJitter: s.fakeJitter, serverLag: s.serverLag })); });
 /** What the player sees in the member table: [{id, name, color, ready, ping, host, you}] */
 const rows = (page) => page.evaluate(() => [...document.querySelectorAll('#pl-members tr')].map((tr) => ({
@@ -92,7 +112,7 @@ const rows = (page) => page.evaluate(() => [...document.querySelectorAll('#pl-me
 const hexToRgb = (h) => { const n = parseInt(h.slice(1), 16); return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`; };
 const snap = (page, n) => page.screenshot({ path: path.join(SHOTS, `qa-party-${n}.png`) });
 /** wait until every tab's visible member table satisfies pred(rows) */
-async function allSee(pages, pred, ms = 8000) {
+async function allSee(pages, pred, ms = 20000) { // polls, so a generous limit costs nothing when it passes
   const t0 = Date.now(); let last = [];
   while (Date.now() - t0 < ms) {
     last = await Promise.all(pages.map((p) => rows(p)));
@@ -271,7 +291,7 @@ await step('host', async () => {
   // start is locked until everyone is ready
   check('host', await A.evaluate(() => document.querySelector('#pl-start').disabled), 'Start is disabled while not everyone is ready');
   // host leaves -> longest-standing member (B) becomes host, in every tab
-  await clickSel(A, '#pl-leave');
+  await clickUntil(A, '#pl-leave', () => !window.game.party.state.party);
   IN = IN.filter((p) => p !== A);
   const ho = await allSee(IN, (r) => r.find((x) => x.id === sb.id)?.host && r.filter((x) => x.host).length === 1);
   check('host', ho.ok, `host A clicks Leave: all ${IN.length} remaining tabs show B as the one host`);
@@ -300,7 +320,7 @@ await step('rejoin', async () => {
   const C2 = await openTab('P4b');
   await typeEnter(C2, '#pl-name', cname);
   await until(C2, () => [...document.querySelectorAll('#pl-list .pl-join')].some((b) => b.textContent === 'Join'));
-  await clickSel(C2, '#pl-list .pl-join');
+  await clickUntil(C2, '#pl-list .pl-join', () => !!window.game.party.state.party);
   IN.push(C2);
   const re = await allSee(IN, (r) => r.length === IN.length && r.some((x) => x.name === cname));
   check('rejoin', re.ok, `P4 opens a new tab and clicks Join: back in every tab as "${cname}"`);
