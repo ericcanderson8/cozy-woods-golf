@@ -24,7 +24,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 const SHOTS = path.join(ROOT, 'playtest/shots');
-const port = process.argv[2] || 9002;
+// feature 12: wind is on by default; this test measures exact landings, so it plays on its own still-air server
+const { stillAirServer } = await import(pathToFileURL(path.join(ROOT, 'features/12-wind/still-air.mjs')).href);
+const port = await stillAirServer(process.argv[2] || 9002);
 const has = (f) => process.argv.includes(f);
 const WS = `ws://localhost:${port}/ws`;
 const BASE = `http://localhost:${port}/`;
