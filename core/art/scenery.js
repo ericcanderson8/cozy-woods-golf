@@ -15,6 +15,7 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>>
 // warm-coloured slot: a mix of round autumn trees and birches; 'tree_pine' is the spruce (v3, round 8).
 const TREE_VARIANTS = ['tree_round', 'tree_autumn', 'tree_birch', 'tree_spruce'];
 const TREE_KIND = { tree_round: () => 'tree_round', tree_autumn: (r) => (r() < 0.5 ? 'tree_autumn' : 'tree_birch'), tree_pine: () => 'tree_spruce' };
+const BUSH_VARIANTS = ['bush_round', 'bush_flower'];
 const PLAY = new Set(['fairway', 'green', 'sand', 'water', 'chasm', 'ice', 'mud']);
 
 function segDist(px, pz, ax, az, bx, bz) {
@@ -52,8 +53,9 @@ export async function buildScenery(hole, look, heightAt, surfaceAt, { shadows = 
   const dist = playDistance(t, look);
   const routes = surfaceAt ? walkingRoutes(hole, heightAt, surfaceAt) : null;
   const [tx, tz] = hole.tee, [cx, cz] = hole.cup;
-  const kinds = { bush_round: [], bush_flower: [], rock_boulder: [], rock_cluster: [], rock_slab: [] };
+  const kinds = { rock_boulder: [], rock_cluster: [], rock_slab: [] };
   for (const v of TREE_VARIANTS) for (let i = 0; i < 5; i++) kinds[`${v}_v${i}`] = [];
+  for (const v of BUSH_VARIANTS) for (let i = 0; i < 3; i++) kinds[`${v}_v${i}`] = [];
   const tint = {};                       // per-instance colour shift (instanceColor), trees only
   // per-tree variety (variant, size, squash, tilt, tint) comes from its own seeded stream so the positions drawn
   // from R stay exactly where they were; the same seed gives the same course on every load
@@ -91,6 +93,12 @@ export async function buildScenery(hole, look, heightAt, surfaceAt, { shadows = 
       (tint[kind] = tint[kind] || []).push(new THREE.Color(b * (1 + w), b * (1 + w * 0.3), b * (1 - w)));
       scale = Math.max(sxz, sy);
     } else {
+      if (kind.startsWith('bush')) {
+        // bushes (round 9, leaf cards on puffs): one of 3 variants, and a tint like the trees
+        kind = `${kind}_v${Math.floor(RV() * 3)}`;
+        const b = 0.92 + RV() * 0.16, w = (RV() - 0.5) * 0.08;
+        (tint[kind] = tint[kind] || []).push(new THREE.Color(b * (1 + w), b * (1 + w * 0.3), b * (1 - w)));
+      }
       q.setFromAxisAngle(up, yaw);
       m = m4.compose(new THREE.Vector3(x, y - sink * scale, z), q, new THREE.Vector3(scale, scale * sq, scale)).clone();
     }

@@ -49,7 +49,7 @@ TYPES = {
     # size; fork: fork height (fraction of the height); lean: max trunk lean at the fork (m)
     'round':  dict(trunk='bark', grad=('#336B58', '#4A9258', '#B2CC55'), h=(5.3, 6.4), cw=(0.85, 1.25), ch=(0.9, 1.15),
                    n=(3, 4, 4, 5), size=1.0, styles=('dome', 'spread', 'tall', 'lopsided', 'dome'), fork=(0.3, 0.42), lean=0.4),
-    'autumn': dict(trunk='bark', grad=('#A0583A', '#DA8234', '#F6D062'), h=(5.0, 6.2), cw=(0.85, 1.25), ch=(0.9, 1.15),
+    'autumn': dict(trunk='bark', grad=('#A0583A', '#DA8234', '#F6D062'), under='#B85E3C', under_k=0.8, crease_k=0.25, h=(5.0, 6.2), cw=(0.85, 1.25), ch=(0.9, 1.15),
                    n=(3, 4, 4, 5), size=0.95, styles=('spread', 'tall', 'dome', 'lopsided', 'spread'), fork=(0.3, 0.42), lean=0.4),
     'birch':  dict(trunk='birch', grad=('#3E7E52', '#6EAE55', '#CDE27C'), h=(6.0, 7.0), cw=(0.72, 0.98), ch=(1.0, 1.25),
                    n=(3, 4, 4), size=0.85, fork=(0.34, 0.46), lean=0.55, styles=('dome', 'tall', 'lopsided', 'tall', 'dome')),
@@ -85,7 +85,8 @@ def tree_params(kind, seed):
         clumps.append((ang, d, below, rxy, rxy * flat))
     low = max(b + rz * 1.12 for _, _, b, _, rz in clumps[1:])  # bottom of the lowest puff, below the top
     fork = min(rng.uniform(*T['fork']), (H - low - 0.35) / H)
-    return dict(seed=seed, style=style, height=H, crown_w=cw, trunk=T['trunk'], fork=max(0.22, fork), grad=T['grad'],
+    extra = {k: T[k] for k in ('under', 'under_k', 'crease_k') if k in T}
+    return dict(**extra, seed=seed, style=style, height=H, crown_w=cw, trunk=T['trunk'], fork=max(0.22, fork), grad=T['grad'],
                 clumps=clumps, lean=rng.uniform(0.05, T['lean']), curve=rng.uniform(-0.2, 0.2), uv_seed=seed)
 
 def grad3(stops, h):
@@ -245,13 +246,13 @@ def owner(p, cl):
     ds = sorted((clump_d(p, c, r), i) for i, (c, r) in enumerate(cl))
     return ds[0][1], ds[0][0], (ds[1][0] if len(ds) > 1 else 9.0)
 
-def clump_blob(cl, rng):
+def clump_blob(cl, rng, subdiv=3, cut=True):
     """One low-poly lumpy ellipsoid per clump (they intersect, leaving creases); faces buried inside another clump
     are dropped."""
     from mathutils import noise
     bm = bmesh.new()
     for i, (c, r) in enumerate(cl):
-        tmp = bmesh.new(); bmesh.ops.create_icosphere(tmp, subdivisions=3, radius=1.0)
+        tmp = bmesh.new(); bmesh.ops.create_icosphere(tmp, subdivisions=subdiv, radius=1.0)
         off = Vector((rng.uniform(0, 50), rng.uniform(0, 50), rng.uniform(0, 50)))
         for v in tmp.verts:
             n = v.co.normalized()
@@ -262,7 +263,7 @@ def clump_blob(cl, rng):
         bm.faces.ensure_lookup_table()
         for f in bm.faces[n0:]: f.material_index = i
     bm.faces.ensure_lookup_table()
-    dead = [f for f in bm.faces if any(j != f.material_index and clump_d(f.calc_center_median(), c, r) < 0.97 for j, (c, r) in enumerate(cl))]
+    dead = [] if not cut else [f for f in bm.faces if any(j != f.material_index and clump_d(f.calc_center_median(), c, r) < 0.97 for j, (c, r) in enumerate(cl))]
     bmesh.ops.delete(bm, geom=dead, context='FACES')
     me = bpy.data.meshes.new('blob'); bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new('blob', me); bpy.context.scene.collection.objects.link(ob)
@@ -303,9 +304,12 @@ def clump_shading(ob, P, cl, z0, z1, part):
             n = clump_n(v, *cl[i])
             c = grad3(P['grad'], (v.z - z0) / max(1e-3, z1 - z0))
             under = max(0.0, min(1.0, (0.25 - n.z) / 1.0))            # 0 on the upper half .. 1 straight down
-            c = mix(c, tuple(x * 0.32 for x in lin(P['grad'][0])), under ** 1.2 * 0.85)
+            # underside: toward a darker shade of the bottom colour, or (autumn, round 9) a warm reddish brown that
+            # stays light enough to read as autumn leaves in shadow, not burnt
+            uc = lin(P['under']) if 'under' in P else tuple(x * 0.32 for x in lin(P['grad'][0]))
+            c = mix(c, uc, under ** 1.2 * P.get('under_k', 0.85))
             crease = max(0.0, min(1.0, 1 - (d2 - 1.0) / 0.3))          # 1 where another clump is right there
-            k = (1 - 0.5 * crease) * (0.97 + 0.06 * rnd[vi].value if rnd else 0.85)
+            k = (1 - P.get('crease_k', 0.5) * crease) * (0.97 + 0.06 * rnd[vi].value if rnd else 0.85)
             cache[vi] = (tuple(x * k for x in c), tuple(n))
         c, n = cache[vi]
         vals[li * 4:li * 4 + 4] = (*c, 1); norms.append(n)
@@ -390,10 +394,10 @@ def scatter_group(blob, leaf, seed, spacing=0.21, density=110.0):
     Lk(real.outputs['Geometry'], out.inputs['Geometry'])
     return ng
 
-def leaves_on(blob, leaf, seed, normal_src):
+def leaves_on(blob, leaf, seed, normal_src, spacing=0.21, density=110.0):
     me = bpy.data.meshes.new('leaves'); ob = bpy.data.objects.new('leaves', me)
     bpy.context.scene.collection.objects.link(ob)
-    gn = ob.modifiers.new('scatter', 'NODES'); gn.node_group = scatter_group(blob, leaf, seed)
+    gn = ob.modifiers.new('scatter', 'NODES'); gn.node_group = scatter_group(blob, leaf, seed, spacing, density)
     dt = ob.modifiers.new('blob_normals', 'DATA_TRANSFER')
     dt.object = normal_src; dt.use_loop_data = True; dt.data_types_loops = {'CUSTOM_NORMAL'}
     dt.loop_mapping = 'POLYINTERP_NEAREST'          # "Nearest Face Interpolated"
@@ -550,6 +554,105 @@ def build(variant='round', seed=None, name=None):
         ob.data.materials.append(vcol_material())
     for a in [a.name for a in ob.data.attributes if a.name in ('groove', 'leaf_rand', 'sk', 'sr', 'st')]:
         ob.data.attributes.remove(ob.data.attributes[a])
+    return ob
+
+# ───────── bushes (round 9): the round tree's crown method, low and small ─────────
+BUSH_SEEDS = {'bush_round': (12, 23, 34), 'bush_flower': (14, 25, 36)}
+BUSH_GRAD = ('#3A7458', '#4A9258', '#A9C957')           # the round trees' greens, a touch deeper at the foot
+FLOWERS = ('#F08FB0', '#F6F1E6', '#E86F8E', '#F08FB0', '#F2C14E')
+
+def bush_layout(kind, seed):
+    r = random.Random(seed * 5 + 1)
+    out = []
+    if kind == 'bush_round':
+        n = r.choice((3, 4, 4))
+        R0 = r.uniform(0.55, 0.7)
+        out.append((Vector((0, 0, R0 * 0.62)), Vector((R0, R0 * r.uniform(0.9, 1.0), R0 * 0.82))))
+        a0 = r.uniform(0, 6.3)
+        for j in range(n - 1):
+            a = a0 + j * 2 * math.pi / (n - 1) + r.uniform(-0.4, 0.4)
+            rr = r.uniform(0.38, 0.52); d = R0 * r.uniform(0.75, 1.0)
+            out.append((Vector((math.cos(a) * d, math.sin(a) * d, rr * 0.55)), Vector((rr, rr, rr * 0.8))))
+    else:
+        R0 = r.uniform(0.48, 0.6)
+        out.append((Vector((0, 0, R0 * 0.6)), Vector((R0 * 1.15, R0, R0 * 0.78))))
+        a0 = r.uniform(0, 6.3)
+        for j in range(r.choice((1, 2, 2))):
+            a = a0 + j * 2.4 + r.uniform(-0.3, 0.3); rr = r.uniform(0.34, 0.45); d = R0 * r.uniform(0.85, 1.05)
+            out.append((Vector((math.cos(a) * d, math.sin(a) * d, rr * 0.55)), Vector((rr, rr, rr * 0.78))))
+    return out
+
+def flowers_on(cl, rng, count):
+    """Small five-petal flowers (flat stars, 10 tris) facing out of the upper half of the puffs."""
+    bm = bmesh.new(); recs = []
+    for k in range(count):
+        c, rad = rng.choice(cl)
+        for _ in range(20):
+            d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), abs(rng.gauss(0, 1)) + 0.3)).normalized()
+            if d.z > 0.25: break
+        p = c + Vector((d.x * rad.x, d.y * rad.y, d.z * rad.z)) * 1.02
+        n = clump_n(p, c, rad)
+        if any(clump_d(p, c2, r2) < 0.95 for c2, r2 in cl if (c2 - c).length > 1e-6): continue
+        t = n.orthogonal().normalized(); b = n.cross(t)
+        size = rng.uniform(0.09, 0.13); col = lin(rng.choice(FLOWERS)); rot = rng.uniform(0, 6.3)
+        ctr = bm.verts.new(p + n * 0.01); ring = []
+        for q in range(10):
+            a = rot + q * math.pi / 5; rr = size if q % 2 == 0 else size * 0.45
+            ring.append(bm.verts.new(p + (t * math.cos(a) + b * math.sin(a)) * rr))
+        for q in range(10):
+            f = bm.faces.new((ctr, ring[q], ring[(q + 1) % 10]))
+            if f.normal.dot(n) < 0: f.normal_flip()
+            recs.append((f, col, n))
+    me = bpy.data.meshes.new('flowers'); bm.normal_update()
+    cols = {}
+    bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new('flowers', me); bpy.context.scene.collection.objects.link(ob)
+    attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); vals = []; norms = []
+    centre = lin('#F5D35A')
+    for pi_, poly in enumerate(me.polygons):
+        col, n = recs[pi_][1], recs[pi_][2]
+        for li in poly.loop_indices:
+            vi = me.loops[li].vertex_index
+            is_c = all(me.vertices[vi].co != me.vertices[me.loops[l2].vertex_index].co for l2 in poly.loop_indices if l2 != li) and li == poly.loop_indices[0]
+            vals += [*(centre if is_c else col), 1]; norms.append(tuple((n + Vector((0, 0, 0.6))).normalized()))
+    attr.data.foreach_set('color', vals); me.color_attributes.active_color = attr
+    return ob, norms
+
+def build_bush(kind='bush_round', i=0):
+    seed = BUSH_SEEDS[kind][i]; rng = random.Random(seed)
+    P = dict(grad=BUSH_GRAD, height=1.2)
+    cl = [(c * 1.35, r * 1.35) for c, r in bush_layout(kind, seed)]   # about the old kit bushes' size
+    bl = clump_blob(cl, rng, subdiv=2, cut=False)   # coarse puffs leave holes when cut: keep them whole (inside faces are hidden)
+    lf = leaf_mesh(L=0.44, W=0.32)
+    lv = leaves_on(bl, lf, seed, bl, spacing=0.2, density=130.0)
+    nleaf = trim_leaves(lv, cl, max_out=0.12)
+    # drop leaves (and blob) that would sit under the ground
+    bm = bmesh.new(); bm.from_mesh(bl.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z < -0.02], context='FACES'); bm.to_mesh(bl.data); bm.free()
+    bm = bmesh.new(); bm.from_mesh(lv.data); bm.verts.ensure_lookup_table()   # whole leaves (8 verts each) only
+    dead = []
+    for g in range(len(bm.verts) // 8):
+        vs = bm.verts[g * 8:g * 8 + 8]
+        if sum(v.co.z for v in vs) / 8 < 0.04: dead += vs
+    bmesh.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(lv.data); bm.free()
+    zs = [v.co.z for v in bl.data.vertices]; z0, z1 = 0.0, max(zs)
+    norms = clump_shading(bl, P, cl, z0, z1, 'blob') + clump_shading(lv, P, cl, z0, z1, 'leaves')
+    parts = [bl, lv]
+    if kind == 'bush_flower':
+        fl, fn = flowers_on(cl, rng, rng.randint(16, 22)); parts.append(fl); norms += fn
+    bpy.data.objects.remove(lf, do_unlink=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in parts: o.select_set(True)
+    bpy.context.view_layer.objects.active = bl
+    bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    ob.name = f'{kind}_v{i}'; ob.data.name = ob.name
+    for p in ob.data.polygons: p.use_smooth = True
+    ob.data.normals_split_custom_set(norms)
+    ob.data.materials.clear(); ob.data.materials.append(vcol_material())
+    for a in [a.name for a in ob.data.attributes if a.name in ('leaf_rand',)]:
+        ob.data.attributes.remove(ob.data.attributes[a])
+    print('BUSH', kind, i, seed, 'leaves', nleaf, 'tris', tris(ob))
     return ob
 
 # ───────── spruce: many feathery sprays round a tapered trunk ─────────
@@ -1090,6 +1193,23 @@ if __name__ == '__main__':
             print('TREE', v, json.dumps(stats[v]))
             bpy.data.objects.remove(ob, do_unlink=True)
         json.dump(stats, open(os.path.join(TREES, 'stats_v2.json'), 'w'), indent=1)
+    if 'bushes' in argv:
+        st = {}
+        for kind in ('bush_round', 'bush_flower'):
+            for i in range(3):
+                ob = build_bush(kind, i)
+                p = os.path.join(EXPORTS, f'{kind}_v{i}.glb'); export(ob, p)
+                st[f'{kind}_v{i}'] = dict(seed=BUSH_SEEDS[kind][i], tris=tris(ob), size_m=bbox(ob))
+                bpy.data.objects.remove(ob, do_unlink=True)
+        json.dump(st, open(os.path.join(TREES, 'stats_bushes.json'), 'w'), indent=1)
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        ground_and_light(samples)
+        for k, kind in enumerate(('bush_round', 'bush_flower')):
+            for i in range(3):
+                o = build_bush(kind, i); o.location = ((k * 3 + i - 2.5) * 2.4, 0, 0); o.rotation_euler = (0, 0, 0.6)
+        old = C.bush_round(); old.location = (-9.5, 2.5, 0)
+        old2 = C.bush_flower(); old2.location = (9.5, 2.5, 0)
+        render(os.path.join(RENDERS, 'lineup-bushes.png'), (0.0, -13.0, 2.2), (0.0, 0.0, 0.4), 24, samples, res=(2000, 640))
     if 'lineup' in argv:
         # one row per type: the 5 variants side by side (labels: seed + tris, in the viewer page)
         for k in ('round', 'autumn', 'birch'):

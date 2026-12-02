@@ -22,25 +22,39 @@ from tree_v2 import lin, mix, C
 
 GRAD = ('#336B58', '#4A9258', '#B2CC55')          # the round trees' greens
 DARK, MID, LIME = (lin(h) for h in GRAD)
-LEAF = lin('#6FB85E')                               # between mid and lime: the lit top of a clump, kept green (lime x shade = olive)
+LEAF = lin('#7DB15A')                               # between mid and lime: the lit top of a clump, kept green (lime x shade = olive)
 CORE = lin('#1E4236')
 SEEDS = (411, 422, 433, 444, 455)
 U_W = 0.8                                          # cards use u 0..U_W; u > 0.9 is plain white (trunk, core, top);
 WHITE_UV = (0.93, 0.5)                             # the gap keeps the white out of the card edges in the mipmaps
 
+STYLES = {
+    # flare: extra length on the bottom third; pitch: how steeply the clumps start down; shape: length falloff up
+    # the crown; walk: how much each tier drifts from the one below (droop, width, spin, length)
+    'classic':  dict(flare=0.45, pitch=(30, 36), shape=(1.1, 1.3), base=(0.25, 0.3), walk=1.0),
+    'wide':     dict(flare=0.6, pitch=(27, 32), shape=(1.0, 1.15), base=(0.2, 0.25), walk=1.0, L=1.12),
+    'slender':  dict(flare=0.3, pitch=(36, 42), shape=(1.3, 1.6), base=(0.3, 0.35), walk=0.8, L=0.85),
+    'droopy':   dict(flare=0.55, pitch=(33, 38), shape=(1.1, 1.3), base=(0.22, 0.27), walk=1.3, bend=1.08),
+    'shaggy':   dict(flare=0.6, pitch=(28, 34), shape=(1.0, 1.25), base=(0.24, 0.3), walk=1.7),
+}
+STYLE_OF = {411: 'classic', 422: 'wide', 433: 'slender', 444: 'droopy', 455: 'shaggy'}
+
 def params(seed):
-    """Seeded shape: height, crown start, tier count, bottom flare, how fast the clumps shorten up the crown,
-    droop (pitch/bend), the tip flick, spin, and a slight lean."""
+    """Seeded shape: a style (classic / wide / slender / droopy / shaggy) plus height, crown start, tier count,
+    bottom flare, how fast the clumps shorten up the crown, droop (pitch/bend), the tip flick, spin and lean."""
     r = random.Random(seed * 13 + 5)
-    H = r.uniform(6.6, 9.0)
-    return dict(seed=seed, height=H, trunk='spruce',
-                base=r.uniform(0.22, 0.34),          # crown bottom (the lowest clump tips), fraction of H
-                tiers=r.choice((11, 12, 13, 14, 15)),
-                L0=r.uniform(1.5, 2.1) * H / 7.5,    # bottom clump length (flare)
+    st = STYLES[STYLE_OF.get(seed, ('classic', 'wide', 'slender', 'droopy', 'shaggy')[seed % 5])]
+    H = r.uniform(6.8, 8.8)
+    return dict(seed=seed, style=STYLE_OF.get(seed, 'classic'), height=H, trunk='spruce',
+                base=r.uniform(*st['base']),        # crown bottom (the lowest clump tips), fraction of H
+                tiers=r.choice((11, 12, 13, 14)),
+                L0=r.uniform(1.6, 1.9) * H / 7.5 * st.get('L', 1.0),   # bottom clump length
+                flare=st['flare'],
                 Ltop=r.uniform(0.45, 0.6),
-                shape=r.uniform(0.95, 1.6),          # length falloff up the crown (higher = slimmer top)
-                pitch=r.uniform(30, 42), bend=r.uniform(42, 62), flick=r.uniform(34, 50),
-                spin=r.uniform(0, 6.3), lean=r.uniform(0.0, 0.4), lean_a=r.uniform(0, 6.3))
+                shape=r.uniform(*st['shape']),
+                pitch=r.uniform(*st['pitch']), bend=r.uniform(42, 58) * st.get('bend', 1.0), flick=r.uniform(34, 50),
+                walk=st['walk'],
+                spin=r.uniform(0, 6.3), lean=r.uniform(0.0, 0.35), lean_a=r.uniform(0, 6.3))
 
 # ───────── the painted strand texture ─────────
 def needle_image(seed=3, w=256, h=512):
@@ -195,23 +209,33 @@ def build(i=0, seed=None):
     nt = P['tiers']; zb = H * P['base']
     L0, Lt = P['L0'], P['Ltop']
     # attach heights: the bottom tier hangs down to zb; the top tier sits under the point
-    drop0 = card_drop(L0, P['pitch'] + 0, P['bend'] * 0.8, P['flick'] * 1.25)
+    drop0 = card_drop(L0 * (1 + P['flare']), P['pitch'] * 0.85, P['bend'] * 0.8, P['flick'] * 1.25)
     za, zt = zb + drop0, H - 0.75
     yaw0 = P['spin']; core_prof = []
     cards = 0
+    # each tier is the one below with a small random step (a random walk): droop, width, length, spin and clump
+    # count drift tier to tier, so neighbours differ visibly but smoothly
+    wk = P['walk']; d_k, w_k, l_k, n_f = 1.0, 1.0, 1.0, 0.0
+    cone = lambda hh: (1 - hh) ** P['shape'] * (1 + P['flare'] * max(0.0, 1 - hh / 0.4) ** 1.5)
     for ti in range(nt):
         h = ti / (nt - 1)
         z = za + (zt - za) * h ** 0.95
-        L = Lt + (L0 - Lt) * (1 - h) ** P['shape']
-        n = max(3, round(5 - 2 * h ** 0.8))
-        yaw0 += math.pi / n + rng.uniform(-0.3, 0.3)
+        d_k = min(1.2, max(0.82, d_k + rng.gauss(0, 0.09 * wk)))
+        w_k = min(1.3, max(0.75, w_k + rng.gauss(0, 0.08 * wk)))
+        l_k = min(1.2, max(0.85, l_k + rng.gauss(0, 0.06 * wk)))
+        n_f = min(1.0, max(-1.0, n_f + rng.gauss(0, 0.5 * wk)))
+        L = (Lt + (L0 - Lt) * cone(h) / cone(0) * (1 + P['flare'])) * l_k
+        n = max(3, round(5 - 2 * h ** 0.8 + n_f))
+        yaw0 += math.pi / n + rng.uniform(-0.45, 0.45) * wk
+        low = max(0.0, 1 - h / 0.35)                     # bottom third: flatter so it flares out
         core_prof.append((z - 0.15, 0.1 + 0.13 * L))
         tier_light = 0.95 + 0.2 * h                      # lower tiers a touch darker, upper ones brighter
         for j in range(n):
             yaw = yaw0 + 2 * math.pi * j / n + rng.uniform(-0.22, 0.22)
             Lj = L * rng.uniform(0.88, 1.1)
-            pitch = P['pitch'] * rng.uniform(0.85, 1.15) + 6 * h
-            bend = P['bend'] * rng.uniform(0.85, 1.15) * (0.8 + 0.3 * h)
+            pitch = (P['pitch'] * (1 - 0.15 * low) * rng.uniform(0.9, 1.1) + 6 * h) * d_k
+            bend = P['bend'] * rng.uniform(0.85, 1.15) * (0.8 + 0.3 * h) * d_k
+            pitch, bend = min(pitch, 42.0), min(bend, 56.0)     # no clump hangs straight down
             flick = P['flick'] * rng.uniform(0.8, 1.2) * (1.25 if ti == 0 else 1.0 if ti < 3 else 0.8)
             roll = math.radians(rng.uniform(-10, 10))
             base = Matrix.Translation((math.cos(yaw) * 0.06, math.sin(yaw) * 0.06, z + rng.uniform(-0.07, 0.07))) @ Matrix.Rotation(yaw, 4, 'Z')
@@ -220,7 +244,7 @@ def build(i=0, seed=None):
                 c = mix(MID, DARK, min(1.0, 0.15 + 0.8 * t))
                 c = tuple(x * (1 - 0.4 * t ** 1.3) for x in c)
                 return tuple(x * k * (0.94 if side else 1.0) for x in c)
-            card(bm, uvl, cl, base @ Matrix.Rotation(roll, 4, 'X'), Lj, 0.62, pitch, bend, flick, 0.32, c_main)
+            card(bm, uvl, cl, base @ Matrix.Rotation(roll, 4, 'X'), Lj, 0.62 * w_k, pitch, bend, flick, 0.32, c_main)
             # shorter, lighter card on top (the lime top of the tier)
             def c_top(t, side, k=tier_light):
                 c = mix(LIME, LEAF, min(1.0, 0.1 + 1.3 * t))
@@ -234,7 +258,7 @@ def build(i=0, seed=None):
                 th = math.radians(-pitch - bend * tt + flick * tt ** 3); q += Vector((math.cos(th), 0, math.sin(th))) * ds
             p_top = pitch + bend * t0 - flick * t0 ** 3
             top = base @ Matrix.Rotation(roll, 4, 'X') @ Matrix.Translation(q + Vector((0, 0, 0.08))) @ Matrix.Rotation(dy, 4, 'Z')
-            card(bm, uvl, cl, top, Lj * rng.uniform(0.72, 0.82), 0.6, p_top * 0.9, bend * 0.6, flick * 0.9, 0.36, c_top, S=3)
+            card(bm, uvl, cl, top, Lj * rng.uniform(0.72, 0.82), 0.6 * w_k, p_top * 0.9, bend * 0.6, flick * 0.9, 0.36, c_top, S=3)
             cards += 2
     # angular core: a 6-sided dark cone through the crown
     prof = [(za - 0.6, 0.05)] + core_prof + [(H - 0.55, 0.05)]

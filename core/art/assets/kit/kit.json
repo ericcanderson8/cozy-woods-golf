@@ -233,7 +233,7 @@
  {
   "id": "K-autumn-v0",
   "file": "tree_autumn_v0.glb",
-  "label": "Broadleaf tree, autumn (gold/rust), variant 0 (seed 203, round 7)",
+  "label": "Broadleaf tree, autumn (gold/rust), variant 0 (seed 203, round 9: warm reddish-brown undersides)",
   "tris": 2671,
   "size_m": [
    3.91,
@@ -244,7 +244,7 @@
  {
   "id": "K-autumn-v1",
   "file": "tree_autumn_v1.glb",
-  "label": "Broadleaf tree, autumn (gold/rust), variant 1 (seed 214, round 7)",
+  "label": "Broadleaf tree, autumn (gold/rust), variant 1 (seed 214, round 9: warm reddish-brown undersides)",
   "tris": 2150,
   "size_m": [
    4.76,
@@ -255,7 +255,7 @@
  {
   "id": "K-autumn-v2",
   "file": "tree_autumn_v2.glb",
-  "label": "Broadleaf tree, autumn (gold/rust), variant 2 (seed 226, round 7)",
+  "label": "Broadleaf tree, autumn (gold/rust), variant 2 (seed 226, round 9: warm reddish-brown undersides)",
   "tris": 2694,
   "size_m": [
    3.98,
@@ -266,7 +266,7 @@
  {
   "id": "K-autumn-v3",
   "file": "tree_autumn_v3.glb",
-  "label": "Broadleaf tree, autumn (gold/rust), variant 3 (seed 237, round 7)",
+  "label": "Broadleaf tree, autumn (gold/rust), variant 3 (seed 237, round 9: warm reddish-brown undersides)",
   "tris": 2620,
   "size_m": [
    3.81,
@@ -277,7 +277,7 @@
  {
   "id": "K-autumn-v4",
   "file": "tree_autumn_v4.glb",
-  "label": "Broadleaf tree, autumn (gold/rust), variant 4 (seed 249, round 7)",
+  "label": "Broadleaf tree, autumn (gold/rust), variant 4 (seed 249, round 9: warm reddish-brown undersides)",
   "tris": 2506,
   "size_m": [
    4.62,
@@ -343,56 +343,122 @@
  {
   "id": "K-spruce-v0",
   "file": "tree_spruce_v0.glb",
-  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 0 (seed 411, round 8)",
-  "tris": 1979,
+  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 0 (seed 411, round 9: flared cone, tier-to-tier variation)",
+  "tris": 1343,
   "size_m": [
-   4.3,
-   4.4,
-   7.71
+   4.9,
+   4.7,
+   7.74
   ]
  },
  {
   "id": "K-spruce-v1",
   "file": "tree_spruce_v1.glb",
-  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 1 (seed 422, round 8)",
-  "tris": 1759,
+  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 1 (seed 422, round 9: flared cone, tier-to-tier variation)",
+  "tris": 1787,
   "size_m": [
-   4.23,
-   3.84,
-   8.15
+   6.15,
+   6.22,
+   8.1
   ]
  },
  {
   "id": "K-spruce-v2",
   "file": "tree_spruce_v2.glb",
-  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 2 (seed 433, round 8)",
-  "tris": 1883,
+  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 2 (seed 433, round 9: flared cone, tier-to-tier variation)",
+  "tris": 1939,
   "size_m": [
-   3.32,
-   3.3,
-   7.08
+   3.6,
+   3.31,
+   7.21
   ]
  },
  {
   "id": "K-spruce-v3",
   "file": "tree_spruce_v3.glb",
-  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 3 (seed 444, round 8)",
-  "tris": 1607,
+  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 3 (seed 444, round 9: flared cone, tier-to-tier variation)",
+  "tris": 1663,
   "size_m": [
-   3.84,
-   3.64,
-   7.61
+   4.44,
+   4.61,
+   7.65
   ]
  },
  {
   "id": "K-spruce-v4",
   "file": "tree_spruce_v4.glb",
-  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 4 (seed 455, round 8)",
-  "tris": 1607,
+  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 4 (seed 455, round 9: flared cone, tier-to-tier variation)",
+  "tris": 1495,
   "size_m": [
-   3.1,
-   2.99,
-   7.01
+   6.22,
+   6.02,
+   7.15
+  ]
+ },
+ {
+  "id": "K-bush_round-v0",
+  "file": "bush_round_v0.glb",
+  "label": "Bush, leaf cards on puffs, variant 0 (seed 12, round 9)",
+  "tris": 475,
+  "size_m": [
+   2.2,
+   2.36,
+   1.32
+  ]
+ },
+ {
+  "id": "K-bush_round-v1",
+  "file": "bush_round_v1.glb",
+  "label": "Bush, leaf cards on puffs, variant 1 (seed 23, round 9)",
+  "tris": 615,
+  "size_m": [
+   2.49,
+   2.58,
+   1.44
+  ]
+ },
+ {
+  "id": "K-bush_round-v2",
+  "file": "bush_round_v2.glb",
+  "label": "Bush, leaf cards on puffs, variant 2 (seed 34, round 9)",
+  "tris": 606,
+  "size_m": [
+   2.66,
+   2.58,
+   1.41
+  ]
+ },
+ {
+  "id": "K-bush_flower-v0",
+  "file": "bush_flower_v0.glb",
+  "label": "Flower bush, leaf cards on puffs + flowers, variant 0 (seed 14, round 9)",
+  "tris": 474,
+  "size_m": [
+   1.88,
+   1.59,
+   1.15
+  ]
+ },
+ {
+  "id": "K-bush_flower-v1",
+  "file": "bush_flower_v1.glb",
+  "label": "Flower bush, leaf cards on puffs + flowers, variant 1 (seed 25, round 9)",
+  "tris": 539,
+  "size_m": [
+   2.53,
+   1.61,
+   1.18
+  ]
+ },
+ {
+  "id": "K-bush_flower-v2",
+  "file": "bush_flower_v2.glb",
+  "label": "Flower bush, leaf cards on puffs + flowers, variant 2 (seed 36, round 9)",
+  "tris": 642,
+  "size_m": [
+   2.3,
+   2.02,
+   1.15
   ]
  }
 ]

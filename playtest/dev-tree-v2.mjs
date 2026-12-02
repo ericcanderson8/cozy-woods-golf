@@ -29,7 +29,7 @@ const res = await page.evaluate(async () => {
   renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, camera);
   const info = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; renderer.info.autoReset = true;
   const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-  const trees = {}; scene.traverse((o) => { if (o.isInstancedMesh && /tree/.test(o.parent?.name || '')) trees[o.parent.name] = o.count; });
+  const trees = {}; scene.traverse((o) => { if (o.isInstancedMesh && /tree|bush/.test(o.parent?.name || '')) trees[o.parent.name] = o.count; });
   return { gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '?', fps: fpsS.map((f) => Math.round(f)), msPerFrame: +ms.toFixed(2), ...info, trees };
 });
 console.log(JSON.stringify({ tag, ...res, errors: errs.slice(0, 5) }));

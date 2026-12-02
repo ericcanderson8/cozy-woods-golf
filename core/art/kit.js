@@ -89,7 +89,7 @@ export function kitParts(name) {
   #endif
   float wPh = dot(wOrg.xz, vec2(0.37, 0.61));
   wPh += 6.2832 * fract(sin(dot(wOrg.xz, vec2(12.9898, 78.233))) * 43758.5453);   // + a per-tree offset (fixed by its seeded spot)
-  float wH = clamp(transformed.y / uWH, 0.0, 1.2); float wK = wH * wH;
+  float wH = clamp(transformed.y / uWH, 0.0, 1.2); float wK = wH * wH * clamp(uWH / 5.0, 0.3, 1.0);   // low bushes sway less
   float wGust = 0.55 + 0.45 * sin(uWTime * 0.9 + wPh * 0.5);
   float wSw = (0.5 + 0.5 * sin(uWTime * 1.4 + wPh)) * wGust + 0.25 * sin(uWTime * 2.3 + wPh * 1.7);
   vec3 wSide = vec3(-wLoc.z, 0.0, wLoc.x);
