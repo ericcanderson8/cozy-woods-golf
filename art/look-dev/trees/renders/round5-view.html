@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trees round 5 – look-dev</title>
+<style>
+  body { margin: 0; background: #1f2420; color: #efe7d8; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #b9b2a3; margin: 0 0 32px; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p, li { color: #d6cfc0; max-width: 80ch; }
+  p { margin: 0 0 12px; }
+  ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  figure { margin: 0; }
+  figcaption { font-size: 14px; color: #b9b2a3; margin-top: 6px; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td, th { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid #3a413b; }
+  th { color: #b9b2a3; font-weight: 500; }
+  a { color: #9fd0a0; }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; }
+  dialog img { max-height: 94vh; width: auto; max-width: 96vw; cursor: zoom-out; }
+  dialog::backdrop { background: rgba(0,0,0,.85); }
+  @media (max-width: 800px) { .pair, .three { grid-template-columns: 1fr; } }
+</style></head>
+<body><main>
+  <h1>Trees, round 5</h1>
+  <p class="sub">Branch poc/tree-v2. Click any picture to enlarge. Live: <a href="http://localhost:8750/?island=golfer&hole=2">hole 2 (toon, default)</a> and <a href="http://localhost:8750/?island=golfer&hole=2&toon=0">hole 2 with &amp;toon=0 (soft)</a>. Earlier: <a href="round3-view.html">round 4</a>, <a href="v2-view.html">leafy tree</a>, <a href="spruce-view.html">spruce</a>.</p>
+
+  <h2>First: why the crowns looked like confetti</h2>
+  <p>I checked what actually reaches the GPU in the game. The custom normals arrive intact: the material is smooth (not flat-shaded), nothing recomputes or merges the normals, and leaf normals point out from the crown. The cause was <b>shadows</b>. Every leaf card received the sun's shadow map, so each card threw a small dark shadow onto the cards under it. Below, the same tree with shadows on, with shadows off, and with colours off (white) to show only the lighting and shadows.</p>
+  <div class="three">
+    <figure><img src="r5-debug-shadows-on.png" alt="Round 4 tree with shadows"><figcaption>Round 4 as shipped: speckled</figcaption></figure>
+    <figure><img src="r5-debug-shadows-off.png" alt="Round 4 tree without receiving shadows"><figcaption>Same, the tree not receiving shadows: smooth</figcaption></figure>
+    <figure><img src="r5-debug-white.png" alt="Round 4 tree colours off"><figcaption>Colours off: the speckle is shadow</figcaption></figure>
+  </div>
+  <p style="margin-top:12px">Fix: the new trees still cast shadows on the ground but no longer receive them. Their shading is built into the model instead: the dark undersides of the puffs and the shadow under each spruce tier.</p>
+
+  <h2>What changed (the nine points)</h2>
+  <ol>
+    <li><b>Leaf lighting from the clump.</b> Every leaf and the blob under it now take the normal of the puff they sit on (100%, no blending). Each puff lights like a cloud, with a bright side and a shadow side, and single leaves only show at the outline.</li>
+    <li><b>3–5 puffs.</b> The round tree has 4 puffs (the second seed has 5) and the autumn tree has 4. Puffs overlap, and the creases between them are darkened for depth.</li>
+    <li><b>Tidier edges.</b> Leaves lie flatter and vary less in size, and stray leaves sticking out more than about 25 cm from their puff are removed. Leaves buried inside another puff are removed too.</li>
+    <li><b>Dark undersides.</b> Each puff's lower half darkens to a deep blue-green (deep rust on the autumn tree), on top of the light-to-dark gradient.</li>
+    <li><b>Autumn and birch branches.</b> The trunk forks lower (37% of the height), and the limbs run into the lower puffs, so the fork shows below the crown. The round tree does the same.</li>
+    <li><b>Spruce tiers.</b> 5 tiers (4 on the second seed), with sizes and gaps that vary. Each rim has 5–7 lobes that droop lower at their tips, so tiers are no longer perfect circles.</li>
+    <li><b>Light top, dark under.</b> The band of each tier that the sun reaches is lighter and warmer. The part just under the tier above is in its baked shadow, and an underside skin faces down under each tier.</li>
+    <li><b>Chunky fringe.</b> The thin zigzag teeth and the frayed needle cards are gone. Each tier now has 7–11 big cards with a notched end that hang down past the rim, a little steeper than the tier.</li>
+    <li><b>No facets.</b> 22 sides (44 at the rim) with smooth normals.</li>
+  </ol>
+  <p><b>Toon material.</b> The foliage uses MeshToonMaterial with a 4-step light ramp; trunks use the same material. Toggle it with <code>&amp;toon=1</code> or <code>&amp;toon=0</code>. Toon is the default: it gives each puff and tier a clear lit side and shadow side, while the soft version looks muddier. The wind sway works with both.</p>
+
+  <h2>Round tree canopy, sun side: bright and shadow sides</h2>
+  <div class="three">
+    <figure><img src="r5-canopy-tree_round-r4.png" alt="Round tree canopy, round 4"><figcaption>Round 4</figcaption></figure>
+    <figure><img src="r5-canopy-tree_round-toon.png" alt="Round tree canopy, round 5 toon"><figcaption>Round 5, toon (default)</figcaption></figure>
+    <figure><img src="r5-canopy-tree_round-soft.png" alt="Round tree canopy, round 5 soft"><figcaption>Round 5, soft (&amp;toon=0)</figcaption></figure>
+  </div>
+
+  <h2>Spruce, same framing</h2>
+  <div class="three">
+    <figure><img src="r5-canopy-tree_pine-r4.png" alt="Spruce, round 4"><figcaption>Round 4</figcaption></figure>
+    <figure><img src="r5-canopy-tree_pine-toon.png" alt="Spruce, round 5 toon"><figcaption>Round 5, toon (default)</figcaption></figure>
+    <figure><img src="r5-canopy-tree_pine-soft.png" alt="Spruce, round 5 soft"><figcaption>Round 5, soft (&amp;toon=0)</figcaption></figure>
+  </div>
+
+  <h2>In the game: near the round trees</h2>
+  <div class="three">
+    <figure><img src="r5-ingame-near-tree_round-r4.png" alt="Near the round trees, round 4"><figcaption>Round 4</figcaption></figure>
+    <figure><img src="r5-ingame-near-tree_round-toon.png" alt="Near the round trees, round 5 toon"><figcaption>Round 5, toon (default)</figcaption></figure>
+    <figure><img src="r5-ingame-near-tree_round-soft.png" alt="Near the round trees, round 5 soft"><figcaption>Round 5, soft (&amp;toon=0)</figcaption></figure>
+  </div>
+
+  <h2>In the game: near the spruces</h2>
+  <div class="three">
+    <figure><img src="r5-ingame-near-tree_pine-r4.png" alt="Near the spruces, round 4"><figcaption>Round 4</figcaption></figure>
+    <figure><img src="r5-ingame-near-tree_pine-toon.png" alt="Near the spruces, round 5 toon"><figcaption>Round 5, toon (default)</figcaption></figure>
+    <figure><img src="r5-ingame-near-tree_pine-soft.png" alt="Near the spruces, round 5 soft"><figcaption>Round 5, soft (&amp;toon=0)</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="r5-ingame-low-pine-r4.png" alt="Spruce Round 4, golfer height"><figcaption>Round 4, golfer height</figcaption></figure>
+    <figure><img src="r5-ingame-low-pine-toon.png" alt="Spruce Round 5, golfer height"><figcaption>Round 5, golfer height</figcaption></figure>
+  </div>
+
+  <h2>In the game: from the tee</h2>
+  <div class="three">
+    <figure><img src="r5-ingame-tee-r4.png" alt="Tee view, round 4"><figcaption>Round 4</figcaption></figure>
+    <figure><img src="r5-ingame-tee-toon.png" alt="Tee view, round 5 toon"><figcaption>Round 5, toon (default)</figcaption></figure>
+    <figure><img src="r5-ingame-tee-soft.png" alt="Tee view, round 5 soft"><figcaption>Round 5, soft (&amp;toon=0)</figcaption></figure>
+  </div>
+
+  <h2>Wind sway, toon material (three frames about half a second apart)</h2>
+  <div class="three">
+    <figure><img src="r5-sway-0.png" alt="Sway frame 1"></figure>
+    <figure><img src="r5-sway-1.png" alt="Sway frame 2"></figure>
+    <figure><img src="r5-sway-2.png" alt="Sway frame 3"></figure>
+  </div>
+
+  <h2>Blender renders, round 4 vs round 5</h2>
+  <div class="pair">
+    <figure><img src="v2-compare-round-prev3.png" alt="Round tree Round 4 (original kit tree on the left)"><figcaption>Round 4 (original kit tree on the left)</figcaption></figure>
+    <figure><img src="r5-v2-compare-round.png" alt="Round tree Round 5"><figcaption>Round 5</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="v2-closeup-prev3.png" alt="Round and autumn Round 4"><figcaption>Round 4</figcaption></figure>
+    <figure><img src="r5-v2-closeup.png" alt="Round and autumn Round 5"><figcaption>Round 5</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="spruce-compare-prev3.png" alt="Spruce Round 4 (original pine on the left)"><figcaption>Round 4 (original pine on the left)</figcaption></figure>
+    <figure><img src="r5-spruce-compare.png" alt="Spruce Round 5"><figcaption>Round 5</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="spruce-side-golfer-prev3.png" alt="Spruce side Round 4, golfer height"><figcaption>Round 4, golfer height</figcaption></figure>
+    <figure><img src="r5-spruce-side-golfer.png" alt="Spruce side Round 5, golfer height"><figcaption>Round 5, golfer height</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="bark-closeup-prev3.png" alt="Trunks Round 4 trunks"><figcaption>Round 4 trunks</figcaption></figure>
+    <figure><img src="r5-bark-closeup.png" alt="Trunks Round 5 trunks (birch forks lower)"><figcaption>Round 5 trunks (birch forks lower)</figcaption></figure>
+  </div>
+
+  <h2>Cost</h2>
+  <table>
+    <tr><th>Tree</th><th>Original kit</th><th>Round 4</th><th>Round 5</th></tr>
+    <tr><td>Round</td><td>352</td><td>3,542</td><td>2,962 triangles</td></tr>
+    <tr><td>Autumn</td><td>428</td><td>3,197</td><td>2,147 triangles</td></tr>
+    <tr><td>Spruce</td><td>88</td><td>2,770</td><td>2,848 triangles</td></tr>
+  </table>
+  <p style="margin-top:12px">Hole 2 draws about 530,000 triangles per frame (597,000 in round 4). It holds 60 fps with both materials on this Mac; frames take about 3.2 to 4.4 ms (noisy, other work is running).</p>
+</main>
+<dialog id="d"><img id="di" alt=""></dialog>
+<script>
+  const d = document.getElementById('d'), di = document.getElementById('di');
+  document.querySelectorAll('main img').forEach(i => i.onclick = () => { di.src = i.src; di.alt = i.alt; d.showModal(); });
+  d.onclick = () => d.close();
+</script>
+</body></html>

@@ -2,34 +2,34 @@
  {
   "id": "K1",
   "file": "tree_round.glb",
-  "label": "Broadleaf tree (v2 leafy, round 3)",
-  "tris": 3542,
+  "label": "Broadleaf tree (v2, clumped crown, round 5)",
+  "tris": 2962,
   "size_m": [
-   4.92,
-   4.96,
-   5.76
+   4.37,
+   4.52,
+   5.87
   ]
  },
  {
   "id": "K2",
   "file": "tree_pine.glb",
-  "label": "Spruce (tiered, round 3)",
-  "tris": 2770,
+  "label": "Spruce (tiered, round 5)",
+  "tris": 2848,
   "size_m": [
-   5.3,
    5.16,
-   6.6
+   5.52,
+   6.65
   ]
  },
  {
   "id": "K3",
   "file": "tree_autumn.glb",
-  "label": "Autumn tree (v2 leafy, birch trunk, round 3)",
-  "tris": 3197,
+  "label": "Autumn tree (v2, clumped crown, birch fork, round 5)",
+  "tris": 2147,
   "size_m": [
-   3.98,
-   3.94,
-   6.19
+   3.62,
+   3.86,
+   6.36
   ]
  },
  {

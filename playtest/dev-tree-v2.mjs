@@ -3,14 +3,14 @@
 // Uses the real GPU (Metal ANGLE) so frame times mean something; app.fps is capped by vsync, so it also times
 // 120 forced renders (gl.finish via a 1-pixel readPixels after each) = GPU+CPU cost per frame.
 import { chromium } from 'playwright';
-const port = process.argv[2] || 8750, tag = process.argv[3] || 'run', kind = process.argv[4] || 'tree_round';
+const port = process.argv[2] || 8750, tag = process.argv[3] || 'run', kind = process.argv[4] || 'tree_round', q = process.argv[5] || '';
 const out = new URL('./shots/', import.meta.url).pathname;
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-await page.goto(`http://localhost:${port}/?island=golfer&hole=2`);
+await page.goto(`http://localhost:${port}/?island=golfer&hole=2${q}`);
 await page.waitForFunction(() => window.game && window.game.ready, null, { timeout: 90000 });
 await page.waitForFunction(() => !window.game.art || window.game.art.holes.every((h) => h.grass), null, { timeout: 60000 }).catch(() => {});
 await page.waitForTimeout(2500);

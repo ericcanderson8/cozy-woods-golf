@@ -30,9 +30,17 @@ EXPORTS = os.path.join(TREES, 'exports'); RENDERS = os.path.join(TREES, 'renders
 VARIANTS = {
     # grad: crown colour by height, bottom (darker, cooler) -> middle -> top (lighter, warmer). Greens sit a little
     # bluer than the grass (rough #3F7D2C) so trees separate from it.
-    'round':  dict(seed=4, height=5.8, crown_w=1.15, trunk='bark', grad=('#336B58', '#4A9258', '#B2CC55')),
-    'round_b': dict(seed=21, height=6.0, crown_w=1.2, trunk='bark', grad=('#336B58', '#4A9258', '#B2CC55')),
-    'autumn': dict(seed=7, height=6.2, crown_w=1.0, trunk='birch', grad=('#A0583A', '#DA8234', '#F6D062')),
+    # clumps: (angle offset deg or None for the top one, distance from the axis, centre height below the tree top,
+    #          radius xy, radius z); the crown is 3-5 separate puffs with creases between them
+    'round':  dict(seed=4, height=5.8, crown_w=1.15, trunk='bark', fork=0.36, grad=('#336B58', '#4A9258', '#B2CC55'),
+                   clumps=[(None, 0.15, 1.2, 1.15, 0.95), (0, 1.25, 2.55, 1.05, 0.85), (125, 1.2, 2.35, 1.0, 0.82),
+                           (235, 1.15, 2.7, 0.95, 0.8)]),
+    'round_b': dict(seed=21, height=6.0, crown_w=1.2, trunk='bark', fork=0.36, grad=('#336B58', '#4A9258', '#B2CC55'),
+                   clumps=[(None, 0.2, 1.15, 1.1, 0.92), (20, 1.3, 2.5, 1.0, 0.82), (110, 1.2, 2.25, 0.9, 0.78),
+                           (200, 1.3, 2.65, 1.05, 0.85), (290, 1.1, 2.0, 0.85, 0.72)]),
+    'autumn': dict(seed=7, height=6.2, crown_w=1.0, trunk='birch', fork=0.37, grad=('#A0583A', '#DA8234', '#F6D062'),
+                   clumps=[(None, 0.1, 1.05, 0.95, 0.85), (0, 0.95, 2.25, 0.9, 0.78), (130, 0.9, 2.05, 0.85, 0.75),
+                           (245, 0.95, 2.9, 0.8, 0.7)]),
 }
 
 def grad3(stops, h):
@@ -79,11 +87,11 @@ def _tube(bm, path, radii, sides, rng, cap_top=True, ridge=0.0, twist=0.0, nz=0.
         faces.append(bm.faces.new(rings[-1]))
     return faces
 
-def trunk(P, rng):
+def trunk(P, rng, targets=None):
     """Thick, slightly bent trunk with a strong root flare that splits into 2-3 limbs running up into the crown."""
     bm = bmesh.new()
     birch = P['trunk'] == 'birch'
-    Hs = P['height'] * (0.5 if birch else 0.4)          # where the trunk forks
+    Hs = P['height'] * P.get('fork', 0.5 if birch else 0.4)   # where the trunk forks
     lean = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)).normalized()
     path, radii = [], []
     n = 10 if birch else 6
@@ -97,17 +105,19 @@ def trunk(P, rng):
     _tube(bm, path, radii, 12 if birch else 15, rng, ridge=0.03 if birch else 0.12, twist=0.05, nz=0.07)
     tips = []
     top = path[-1]
-    nl = rng.choice((2, 3, 3))
+    nl = len(targets) if targets else rng.choice((2, 3, 3))
     a0 = rng.uniform(0, 6.3)
     zc = P['height'] - 2.25                              # crown centre height (see blobs)
     for j in range(nl):
         ang = a0 + 2 * math.pi * j / nl + rng.uniform(-0.35, 0.35)
         out = rng.uniform(0.55, 0.95) * P['crown_w']
         tip = Vector((math.cos(ang) * out, math.sin(ang) * out, zc + rng.uniform(-0.1, 0.5)))
+        if targets:
+            tip = targets[j].copy(); ang = math.atan2(tip.y - top.y, tip.x - top.x)
         start = top - Vector((0, 0, 0.25)) + Vector((math.cos(ang), math.sin(ang), 0)) * r1 * 0.3
         mid = start.lerp(tip, 0.5) + Vector((0, 0, 0.25))
         bp = [start, start.lerp(mid, 0.6), mid, mid.lerp(tip, 0.6), tip]
-        rr = r1 * (0.78 if nl == 2 else 0.68)
+        rr = r1 * (0.78 if nl == 2 else 0.68 if nl == 3 else 0.6)
         br = [rr, rr * 0.88, rr * 0.7, rr * 0.5, rr * 0.3]
         _tube(bm, bp, br, 9, rng, ridge=0.03 if birch else 0.1, twist=0.04, nz=0.05)
         tips.append(tip)
@@ -158,6 +168,99 @@ def blobs(P, rng, top, tips):
     mod_apply('DECIMATE', decimate_type='COLLAPSE', ratio=min(1.0, 520 / max(1, len(me.polygons))))
     for p in me.polygons: p.use_smooth = True
     return ob
+
+# ───────── clumped crown: a few separate lumpy puffs ─────────
+def clump_layout(P, rng):
+    """[(centre, radii)] for the crown's puffs, from P['clumps']."""
+    H = P['height']; a0 = rng.uniform(0, 360); out = []
+    for ang, d, below, rxy, rz in P['clumps']:
+        a = math.radians((rng.uniform(0, 360) if ang is None else a0 + ang) + rng.uniform(-12, 12))
+        k = rng.uniform(0.95, 1.05)
+        c = Vector((math.cos(a) * d, math.sin(a) * d, H - below + rng.uniform(-0.1, 0.1)))
+        k *= P.get('clump_k', 1.12)
+        out.append((c, Vector((rxy * k, rxy * k * rng.uniform(0.9, 1.0), rz * k))))
+    return out
+
+def clump_d(p, c, r):
+    """normalised ellipsoid distance (1 = on the clump's surface)."""
+    q = p - c
+    return math.sqrt((q.x / r.x) ** 2 + (q.y / r.y) ** 2 + (q.z / r.z) ** 2)
+
+def clump_n(p, c, r):
+    q = p - c
+    e = Vector((q.x / r.x ** 2, q.y / r.y ** 2, q.z / r.z ** 2))
+    return e.normalized() if e.length > 1e-6 else Vector((0, 0, 1))
+
+def owner(p, cl):
+    ds = sorted((clump_d(p, c, r), i) for i, (c, r) in enumerate(cl))
+    return ds[0][1], ds[0][0], (ds[1][0] if len(ds) > 1 else 9.0)
+
+def clump_blob(cl, rng):
+    """One low-poly lumpy ellipsoid per clump (they intersect, leaving creases); faces buried inside another clump
+    are dropped."""
+    from mathutils import noise
+    bm = bmesh.new()
+    for i, (c, r) in enumerate(cl):
+        tmp = bmesh.new(); bmesh.ops.create_icosphere(tmp, subdivisions=3, radius=1.0)
+        off = Vector((rng.uniform(0, 50), rng.uniform(0, 50), rng.uniform(0, 50)))
+        for v in tmp.verts:
+            n = v.co.normalized()
+            k = 0.93 + 0.1 * noise.noise(n * 1.6 + off)
+            v.co = c + Vector((n.x * r.x, n.y * r.y, n.z * r.z)) * k
+        n0 = len(bm.faces)
+        me = bpy.data.meshes.new('t'); tmp.to_mesh(me); tmp.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
+        bm.faces.ensure_lookup_table()
+        for f in bm.faces[n0:]: f.material_index = i
+    bm.faces.ensure_lookup_table()
+    dead = [f for f in bm.faces if any(j != f.material_index and clump_d(f.calc_center_median(), c, r) < 0.97 for j, (c, r) in enumerate(cl))]
+    bmesh.ops.delete(bm, geom=dead, context='FACES')
+    me = bpy.data.meshes.new('blob'); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new('blob', me); bpy.context.scene.collection.objects.link(ob)
+    m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = 0.45
+    with bpy.context.temp_override(object=ob, active_object=ob): bpy.ops.object.modifier_apply(modifier='d')
+    for p in me.polygons: p.use_smooth = True
+    return ob
+
+def trim_leaves(lv, cl, max_out=0.24, buried=0.95):
+    """Drop leaves buried inside another clump and stray leaves sticking far out of their clump (8 verts a leaf)."""
+    me = lv.data; nv = 8; bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
+    kill = []
+    for li in range(len(bm.verts) // nv):
+        vs = bm.verts[li * nv:(li + 1) * nv]
+        cen = sum((v.co for v in vs), Vector()) / nv
+        i, d1, d2 = owner(cen, cl)
+        c, r = cl[i]
+        far = max((clump_d(v.co, c, r) - 1) * (r.x + r.y + r.z) / 3 for v in vs)   # metres outside the puff
+        if d2 < buried or far > max_out: kill.extend(vs)
+    bmesh.ops.delete(bm, geom=kill, context='VERTS')
+    bm.to_mesh(me); bm.free()
+    return len(me.vertices) // nv
+
+def clump_shading(ob, P, cl, z0, z1, part):
+    """Colour + normals for blob/leaves: the normal is the owning clump's ellipsoid normal (every card on a puff
+    lights like the puff: bright side, shadow side); colour = crown gradient by height, darkened on the clump's
+    underside and in the creases where two clumps meet."""
+    me = ob.data
+    attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); vals = [0.0] * (len(me.loops) * 4)
+    rnd = me.attributes['leaf_rand'].data if part == 'leaves' else None
+    norms = []; cache = {}
+    for li, lp in enumerate(me.loops):
+        vi = lp.vertex_index
+        if vi not in cache:
+            v = me.vertices[vi].co
+            key = (sum((me.vertices[j].co for j in range((vi // 8) * 8, (vi // 8) * 8 + 8)), Vector()) / 8) if part == 'leaves' else v
+            i, d1, d2 = owner(key, cl)
+            n = clump_n(v, *cl[i])
+            c = grad3(P['grad'], (v.z - z0) / max(1e-3, z1 - z0))
+            under = max(0.0, min(1.0, (0.25 - n.z) / 1.0))            # 0 on the upper half .. 1 straight down
+            c = mix(c, tuple(x * 0.32 for x in lin(P['grad'][0])), under ** 1.2 * 0.85)
+            crease = max(0.0, min(1.0, 1 - (d2 - 1.0) / 0.3))          # 1 where another clump is right there
+            k = (1 - 0.5 * crease) * (0.97 + 0.06 * rnd[vi].value if rnd else 0.85)
+            cache[vi] = (tuple(x * k for x in c), tuple(n))
+        c, n = cache[vi]
+        vals[li * 4:li * 4 + 4] = (*c, 1); norms.append(n)
+    attr.data.foreach_set('color', vals); me.color_attributes.active_color = attr
+    return norms
 
 # ───────── one leaf ─────────
 def leaf_mesh(L=0.78, W=0.52):
@@ -216,19 +319,19 @@ def scatter_group(blob, leaf, seed, spacing=0.21, density=110.0):
     flat = node('ShaderNodeMath'); flat.operation = 'MULTIPLY_ADD'; flat.inputs[1].default_value = -0.55; flat.inputs[2].default_value = 1.0
     Lk(upn.outputs[0], flat.inputs[0])
     tilt = node('ShaderNodeMath'); tilt.operation = 'MULTIPLY'
-    Lk(rand_float(-0.55, -0.12, seed + 2), tilt.inputs[0]); Lk(flat.outputs[0], tilt.inputs[1])
+    Lk(rand_float(-0.32, -0.05, seed + 2), tilt.inputs[0]); Lk(flat.outputs[0], tilt.inputs[1])
     tax = N.new('FunctionNodeAxisAngleToRotation'); tax.inputs['Axis'].default_value = (1, 0, 0)
     Lk(tilt.outputs[0], tax.inputs['Angle'])
     r2 = N.new('FunctionNodeRotateRotation'); r2.rotation_space = 'LOCAL'
     Lk(r1.outputs['Rotation'], r2.inputs['Rotation']); Lk(tax.outputs['Rotation'], r2.inputs['Rotate By'])
     # sit slightly off the surface (random), so leaves layer instead of z-fighting the blob
     off = N.new('ShaderNodeVectorMath'); off.operation = 'SCALE'
-    Lk(dist.outputs['Normal'], off.inputs[0]); Lk(rand_float(-0.02, 0.07, seed + 3), off.inputs['Scale'])
+    Lk(dist.outputs['Normal'], off.inputs[0]); Lk(rand_float(-0.03, 0.04, seed + 3), off.inputs['Scale'])
     setp = N.new('GeometryNodeSetPosition'); Lk(dist.outputs['Points'], setp.inputs['Geometry']); Lk(off.outputs[0], setp.inputs['Offset'])
     inst = N.new('GeometryNodeInstanceOnPoints')
     Lk(setp.outputs['Geometry'], inst.inputs['Points']); Lk(lo.outputs['Geometry'], inst.inputs['Instance'])
     Lk(r2.outputs['Rotation'], inst.inputs['Rotation'])
-    Lk(rand_float(0.75, 1.3, seed + 4), inst.inputs['Scale'])
+    Lk(rand_float(0.85, 1.15, seed + 4), inst.inputs['Scale'])
     # per-leaf random number for colouring later (instance domain -> point domain after realize)
     st = N.new('GeometryNodeStoreNamedAttribute'); st.data_type = 'FLOAT'; st.domain = 'INSTANCE'
     st.inputs['Name'].default_value = 'leaf_rand'
@@ -356,22 +459,20 @@ def build(variant='round', seed=None, name=None):
     if variant.startswith('spruce'): return build_spruce(variant, seed, name)
     P = dict(VARIANTS[variant]); seed = P['seed'] if seed is None else seed
     rng = random.Random(seed)
-    tr, top, tips = trunk(P, rng)
-    bl = blobs(P, rng, top, tips)
-    src = normal_source(bl)
+    cl = clump_layout(P, rng)
+    # limbs run from the fork into the centre of each lower puff
+    lows = sorted(cl[1:], key=lambda x: x[0].z)[:3]
+    tr, top, tips = trunk(P, rng, targets=[c.lerp(Vector((0, 0, c.z)), 0.25) for c, r in lows])
+    bl = clump_blob(cl, rng)
     lf = leaf_mesh()
-    lv = leaves_on(bl, lf, seed, src)
-    print('PARTS', variant, 'trunk', tris(tr), 'blob', tris(bl), 'leaves', len(lv.data.vertices) // 8, 'blob z', round(min(v.co.z for v in bl.data.vertices), 2), round(max(v.co.z for v in bl.data.vertices), 2))
+    lv = leaves_on(bl, lf, seed, bl)
+    nleaf = trim_leaves(lv, cl)
     zs = [v.co.z for v in bl.data.vertices]; z0, z1 = min(zs), max(zs)
-    cc = sum((v.co for v in bl.data.vertices), Vector()) / len(bl.data.vertices)
-    facet_normals(tr); colour(tr, P, 'trunk', rng); colour(bl, P, 'blob', rng, crown_h=(z0, z1)); colour(lv, P, 'leaves', rng, cc, (z0, z1))
-    # capture each part's corner normals (leaves: the transferred custom normals), join, then set them back
-    # explicitly so the join can never lose them
+    print('PARTS', variant, 'trunk', tris(tr), 'blob', tris(bl), 'leaves', nleaf, 'crown z', round(z0, 2), round(z1, 2))
+    facet_normals(tr); colour(tr, P, 'trunk', rng)
+    norms = corner_normals(tr) + clump_shading(bl, P, cl, z0, z1, 'blob') + clump_shading(lv, P, cl, z0, z1, 'leaves')
     parts = [tr, bl, lv]
-    mn = Vector([min(v.co[i] for v in bl.data.vertices) for i in range(3)]); mx = Vector([max(v.co[i] for v in bl.data.vertices) for i in range(3)])
-    cen = (mn + mx) / 2; rad = (mx - mn) / 2
-    norms = corner_normals(tr) + crown_normals(bl, cen, rad) + crown_normals(lv, cen, rad)
-    for o in (src, lf): bpy.data.objects.remove(o, do_unlink=True)
+    bpy.data.objects.remove(lf, do_unlink=True)
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts: o.select_set(True)
     bpy.context.view_layer.objects.active = tr
@@ -388,10 +489,10 @@ def build(variant='round', seed=None, name=None):
 # ───────── spruce: many feathery sprays round a tapered trunk ─────────
 SPRUCE = {
     # tiered spruce: tiers (rim height, top height, rim radius) from the bottom; grad = bottom -> middle -> top of tree
-    'spruce':   dict(seed=11, height=6.6, trunk='spruce', grad=('#1E4A40', '#357650', '#9CC25A'), under='#24483C',
-                     tiers=[(1.05, 2.55, 2.25), (2.0, 3.4, 1.9), (2.9, 4.2, 1.55), (3.75, 5.0, 1.2), (4.55, 5.75, 0.85), (5.3, 6.55, 0.6)]),
-    'spruce_b': dict(seed=31, height=6.3, trunk='spruce', grad=('#1E4A40', '#357650', '#9CC25A'), under='#24483C',
-                     tiers=[(1.0, 2.4, 2.1), (1.9, 3.2, 1.75), (2.75, 3.95, 1.4), (3.55, 4.7, 1.05), (4.3, 5.35, 0.75), (5.0, 6.3, 0.45)]),
+    'spruce':   dict(seed=11, height=6.6, trunk='spruce', grad=('#24564A', '#3E8556', '#A6CB60'), under='#24483C',
+                     tiers=[(0.95, 2.75, 2.3), (2.25, 3.95, 1.8), (3.4, 4.95, 1.4), (4.45, 5.75, 0.95), (5.3, 6.6, 0.55)]),
+    'spruce_b': dict(seed=31, height=6.3, trunk='spruce', grad=('#24564A', '#3E8556', '#A6CB60'), under='#24483C',
+                     tiers=[(1.0, 2.85, 2.15), (2.4, 4.05, 1.6), (3.65, 5.15, 1.1), (4.75, 6.3, 0.62)]),
 }
 
 def _strip(bm, A, B, flip):
@@ -549,76 +650,67 @@ def flat_colour(ob, hexv):
     attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
     attr.data.foreach_set('color', [*c, 1] * len(me.loops)); me.color_attributes.active_color = attr
 
-def spruce_tier(bm, L, P, rng, zr, zt, R, last, sides=16):
-    """One tier: a smooth drooping cone (concave profile, rim lower than a straight cone would put it) from the trunk
-    out to a wavy rim, a fringe of hanging needle points round the rim, an inner skin a little below the cone that
-    faces down (the dark shadow under the tier), and a few serrated needle cards on the rim that break the
-    silhouette. Vertex layers: kind (0 cone, 1 rim/fringe, 2 inner, 3 card), u (0 top of tier .. 1 rim)."""
+def spruce_tier(bm, L, P, rng, zr, zt, R, last, sides=22, ti=0):
+    """One tier: a smooth drooping cone (concave profile) from the trunk out to an uneven, lobed rim whose lobes
+    droop lower; a dark underside skin from the rim back up to the trunk (normals down: the shadow under the
+    overhang); a few big chunky needle cards hanging down off the lobes. Vertex layers: kind (0 cone, 1 card,
+    2 underside), u (0 top of tier .. 1 rim, >1 down a card), nx/ny/nz (the normal to use)."""
     kl, ul, nx, ny, nz_ = L
-    a0 = rng.uniform(0, 6.3)
+    a0 = rng.uniform(0, 6.3); nlobe = rng.choice((5, 6, 7)); ph2 = rng.uniform(0, 6.3)
+    def lobe(a): return 0.11 * math.sin(nlobe * (a - a0)) + 0.05 * math.sin((2 * nlobe + 1) * a + ph2)
+    til = bm.verts.layers.float.get('ti')
     def put(co, kind, u, n):
-        v = bm.verts.new(co); v[kl] = kind; v[ul] = u; v[nx], v[ny], v[nz_] = n.x, n.y, n.z
+        v = bm.verts.new(co); v[kl] = kind; v[ul] = u; v[nx], v[ny], v[nz_] = n.x, n.y, n.z; v[til] = ti
         return v
-    wob = [1 + rng.uniform(-0.08, 0.08) for _ in range(sides * 2)]
-    drop = [rng.uniform(-0.1, 0.1) for _ in range(sides * 2)]
-    def prof(t, k, n_sides):
-        """point + outward normal at fraction t (0 trunk .. 1 rim) round angle index k."""
-        a = a0 + 2 * math.pi * k / n_sides
-        w = wob[int(k * len(wob) / n_sides) % len(wob)] if t > 0.3 else 1
-        r = (0.06 + (R - 0.06) * t) * w
-        z = zt - (zt - zr) * t ** 1.5 + (drop[int(k * len(drop) / n_sides) % len(drop)] * t if t > 0.5 else 0)
-        dz = (zt - zr) * 1.5 * t ** 0.5                  # slope of the profile (drop per unit t)
+    def prof(t, a):
+        """point + outward normal at fraction t (0 trunk .. 1 rim), angle a."""
+        f = lobe(a) * min(1.0, t * 1.6)
+        r = (0.07 + (R - 0.07) * t) * (1 + f)
+        z = zt - (zt - zr) * t ** 1.5 - max(0.0, f) * R * 0.55 * t ** 2 + min(0.0, f) * R * 0.15 * t ** 2
+        dz = (zt - zr) * 1.5 * t ** 0.5
         rad = Vector((math.cos(a), math.sin(a), 0))
-        n = (rad * dz + Vector((0, 0, R))).normalized()   # perpendicular to the profile
+        n = (rad * dz + Vector((0, 0, R))).normalized()
         return Vector((math.cos(a) * r, math.sin(a) * r, z)), n, rad
-    rings_t = [0.0, 0.35, 0.7, 1.0]
-    rings = []
-    for j, t in enumerate(rings_t):
-        ns = sides if t < 1.0 else sides * 3
-        ring = []
-        for k in range(ns):
-            co, n, _ = prof(t, k, ns)
-            ring.append((k / ns, put(co, 0 if t < 1 else 1, t, n)))
-        rings.append(ring)
     def close(ring): return ring + [(1.0, ring[0][1])]
+    rings = []
+    for t in (0.0, 0.3, 0.6, 0.85, 1.0):
+        ns = sides if t < 0.8 else sides * 2
+        rings.append([(k / ns, put(prof(t, a0 + 2 * math.pi * k / ns)[0], 0, t, prof(t, a0 + 2 * math.pi * k / ns)[1])) for k in range(ns)])
     for A, B in zip(rings, rings[1:]):
         _strip(bm, close(A), close(B), False)
-    # fringe: hanging needle points below the rim (two per rim segment)
-    rim = rings[-1]; ns = len(rim); E = []
-    for k in range(ns):
-        co, n, rad = prof(1.0, k + 0.5, ns)
-        ln = rng.uniform(0.16, 0.3) * (0.6 + 0.4 * R / 2.2)
-        tip = co + rad * ln * 0.8 - Vector((0, 0, ln * 0.75))
-        E.append(((k + 0.5) / ns, put(tip, 1, 1.15, n)))
-    for k in range(ns):
-        a, b, t = rim[k][1], rim[(k + 1) % ns][1], E[k][1]
-        bm.faces.new((a, t, b))
-    # inner skin: the same cone 6 cm lower and a little smaller, normals facing down
-    inner = []
-    for t in (0.0, 0.5, 1.0):
-        ring = []
-        for k in range(sides):
-            co, n, _ = prof(t, k, sides)
-            co = Vector((co.x * 0.96, co.y * 0.96, co.z - 0.06 - 0.06 * t))
-            ring.append((k / sides, put(co, 2, t, n)))   # lit like the cone; only its colour is darker
-        inner.append(ring)
-    for A, B in zip(inner, inner[1:]):
+    # underside: the cone's own rings (same xy, same triangulation) dropped down, little at the rim and more
+    # toward the trunk, so it always stays under the top surface; normals face down (the shadow under the tier)
+    und = []
+    for ring, t in zip(rings[::-1], (1.0, 0.85, 0.6, 0.3, 0.0)):
+        drop = 0.015 + (zt - zr) * 0.45 * (1 - t)
+        def dn(v):   # down and a little out; the rim keeps the cone's (lit) normal so the edge shows no dark line
+            if t == 1.0: return Vector((v[nx], v[ny], v[nz_]))
+            return (Vector((0, 0, -1)) + Vector((v.co.x, v.co.y, 0)).normalized() * 0.35).normalized() if v.co.xy.length > 1e-4 else Vector((0, 0, -1))
+        und.append([(q, put(v.co - Vector((0, 0, drop)), 2, t, dn(v))) for q, v in ring])
+    for A, B in zip(und, und[1:]):
         _strip(bm, close(A), close(B), True)
-    # needle cards on the rim (serrated sprays with no brown rib), angled out and down, a few per tier
-    if not last:
-        nc = max(3, round(3 + 3 * R))
-        layers = (bm.verts.layers.float.get('sk'), bm.verts.layers.float.get('sr'), bm.verts.layers.float.get('st'))
-        for c in range(nc):
-            ang = a0 + 2 * math.pi * (c + rng.uniform(-0.3, 0.3)) / nc
-            co, n, rad = prof(0.94, ang / (2 * math.pi) * sides - a0 / (2 * math.pi) * sides, sides)
-            Lc = rng.uniform(0.45, 0.65) * (0.7 + 0.3 * R / 2.2)
-            pitch = math.radians(rng.uniform(30, 45))
-            M = Matrix.Translation(co + Vector((0, 0, 0.04))) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(pitch, 4, 'Y')
-            first = len(bm.verts)
-            spray(bm, M, Lc, rng, layers, (rng.uniform(-1, 1), rng.random()), teeth=5, segs=2, droop=0.15, hang=0.5)
-            bm.verts.ensure_lookup_table()
-            for v in bm.verts[first:]:
-                v[kl] = 3; v[ul] = 0.9; v[nx], v[ny], v[nz_] = n.x, n.y, n.z
+    # chunky needle cards hanging off the lobes (fewer, bigger), angled down
+    nc = 0 if last else max(5, round(nlobe + R * 2))
+    for c in range(nc):
+        a = a0 + 2 * math.pi * (c + rng.uniform(-0.2, 0.2)) / nc
+        co, n, rad = prof(0.9, a)
+        c1, _, _ = prof(1.0, a)
+        side = Vector((-rad.y, rad.x, 0))
+        w = rng.uniform(0.5, 0.65) * (0.6 + 0.4 * R / 2.2); ln = rng.uniform(0.45, 0.65) * (0.65 + 0.35 * R / 2.2)
+        da = w * 0.5 / R
+        # base corners and shoulders follow the tier surface (just under it), then the card carries on past the
+        # rim, a little steeper than the tier: it hangs below the edge
+        slope = (c1 - co); pitch = math.atan2(-slope.z, slope.xy.length) + math.radians(rng.uniform(6, 16))
+        d = (rad * math.cos(pitch) - Vector((0, 0, math.sin(pitch)))).normalized()
+        def under(t, aa, k=0.07):
+            p_, n_, _ = prof(t, aa); return p_ - n_ * k
+        bl, br = put(under(0.84, a - da), 1, 0.95, n), put(under(0.84, a + da), 1, 0.95, n)
+        sl, sr = put(under(1.0, a - da * 1.1, 0.04) + d * 0.05, 1, 1.1, n), put(under(1.0, a + da * 1.1, 0.04) + d * 0.05, 1, 1.1, n)
+        o = under(1.0, a, 0.04)
+        nt = put(o + d * ln * 0.6, 1, 1.2, n)
+        tl, tr_ = put(o + d * ln - side * w * 0.3, 1, 1.3, n), put(o + d * ln * 0.92 + side * w * 0.32, 1, 1.3, n)
+        for f in ((bl, br, sr, sl), (sl, sr, nt), (sl, nt, tl), (nt, sr, tr_)):
+            bm.faces.new(f)
 
 def build_spruce(variant='spruce', seed=None, name=None):
     """Tiered spruce: a few big drooping cone tiers (lighter tops, dark undersides) with a fringe of needle points and
@@ -628,27 +720,35 @@ def build_spruce(variant='spruce', seed=None, name=None):
     tr = spruce_trunk(P, rng)
     bm = bmesh.new()
     L = tuple(bm.verts.layers.float.new(k) for k in ('kind', 'u', 'nx', 'ny', 'nz'))
-    for k in ('sk', 'sr', 'st'): bm.verts.layers.float.new(k)
-    tiers = P['tiers']
+    for k in ('sk', 'sr', 'st', 'ti'): bm.verts.layers.float.new(k)
+    tiers = [(zr + rng.uniform(-0.05, 0.05), zt, R * rng.uniform(0.95, 1.05)) for zr, zt, R in P['tiers']]
     for i, (zr, zt, R) in enumerate(tiers):
-        zr += rng.uniform(-0.05, 0.05); R *= rng.uniform(0.95, 1.05)
-        spruce_tier(bm, L, P, rng, zr, zt, R, i == len(tiers) - 1)
+        spruce_tier(bm, L, P, rng, zr, zt, R, i == len(tiers) - 1, ti=i)
     me = bpy.data.meshes.new('tiers'); bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = True
     sp = bpy.data.objects.new('tiers', me); bpy.context.scene.collection.objects.link(sp)
     # colours: whole-tree gradient by height, each tier lighter on top and darker toward the rim; inner skin dark
     H = P['height']; under = lin(P['under'])
     attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); vals = [0.0] * (len(me.loops) * 4)
-    A = me.attributes; kind, uu = A['kind'].data, A['u'].data
+    A = me.attributes; kind, uu, tia = A['kind'].data, A['u'].data, A['ti'].data
     for li, lp in enumerate(me.loops):
         vi = lp.vertex_index; v = me.vertices[vi].co; k = kind[vi].value; u = uu[vi].value
         c = grad3(P['grad'], v.z / H)
-        if k > 1.5 and k < 2.5: c = mix(c, under, 0.4)                         # under the tier
+        ti = int(round(tia[vi].value))
+        if k > 1.5 and k < 2.5:   # under the tier (lighter right at the rim: no ink line)
+            c = tuple(x * (0.8 + 0.25 * min(1.0, max(0.0, u - 0.85) / 0.15)) for x in mix(c, under, 0.6))
         else:
-            # the visible band of each tier: lighter in its upper part, darker toward the rim and fringe
-            lift = max(0.0, 1.0 - abs(u - 0.5) / 0.35) * 0.35
-            c = mix(c, lin(P['grad'][2]), lift)
-            c = mix(c, under, max(0.0, u - 0.8) * 0.8)
+            # the band of each tier the sun reaches (below the tier above's rim) is lighter and warmer; the part
+            # tucked under the tier above is in its shadow (baked: the trees don't receive live shadows);
+            # a little darker again toward the rim and down the cards
+            sh = 0.0
+            if ti + 1 < len(tiers):
+                zr2, zt2, R2 = tiers[ti + 1]
+                sh = min(1.0, max(0.0, (R2 * 1.02 + 0.5 - v.xy.length) / 0.35)) * (1.0 if v.z < zr2 + 0.4 else 0.0)   # reaches past the rim above, like a sun shadow
+            lift = max(0.0, 1.0 - abs(u - 0.8) / 0.3) * 0.5 if ti + 1 < len(tiers) else max(0.0, 1.0 - u) * 0.45
+            c = mix(c, lin(P['grad'][2]), lift * (1 - sh))
+            c = mix(c, tuple(x * 0.7 for x in under), sh * 0.75)
+            c = mix(c, under, min(0.4, max(0.0, u - 0.92) * 1.2))
         vals[li * 4:li * 4 + 4] = (*c, 1)
     attr.data.foreach_set('color', vals); me.color_attributes.active_color = attr
     # normals: each tier's smooth cone normal, blended 25% with the whole tree's cone so the tiers still read but
@@ -660,7 +760,7 @@ def build_spruce(variant='spruce', seed=None, name=None):
         n = Vector((nxa[vi].value, nya[vi].value, nza[vi].value))
         if kind[vi].value < 1.5 or kind[vi].value > 2.5:
             env = (Vector((v.x, v.y, 0)).normalized() * 0.8 + Vector((0, 0, 0.6))).normalized() if v.xy.length > 1e-4 else Vector((0, 0, 1))
-            n = (n * 0.75 + env * 0.25 + Vector((0, 0, 0.3))).normalized()
+            n = (n * 0.8 + env * 0.2 + Vector((0, 0, 0.15))).normalized()
         norms.append(tuple(n))
     print('PARTS', variant, 'trunk', tris(tr), 'tiers', tris(sp))
     facet_normals(tr); _trunk_colour(tr, P, rng)
@@ -673,7 +773,7 @@ def build_spruce(variant='spruce', seed=None, name=None):
     for p in ob.data.polygons: p.use_smooth = True
     ob.data.normals_split_custom_set(norms)
     ob.data.materials.clear(); ob.data.materials.append(vcol_material())
-    for a in [a.name for a in ob.data.attributes if a.name in ('groove', 'sk', 'sr', 'st', 'kind', 'u', 'nx', 'ny', 'nz')]:
+    for a in [a.name for a in ob.data.attributes if a.name in ('groove', 'sk', 'sr', 'st', 'kind', 'u', 'nx', 'ny', 'nz', 'ti')]:
         ob.data.attributes.remove(ob.data.attributes[a])
     return ob
 

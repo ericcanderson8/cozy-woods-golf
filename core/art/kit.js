@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const loader = new GLTFLoader();
+const TOON_DEFAULT = true;
 
 // wind for the trees' sway (shared uniforms of every smooth kit material). setTreeWind(sample, seconds) each frame,
 // sample = windAt(...) from feature 12 ({ kmh, x, z, on }) or null: a gentle baseline sway when calm or unknown.
@@ -15,6 +16,16 @@ export function setTreeWind(sample, seconds) {
   const target = 0.35 + Math.min(1, kmh / 20) * 0.9;   // calm 0.35 .. 20 km/h 1.25
   treeWind.strength.value += (target - treeWind.strength.value) * 0.05;
 }
+// foliage material A/B: ?toon=1 cel-shaded MeshToonMaterial (4-step light ramp), ?toon=0 soft Lambert
+const TOON = (() => { try { const v = new URLSearchParams(location.search).get('toon'); return v === null ? TOON_DEFAULT : v !== '0'; } catch (e) { return TOON_DEFAULT; } })();
+function toonRamp() {
+  // light ramp indexed by (N.L * 0.5 + 0.5): shadow side / turning / lit / full sun
+  const d = new Uint8Array([70, 70, 70, 255, 120, 120, 120, 255, 205, 205, 205, 255, 255, 255, 255, 255]);
+  const t = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  return t;
+}
+let ramp = null;
 const cache = new Map();
 export const KIT_URL = '/core/art/assets/kit/';
 export const GOLFER_URL = '/core/art/assets/golfers/';
@@ -46,7 +57,9 @@ export function kitParts(name) {
       // *smooth* (tree v2) keep the exported normals: their leaves carry the crown's custom normals so the canopy
       // lights as one soft shape; they are two-sided, and the back of a leaf keeps the same (outward) normal
       const smooth = /smooth/.test(o.material.name);
-      const material = new THREE.MeshLambertMaterial({ color: o.material.color, vertexColors: !!geometry.attributes.color, flatShading: !smooth, name: o.material.name });
+      const opts = { color: o.material.color, vertexColors: !!geometry.attributes.color, name: o.material.name };
+      const material = smooth && TOON ? new THREE.MeshToonMaterial({ ...opts, gradientMap: ramp || (ramp = toonRamp()) })
+        : new THREE.MeshLambertMaterial({ ...opts, flatShading: !smooth });
       if (smooth) {
         const twoSided = o.material.side === THREE.DoubleSide;
         if (twoSided) material.side = THREE.DoubleSide;
@@ -75,7 +88,7 @@ export function kitParts(name) {
   transformed += vec3(sin(uWTime * 4.1 + position.x * 2.3 + wPh), 0.0, cos(uWTime * 3.7 + position.z * 2.1 + wPh)) * (uWStr * 0.025 * wK);`);
           if (twoSided) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif');
         };
-        material.customProgramCacheKey = () => `kit-smooth-${twoSided ? 2 : 1}-${h.toFixed(2)}`;
+        material.customProgramCacheKey = () => `kit-smooth-${TOON ? 't' : 'l'}${twoSided ? 2 : 1}-${h.toFixed(2)}`;
       }
       out.push({ geometry, material });
     });
@@ -94,7 +107,10 @@ export async function instanced(name, matrices, { shadows = true } = {}) {
     matrices.forEach((m, i) => im.setMatrixAt(i, m));
     im.instanceMatrix.needsUpdate = true;
     im.computeBoundingSphere();
-    im.castShadow = shadows; im.receiveShadow = true;
+    // tree v2 pieces don't receive shadows: each leaf card shadowing the cards under it broke the soft canopy into
+    // confetti, and on the spruce the shadow map buried the lit tier tops. Their shade is baked into the normals
+    // and vertex colours instead (dark puff undersides, the shadow under each spruce tier). They still cast.
+    im.castShadow = shadows; im.receiveShadow = !/smooth/.test(material.name);
     g.add(im);
   }
   return g;
