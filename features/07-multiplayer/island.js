@@ -24,6 +24,8 @@ import { createSwingFeed } from '../11-swing-tempo/swing-input.js';
 import { mountMenu } from '../../core/ui/menu.js';
 import { trackLog, logEvent } from '../../core/ui/eventlog.js';
 import { golfInfo } from '../B1-bug-reports/report-info.js';
+import { windAt, windAccel, windNote } from '../12-wind/wind.js';
+import { createWindSign, cameraYaw } from '../12-wind/wind-sign.js';
 
 export const PULL_PX = SWING.pullPx; // pulling the mouse back this many pixels = full power (feature 11's swing, as on the golfer island)
 export const INTERP_MS = 150; // others are drawn this far behind the server clock
@@ -70,6 +72,7 @@ export default async function mount(app) {
     players: new Map(),  // id -> { id, name, color, character, slot, away, awayUntil, ball, golfer, bufB, bufG, sunk, strokes }
     shotId: 0, steps: 0, serverShotId: 0, serverStrokes: 0, serverStatus: 'playing', lastSnapAt: 0,
     corrections: [], log: [],
+    wind: null, // feature 12: the server's wind state (windAt(S.wind, serverTime) is the wind now)
   };
   let hole = null, flow = null, view = null, golfer = null, teeYaw = 0;
   const history = new Map(); // step since my last shot -> {x,y,z,r}
@@ -122,6 +125,8 @@ export default async function mount(app) {
   // feature 11: the swing (this screen judges it: it owns the mouse) and its trace card / result plank / tip
   const swing = createSwing();
   const swingHud = createSwingHud(app.hud);
+  const windSign = createWindSign(app.hud, { below: () => [document.getElementById('mp-mini')] }); // feature 12
+  const windNow = () => windAt(S.wind, net.serverTime());
   let pending = null, flight = null;
   function cancelSwing() { swing.cancel(); pulling = false; pending = null; if (golfer && golfer.state === 'addressing') golfer.setPower(0); }
   function hitSwing(res) {
@@ -135,8 +140,10 @@ export default async function mount(app) {
   }
   function landedAt(p) {
     const fl = flight; flight = null;
-    const sub = landingWords({ aimYaw: fl.aimYaw, ideal: fl.ideal, start: fl.start, at: p, putt: fl.putt });
-    S.log.push({ type: 'swingResult', title: fl.title, sub, at: { x: p.x, z: p.z }, ideal: fl.ideal, curve: fl.curve });
+    let sub = landingWords({ aimYaw: fl.aimYaw, ideal: fl.ideal, start: fl.start, at: p, putt: fl.putt });
+    const wn = fl.putt ? '' : windNote(gc.clubs.windDrift, fl.aimYaw); // feature 12
+    if (wn) sub = `${sub} · ${wn}`;
+    S.log.push({ type: 'swingResult', title: fl.title, sub, at: { x: p.x, z: p.z }, ideal: fl.ideal, curve: fl.curve, wind: fl.wind, windNote: wn });
     swingHud.result(fl.title, sub, fl.perfect ? 'good' : 'bad');
   }
 
@@ -201,10 +208,18 @@ export default async function mount(app) {
     S.slot = player(m.you).slot;
     if (S.holeIndex !== m.hole || !flow) loadHole(m.hole);
     S.phase = m.phase;
+    if (m.wind) S.wind = m.wind;
     S.log.push({ type: 'welcome', you: m.you, hole: m.hole });
   });
   net.on('g_event', (e) => {
     S.log.push(e);
+    // feature 12: the server's wind for my shot wins (a shot hit right as the wind shifts): the flight re-locks to it
+    // and the snapshots' correction glides the small difference away
+    if (e.type === 'shot' && e.id === S.me && e.shotId === S.shotId && gc.clubs) {
+      const mine = gc.clubs.wind, w = e.wind;
+      const same = (!mine && !w) || (mine && w && mine.x === w.x && mine.z === w.z);
+      if (!same) { gc.clubs.relockWind(w); S.log.push({ type: 'windRelock', mine, server: w }); }
+    }
     const p = S.players.get(e.id);
     const nm = p ? p.name : e.name || '?';
     if (e.type === 'sunk' && e.place === 1) hud.firstIn(e.id === S.me ? 'You' : nm);
@@ -231,6 +246,7 @@ export default async function mount(app) {
   net.on('g_snap', (m) => {
     S.lastSnapAt = performance.now();
     S.phase = m.phase; S.timerEnd = m.timerEnd; S.phaseEnd = m.phaseEnd; S.board = m.board;
+    if (m.wind) S.wind = m.wind; // feature 12
     const ids = new Set();
     for (const i of m.players) { setInfo(i); ids.add(i.id); }
     for (const id of [...S.players.keys()]) if (!ids.has(id)) removePlayer(id);
@@ -331,16 +347,18 @@ export default async function mount(app) {
     // gets the already-bent direction and power plus the curve, and runs the same shared physics
     const putt = !gc.current.air, shot = shotFromSwing(pend && pend.res, ev.aimYaw, ev.power, putt);
     if (pend && putt) pend.res.title = pend.res.title.replace(/ · (hook|slice)$/, ''); // putts never curve
-    if (!gc.shoot(shot.dir, shot.power, shot.curve)) return false;
+    // feature 12: the wind at impact (server time) is this shot's wind; the server takes its own wind at that time
+    const wt = Math.round(net.serverTime()), wacc = putt ? null : windAccel(windAt(S.wind, wt));
+    if (!(flow.status === 'playing' && gc.clubs.shoot(shot.dir, shot.power, undefined, shot.curve, wacc))) return false;
     if (pend) {
-      flight = { putt, aimYaw: ev.aimYaw, ideal: pend.ideal, start: { ...flow.ball.position }, title: pend.res.title, perfect: pend.res.perfect, curve: shot.curve };
+      flight = { putt, aimYaw: ev.aimYaw, ideal: pend.ideal, start: { ...flow.ball.position }, title: pend.res.title, perfect: pend.res.perfect, curve: shot.curve, wind: wacc };
       swingHud.result(pend.res.title, putt ? 'putting: misses are smaller' : 'in the air…', pend.res.perfect ? 'good' : 'bad');
     }
     S.shotId++; S.steps = 0; history.clear();
     const p = flow.ball.position;
     history.set(0, { x: p.x, y: p.y, z: p.z, r: false });
-    net.sendServer('g_shot', { shotId: S.shotId, dir: { x: shot.dir.x, z: shot.dir.z }, power: shot.power, club: gc.current.id, gx: golfer.position.x, gz: golfer.position.z, curve: shot.curve });
-    S.log.push({ type: 'myShot', shotId: S.shotId, club: gc.current.id, power: shot.power, curve: shot.curve, at: performance.now() });
+    net.sendServer('g_shot', { shotId: S.shotId, dir: { x: shot.dir.x, z: shot.dir.z }, power: shot.power, club: gc.current.id, gx: golfer.position.x, gz: golfer.position.z, curve: shot.curve, wt });
+    S.log.push({ type: 'myShot', shotId: S.shotId, club: gc.current.id, power: shot.power, curve: shot.curve, wt, wind: wacc, at: performance.now() });
     ballCam = true; ballRestT = 0; cam.shotYaw = ev.aimYaw;
     return true;
   }
@@ -520,6 +538,8 @@ export default async function mount(app) {
     app.sun.target.position.copy(gRender);
     view.label.setText(S.serverStatus === 'sunk' ? 'In!' : `${Math.round(flow.distanceToCup())} m`);
 
+    // feature 12: the wind sign (hidden on the scores / final boards)
+    if (S.phase === 'playing' && S.wind) windSign.update(windNow(), cameraYaw(camera, THREE)); else windSign.hide();
     hud.update(dt, { flow, golfer, gc, look, pulling, swingPhase: swing.phase, flyover, near, bRender, gRender, cupLabel: view.label, view, strokes: S.serverStrokes + (S.shotId > S.serverShotId ? 1 : 0) });
   });
 
@@ -541,6 +561,10 @@ export default async function mount(app) {
     SWING, get swing() { return { phase: swing.phase, power: swing.power }; }, get swingResult() { return swingHud.resultText; },
     traceRect: () => swingHud.traceRect(), signScreen: () => gc.signScreen(),
     get offset() { return offset.length(); },
+    // feature 12
+    wind: () => windNow(), get windState() { return S.wind && { ...S.wind }; },
+    windSign: () => ({ rect: windSign.rect(), arrowDeg: windSign.arrowDeg, shifting: windSign.shifting }),
+    get windDrift() { return gc.clubs && gc.clubs.windDrift; }, get shotWind() { return gc.clubs && gc.clubs.wind; },
     /** every ball as this screen draws it: id -> {x,y,z,visible} */
     balls() { const o = {}; for (const p of S.players.values()) if (p.ball) o[p.id] = { x: p.ball.position.x, y: p.ball.position.y, z: p.ball.position.z, visible: p.ball.visible, stat: p.stat, strokes: p.strokes }; return o; },
     golfers() { const o = {}; for (const p of S.players.values()) if (p.golfer) { const gp = p.golferPos || p.golfer.position; o[p.id] = { x: gp.x, y: gp.y, z: gp.z, visible: p.golfer.visible, state: p.id === S.me ? golfer.state : p.g.state, color: p.color, name: p.name, away: p.away, character: p.golfer.userData.characterId || null, club: p.golfer.userData.club || null }; } return o; },

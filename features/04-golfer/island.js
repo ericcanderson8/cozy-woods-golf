@@ -20,6 +20,8 @@ import { createSwingFeed } from '../11-swing-tempo/swing-input.js';
 import { mountMenu } from '../../core/ui/menu.js';
 import { trackLog, logEvent } from '../../core/ui/eventlog.js';
 import { golfInfo } from '../B1-bug-reports/report-info.js';
+import { newHoleWind, stepWind, windAt, windAccel, windNote, parseWindParam, HELP_TEXT as WIND_HELP } from '../12-wind/wind.js';
+import { createWindSign, cameraYaw } from '../12-wind/wind-sign.js';
 
 export const HOLE_URL = '/features/04-golfer/golfer-hole.json';
 export const HOLE_URLS = [HOLE_URL, LONG_HOLE_URL]; // N cycles through these
@@ -133,6 +135,7 @@ export default async function mount(app) {
       [kbd('E'), 'by your ball: address it (the right club is picked)'],
       [kbd('1', '2', '3'), 'putter, chipper, driver · scroll zooms'],
       SWING_HELP,
+      [kbd('Wind'), WIND_HELP], // feature 12
       [kbd('V', 'R', 'N'), 'fly over the hole · restart · next hole'],
       [kbd('Esc'), 'settings &amp; report a bug']])}`; // B1: the Esc menu
   const $ = (id) => document.getElementById(id);
@@ -147,6 +150,13 @@ export default async function mount(app) {
   // feature 11: the swing (judged here, the mouse is ours) and its trace card / result plank / first-time tip
   const swing = createSwing();
   const swingHud = createSwingHud(app.hud);
+  // feature 12: the same wind model as the server, run locally (page clock); ?wind=0 off, ?wind=15 or 15@90 fixes it,
+  // ?windEvery=s shifts every s seconds (testing)
+  const windOpts = parseWindParam(app.params?.get('wind'));
+  if (Number(app.params?.get('windEvery')) > 0) windOpts.everySec = Number(app.params.get('windEvery'));
+  const windClock = () => performance.now();
+  let windState = null;
+  const windSign = createWindSign(app.hud, { below: () => [el.surf] });
   let pending = null, flight = null;
   function cancelSwing(why) {
     const was = swing.swinging;
@@ -208,6 +218,7 @@ export default async function mount(app) {
 
   function restart() {
     flow.reset();
+    windState = newHoleWind(Math.random, windClock(), windOpts); // feature 12: new wind each hole (and each replay)
     golfer.place(startXZ(), teeYaw);
     cam.yaw = teeYaw; cam.pitch = 0.28; cam.mode = 'follow'; cam.snap();
     cancelSwing(); flight = null; endT = -1; flyover = false;
@@ -295,8 +306,10 @@ export default async function mount(app) {
   function landedAt(p) {
     const fl = flight; flight = null;
     let sub = landingWords({ aimYaw: fl.aimYaw, ideal: fl.ideal, start: fl.start, at: p, putt: fl.putt });
+    const wn = fl.putt ? '' : windNote(gc.clubs.windDrift, fl.aimYaw); // feature 12
+    if (wn) sub = `${sub} · ${wn}`;
     if (fl.oob) sub = `${fl.oob === 'water' ? 'in the water' : fl.oob === 'chasm' ? 'into the chasm' : 'out of bounds'} · ${sub}`;
-    log.push({ type: 'swingResult', title: fl.title, sub, miss: fl.miss, at: { x: p.x, z: p.z }, ideal: fl.ideal, start: fl.start, power: fl.power, curve: fl.curve, putt: fl.putt });
+    log.push({ type: 'swingResult', title: fl.title, sub, miss: fl.miss, at: { x: p.x, z: p.z }, ideal: fl.ideal, start: fl.start, power: fl.power, curve: fl.curve, putt: fl.putt, wind: fl.wind, windDrift: gc.clubs.windDrift, windNote: wn });
     swingHud.result(fl.title, sub, fl.perfect ? 'good' : 'bad');
   }
 
@@ -408,13 +421,15 @@ export default async function mount(app) {
           const pend = pending; pending = null;
           const putt = !gc.current.air, shot = shotFromSwing(pend && pend.res, ev.aimYaw, ev.power, putt);
           if (pend && putt) pend.res.title = pend.res.title.replace(/ · (hook|slice)$/, ''); // putts never curve
-          const ok = gc.shoot(shot.dir, shot.power, shot.curve);
+          // feature 12: the wind at impact is the shot's wind for its whole flight (air clubs only)
+          const wacc = putt ? null : windAccel(windAt(windState, windClock()));
+          const ok = flow.status === 'playing' && gc.clubs.shoot(shot.dir, shot.power, undefined, shot.curve, wacc);
           if (ok) { ballCam = true; ballRestT = 0; cam.shotYaw = ev.aimYaw; }
           if (ok && pend) {
-            flight = { putt, aimYaw: ev.aimYaw, ideal: pend.ideal, start: { ...flow.ball.position }, title: pend.res.title, perfect: pend.res.perfect, miss: shot.miss, power: shot.power, curve: shot.curve, wasAir: false };
+            flight = { putt, aimYaw: ev.aimYaw, ideal: pend.ideal, start: { ...flow.ball.position }, title: pend.res.title, perfect: pend.res.perfect, miss: shot.miss, power: shot.power, curve: shot.curve, wind: wacc, wasAir: false };
             swingHud.result(pend.res.title, putt ? 'putting: misses are smaller' : 'in the air…', pend.res.perfect ? 'good' : 'bad');
           }
-          log.push({ type: 'impact', power: ev.power, shotPower: shot.power, curve: shot.curve, aimYaw: ev.aimYaw, shotYaw: shot.aimYaw, club: gc.current.id, launched: ok, ballMoving: !flow.ball.atRest });
+          log.push({ type: 'impact', power: ev.power, shotPower: shot.power, curve: shot.curve, wind: wacc, aimYaw: ev.aimYaw, shotYaw: shot.aimYaw, club: gc.current.id, launched: ok, ballMoving: !flow.ball.atRest });
         } else if (ev.type === 'swingEnd') {
           cam.mode = 'follow'; cam.yaw = golfer.aimYaw; cam.pitch = Math.max(cam.pitch, 0.22);
         }
@@ -478,6 +493,9 @@ export default async function mount(app) {
     }
     if (endT > 0) { endT -= dt; if (endT <= 0) showCard(); }
     updateMarker();
+    // feature 12: the wind shifts now and then; the sign's arrow turns with the camera
+    if (stepWind(windState, windClock(), Math.random, windOpts)) log.push({ type: 'windShift', to: { kmh: windState.tk, deg: windState.td } });
+    if (cardShown) windSign.hide(); else windSign.update(windAt(windState, windClock()), cameraYaw(app.camera, THREE));
 
     // HUD
     if (el.hole.dataset.h !== String(holeIndex)) {
@@ -563,5 +581,9 @@ export default async function mount(app) {
     enterCart: (cart) => enterCart(golfer, cart),
     exitCart: (xz) => exitCart(golfer, xz),
     restart,
+    // feature 12
+    wind: () => windAt(windState, windClock()), get windState() { return windState && { ...windState }; }, windClock,
+    windSign: () => ({ rect: windSign.rect(), arrowDeg: windSign.arrowDeg, shifting: windSign.shifting }),
+    get windDrift() { return gc.clubs.windDrift; },
   });
 }

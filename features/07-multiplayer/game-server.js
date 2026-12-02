@@ -10,12 +10,16 @@
 //
 // Messages (client -> server)
 //   g_join   {}                                       this tab (by its hello token) enters its game
-//   g_shot   { shotId, dir:{x,z}, power, club, gx, gz, curve? } (curve: feature 11's hook/slice, m/s², |curve| <= MAX_CURVE, 0 for putts) a shot from the golfer at gx,gz. NO ball position is ever
+//   g_shot   { shotId, dir:{x,z}, power, club, gx, gz, curve?, wt? } (wt: feature 12, the server time (ms) this screen
+//                                                     believed it was at impact; the server takes its OWN wind at that time,
+//                                                     clamped to the last WIND_LAG_MS, so a shot hit as the wind shifts matches) (curve: feature 11's hook/slice, m/s², |curve| <= MAX_CURVE, 0 for putts) a shot from the golfer at gx,gz. NO ball position is ever
 //                                                     taken from a client: the ball is wherever the server has it
 //   g_golfer { p:[x,y,z], f, st, sp, gr, sa }          your golfer (feet, facing, state, speed, grounded, swing angle)
 // Messages (server -> client)
-//   g_welcome { you, partyId, players, course, hole, phase }
-//   g_snap    { st, hole, phase, timerEnd, phaseEnd, balls:[...], golfers:[...], board }   20 per second
+//   g_welcome { you, partyId, players, course, hole, phase, wind }
+//   g_snap    { st, hole, phase, timerEnd, phaseEnd, balls:[...], golfers:[...], board, wind }   20 per second
+//             wind: feature 12's state object (features/12-wind/wind.js): the hole's wind, the shift easing now and
+//             when the next one starts; every screen draws windAt(wind, serverTime)
 //   g_event   { type: 'shot'|'sunk'|'oob'|'bump'|'holeEnd'|'final'|'join'|'away'|'back'|'released', ... }
 //   g_shotReject { shotId, reason }
 //
@@ -27,11 +31,20 @@ import { createHoleFlow, FIXED_DT } from '../03-hole-flow/hole-flow.js';
 import { createClubs, clubById } from '../05-clubs/clubs.js';
 import { MAX_CURVE } from '../11-swing-tempo/swing.js';
 import { GOLFER_TUNING } from '../04-golfer/golfer-physics.js';
+import { newHoleWind, stepWind, windAt, windAccel, parseWindParam } from '../12-wind/wind.js';
 import { COURSE, RULES, scoreHole, collideBalls, holeForSlot } from './rules.js';
 
 const SNAP_EVERY = 6; // steps (120 Hz physics -> 20 snapshots per second)
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const fin = (v) => typeof v === 'number' && isFinite(v);
+const WIND_LAG_MS = 600; // feature 12: how far back a shot's impact time may be (lag); older is clamped to this
+// feature 12: GOLF_WIND=0 turns the wind off (tests), GOLF_WIND=15 or 15@90 fixes it; GOLF_WIND_EVERY=s shifts every s
+function windOptsFromEnv() {
+  const env = (typeof process !== 'undefined' && process.env) || {};
+  const o = parseWindParam(env.GOLF_WIND);
+  if (env.GOLF_WIND_EVERY && Number(env.GOLF_WIND_EVERY) > 0) o.everySec = Number(env.GOLF_WIND_EVERY);
+  return o;
+}
 
 function loadCourse(root) {
   return COURSE.map((url) => {
@@ -41,7 +54,7 @@ function loadCourse(root) {
   });
 }
 
-export function createGameHost({ root, send, clients, parties, now = () => Date.now() }) {
+export function createGameHost({ root, send, clients, parties, now = () => Date.now(), wind: windOpts = windOptsFromEnv(), rand = Math.random }) {
   const course = loadCourse(root);
   const games = new Map(); // partyId -> game
 
@@ -72,7 +85,7 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
 
   function start(party, members) {
     stop(party.id);
-    const game = { id: party.id, party, holeIndex: 0, phase: 'playing', timerEnd: 0, phaseEnd: 0, finishers: [], players: [], step: 0, acc: 0, last: now(), boardKey: '', board: null };
+    const game = { id: party.id, party, holeIndex: 0, phase: 'playing', timerEnd: 0, phaseEnd: 0, finishers: [], players: [], step: 0, acc: 0, last: now(), boardKey: '', board: null, wind: newHoleWind(rand, now(), windOpts) };
     members.forEach((c, i) => game.players.push(makePlayer(game, c, i)));
     for (const p of game.players) setupHole(game, p);
     game.board = board(game);
@@ -111,7 +124,7 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
   }
 
   function welcome(game, p) {
-    return { t: 'g_welcome', you: p.id, partyId: game.id, partyName: game.party.name, course: COURSE, hole: game.holeIndex, phase: game.phase, players: game.players.filter((q) => !q.released).map(info), rules: { holeTimerMs: RULES.holeTimerMs, holdMs: RULES.holdMs } };
+    return { t: 'g_welcome', you: p.id, partyId: game.id, partyName: game.party.name, course: COURSE, hole: game.holeIndex, phase: game.phase, players: game.players.filter((q) => !q.released).map(info), rules: { holeTimerMs: RULES.holeTimerMs, holdMs: RULES.holdMs }, wind: game.wind };
   }
   const info = (q) => ({ id: q.id, name: q.name, color: q.color, character: q.character, slot: q.slot });
 
@@ -150,9 +163,13 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
         // feature 11: the swing's curve (the client judged the swing; the server checks the range and runs it)
         const curve = msg.curve === undefined ? 0 : msg.curve;
         if (!fin(curve) || Math.abs(curve) > MAX_CURVE + 1e-9 || (!club.air && curve !== 0)) return reject('bad'), true;
-        if (!p.clubs.shoot({ x: d.x, z: d.z }, msg.power, club, curve)) return reject('bad'), true;
+        // feature 12: the server's own wind at the moment of impact (the client's impact time, never older than
+        // WIND_LAG_MS and never in the future); putts are never pushed
+        const t = now(), wt = fin(msg.wt) ? Math.min(t, Math.max(t - WIND_LAG_MS, msg.wt)) : t;
+        const wacc = club.air ? windAccel(windAt(game.wind, wt)) : null;
+        if (!p.clubs.shoot({ x: d.x, z: d.z }, msg.power, club, curve, wacc)) return reject('bad'), true;
         p.shotId = msg.shotId; p.seq = 0;
-        event(game, { type: 'shot', id: p.id, shotId: p.shotId, club: club.id, strokes: p.flow.strokes });
+        event(game, { type: 'shot', id: p.id, shotId: p.shotId, club: club.id, strokes: p.flow.strokes, wt, wind: wacc });
         return true;
       }
       case 'g_golfer': {
@@ -225,6 +242,7 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
   }
   function nextHole(game) {
     game.holeIndex++; game.phase = 'playing'; game.timerEnd = 0; game.phaseEnd = 0; game.finishers = [];
+    game.wind = newHoleWind(rand, now(), windOpts); // feature 12: new wind each hole
     for (const p of live(game)) setupHole(game, p);
     game.board = board(game);
   }
@@ -244,6 +262,7 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
       if (!game.finalSnapAt || t - game.finalSnapAt >= 250) { game.finalSnapAt = t; snapshot(game); }
       game.last = t; return;
     }
+    if (game.phase === 'playing') stepWind(game.wind, t, rand, windOpts); // feature 12: the wind shifts now and then
     game.acc += Math.min(250, t - game.last); game.last = t;
     const stepMs = FIXED_DT * 1000;
     while (game.acc >= stepMs) {
@@ -276,6 +295,7 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
       players: players.map((p) => ({ ...info(p), away: p.away, awayUntil: p.awayUntil })),
       carts: CARTS,
       board: game.board,
+      wind: game.wind,
     };
     game.boardKey = key;
     for (const p of players) if (p.conn) send(p.conn, msg);
