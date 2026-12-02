@@ -19,7 +19,7 @@ const SHOTS = path.join(ROOT, 'playtest/shots');
 const LINKBREAK = path.resolve(ROOT, '../../chained-game');
 const port = process.argv[2] || 8802;
 const SKIP_OLD = process.argv.includes('--skip-old');
-const BASE = `http://localhost:${port}/?island=party`;
+const BASE = `http://localhost:${port}/?island=party&dev=1`; // A3: the latency test only shows with ?dev=1
 fs.mkdirSync(SHOTS, { recursive: true });
 const { chromium } = await import(path.join(ROOT, 'playtest/node_modules/playwright/index.mjs'));
 

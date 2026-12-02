@@ -317,7 +317,7 @@ if (!has('--skip-browser')) {
     page.label = label;
     page.on('console', (m) => { if (m.type() === 'error' && !/GPU stall|ReadPixels/.test(m.text())) errors.push(`[${label}] ${m.text()}`); });
     page.on('pageerror', (e) => errors.push(`[${label} pageerror] ${e.message}`));
-    await page.goto(`${BASE}?island=party`);
+    await page.goto(`${BASE}?island=party&dev=1`); // A3: the latency test only shows with ?dev=1
     await page.waitForFunction(() => window.game && window.game.party && window.game.party.state.connected && window.game.party.state.colors.length, null, { timeout: 30000 });
     return page;
   }
