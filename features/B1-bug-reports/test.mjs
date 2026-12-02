@@ -537,8 +537,11 @@ for (const [w, h] of [[1600, 900], [1920, 1080], [2560, 1440], [1280, 800]]) {
   await shot(I, '12-inbox');
   // done tick
   const n0 = sentNs[0];
-  await I.click(`.ic[data-n="${n0}"] .done`); await I.waitForTimeout(600);
-  const onDisk = readReport(n0).rep.done;
+  // wait for the save to land on disk (a fixed delay failed under load, 2026-12-01)
+  const diskIs = async (want) => { for (let i = 0; i < 50 && readReport(n0).rep.done !== want; i++) await I.waitForTimeout(100); return readReport(n0).rep.done; };
+  await I.click(`.ic[data-n="${n0}"] .done`);
+  const onDisk = await diskIs(true);
+  await until(I, (n) => document.querySelector(`.ic[data-n="${n}"]`).classList.contains('isdone'), n0, 5000);
   const cardDone = await I.evaluate((n) => document.querySelector(`.ic[data-n="${n}"]`).classList.contains('isdone'), n0);
   await I.click('.ib-filters button[data-f="done"]'); await I.waitForTimeout(200);
   const doneList = await I.evaluate(() => [...document.querySelectorAll('.ic')].map((e) => +e.dataset.n));
@@ -550,7 +553,7 @@ for (const [w, h] of [[1600, 900], [1920, 1080], [2560, 1440], [1280, 800]]) {
   check('inbox', onDisk === true && cardDone && doneList.includes(n0) && !newList.includes(n0) && afterReload,
     `inbox: the done tick on #${n0} saves done: ${onDisk} in report.json, the card is ticked, it moves from New to Done, still ticked after a reload`);
   // untick
-  await I.click(`.ic[data-n="${n0}"] .done`); await I.waitForTimeout(600);
+  await I.click(`.ic[data-n="${n0}"] .done`); await diskIs(false);
   check('inbox', readReport(n0).rep.done === false, `inbox: ticking again puts #${n0} back to new (done: ${readReport(n0).rep.done})`);
   await I.context().close();
 
