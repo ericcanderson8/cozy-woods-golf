@@ -138,13 +138,12 @@ export function createClubs(shooter, options = {}) {
 
   // the landing rule now runs inside the sim's own step (feature 02), so this is a thin wrapper
   // (feature 11: plus the shot's curve while the ball is still in its first flight)
-  function step() {
-    if (curveAcc) {
-      const a = sim.airShot;
-      if (a && a.inFlight) { const v = sim.ball.velocity; v.x += curveAcc.x * FIXED_DT; v.z += curveAcc.z * FIXED_DT; }
-      else if (!a || a.landed || sim.ball.atRest) curveAcc = null;
-    }
-    shooter.step();
+  function step() { curveStep(); shooter.step(); }
+  function curveStep() {
+    if (!curveAcc) return;
+    const a = sim.airShot;
+    if (a && a.inFlight) { const v = sim.ball.velocity; v.x += curveAcc.x * FIXED_DT; v.z += curveAcc.z * FIXED_DT; }
+    else curveAcc = null;
   }
 
   return {

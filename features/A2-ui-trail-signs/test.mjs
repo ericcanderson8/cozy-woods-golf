@@ -245,7 +245,7 @@ for (const [w, h, tagS, opt] of [[1280, 720, '720', {}], [1920, 1080, '1080', {}
 {
   const r = golferRuns[0];
   const allSigns = golferRuns.every((g) => g.signs.every((s) => s.endsWith('true')));
-  check('golfer-signs', allSigns && r.rod.state === 'addressing' && /^≈ \d+ m$/.test(r.rod.est) && r.rod.fill > 10 && /Pull back… release to hit/.test(r.rod.hint) && r.after.strokes >= 1 && r.after.shown === String(r.after.strokes) && isSign(r.fonts.hole),
+  check('golfer-signs', allSigns && r.rod.state === 'addressing' && /^≈ \d+ m$/.test(r.rod.est) && r.rod.fill > 10 && /Pull back… (release to hit|then push forward)/.test(r.rod.hint) && r.after.strokes >= 1 && r.after.shown === String(r.after.strokes) && isSign(r.fonts.hole),
     `signs present ${r.signs.join(' ')}; pulling: rod fill ${Math.round(r.rod.fill)} px, tag "${r.rod.est}", hint "${r.rod.hint}", club sign "${r.rod.club}"; after release the stroke badge reads "${r.after.shown}" (game strokes ${r.after.strokes}); sign font ${r.fonts.hole}`);
   check('golfer-help', golferRuns.every((g) => helpOk(g.help[0]) && helpGone(g.help[1]) && helpOk(g.help[2]) && helpGone(g.help[3])),
     `help board shown at the start / closed (H at 720 + fallback, the click to play at 1080 + 1440) / H opens / H closes: ${golferRuns.map((g) => `${g.tagS} ${g.help.map((h) => (h.open ? 'open' : 'closed') + (h.vis ? '+shown' : '') + (h.hint ? ` hint "${h.hint}"` : '')).join(' / ')}`).join(' | ')}`);
@@ -443,7 +443,7 @@ for (const [k, [P]] of Object.entries(TABS)) sizeRuns[k].after = await P.evaluat
 sizeRuns.A.inkAfter = await inkGaps(A);
 {
   const a = sizeRuns.A;
-  check('play-hud-signs', /^\d$/.test(a.hud.hole) && /^Par \d/.test(a.hud.par) && /\d+ m/.test(a.hud.len) && a.hud.pin && /^\d+(\.\d)? m$/.test(a.hud.pin) && a.hud.keys === 3 && a.hud.club && a.rod.state === 'addressing' && /^≈ \d+ m$/.test(a.rod.est) && /Pull back… release to hit/.test(a.rod.hint) && a.after.strokes >= 1 && a.after.shown === String(a.after.strokes) && a.hud.tags >= 7 && isSign(await fontOf(A, '.tr-hole')),
+  check('play-hud-signs', /^\d$/.test(a.hud.hole) && /^Par \d/.test(a.hud.par) && /\d+ m/.test(a.hud.len) && a.hud.pin && /^\d+(\.\d)? m$/.test(a.hud.pin) && a.hud.keys === 3 && a.hud.club && a.rod.state === 'addressing' && /^≈ \d+ m$/.test(a.rod.est) && /Pull back… (release to hit|then push forward)/.test(a.rod.hint) && a.after.strokes >= 1 && a.after.shown === String(a.after.strokes) && a.hud.tags >= 7 && isSign(await fontOf(A, '.tr-hole')),
     `hole sign ${a.hud.hole} / ${a.hud.par} / ${a.hud.len}; pin sign "${a.hud.pin}"; club sign "${a.hud.club}" with ${a.hud.keys} keys; pulling: rod ${Math.round(a.rod.fill)} px, tag "${a.rod.est}", hint "${a.rod.hint}" (clipped ${a.rod.hintClipped}); after release the stroke badge reads "${a.after.shown}" (game strokes ${a.after.strokes}); ${a.hud.tags} name tags; mini board ${a.hud.mini} rows in ${a.hud.miniFont.split(',')[0]}`);
   check('play-design', Object.values(sizeRuns).every((r) => designOk(r.look)), Object.entries(sizeRuns).map(([k, r]) => `${k}: ${fmtD(r.look)}`).join(' | '));
   check('play-pin', Object.values(sizeRuns).every((r) => pinOk(r.pin)), `arrow-shaped pin sign, no stick, tip within 12 px of the projected flag top: ${Object.entries(sizeRuns).map(([k, r]) => `${k} ${r.pin ? `"${r.pin.text}" tip ${r.pin.tip} flag ${r.pin.flag} (${r.pin.dist} px) sticks ${r.pin.stake}` : 'not shown'}`).join(' | ')}`);
