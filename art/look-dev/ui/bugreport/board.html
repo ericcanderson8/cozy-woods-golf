@@ -1,0 +1,70 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Bug report board</title>
+<!-- Overview board for the bug-report design round (DESIGN.md decision 32). Every PNG here is made by shoot.mjs from mock.html. -->
+<style>
+  :root { --cream:#f6ead0; --dim:#cdbb98; --brass:#e2b45c; --ink:#2b1c12; --paper:#efe3c6;
+    --sign:Rockwell,"Rockwell Nova",Georgia,serif; --hand:Noteworthy,"Bradley Hand",cursive; }
+  * { box-sizing:border-box; }
+  body { margin:0; width:1600px; background:#1a120c; color:var(--cream); font-family:var(--sign); padding:36px 40px 50px; }
+  h1 { font-size:44px; margin:0; } .sub { color:var(--dim); font-size:17px; margin:6px 0 26px; }
+  h2 { font-size:26px; margin:34px 0 12px; color:var(--brass); border-bottom:1px solid rgba(226,180,92,.3); padding-bottom:6px; }
+  h2 small { font-size:15px; color:var(--dim); font-weight:normal; margin-left:10px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  figure { margin:0; } figure img { width:100%; display:block; border-radius:6px; box-shadow:0 8px 20px rgba(0,0,0,.5); }
+  figcaption { font-size:15px; color:var(--dim); margin-top:8px; line-height:1.4; } figcaption b { color:var(--cream); font-size:17px; }
+  .cards { display:grid; grid-template-columns:1fr 1fr 1fr; gap:26px 22px; margin-top:16px; }
+  .card { background:var(--paper); color:var(--ink); padding:18px 22px; border-radius:3px; box-shadow:0 8px 18px rgba(0,0,0,.5); position:relative; font-size:15.5px; line-height:1.5; }
+  .card::before { content:""; position:absolute; left:50%; top:-8px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ff8a70,#b8321e); }
+  .card h3 { margin:0 0 8px; font-size:20px; } .card ul { margin:0; padding-left:20px; } .card .h { font-family:var(--hand); font-size:18px; color:#1d3f7a; }
+  .card li { margin:2px 0; }
+  .flow { display:flex; gap:10px; align-items:center; font-size:20px; color:var(--dim); margin:0 0 8px; } .flow span { background:var(--paper); color:var(--ink); padding:6px 14px; border-radius:3px; box-shadow:0 4px 10px rgba(0,0,0,.4); } .card code { font-size:13px; }
+</style></head><body>
+<h1>Bug reports · design round 2</h1>
+<div class="sub">Cozy Woods Golf · decision 32, revised by the owner: bug reports live in an <b>Esc settings menu</b>, not on F8 · option A (pinned paper note) · the blue boxes are designer notes, not game UI</div>
+<div class="flow"><span>Esc</span>→<span>Settings menu</span>→<span>Report a bug</span>→<span>the note</span>→<span>Send</span>→<span>Thanks slip, back on the menu</span></div>
+
+<h2>1 · The Esc menu <small>Esc frees the mouse and opens it · Resume / Esc closes it · the game keeps going for everyone</small></h2>
+<div class="row">
+  <figure><img src="menu.png"><figcaption><b>menu</b> · walnut board: Resume, Report a bug, How to play, Back to the lobby; a pinned “Your settings” card, greyed and stamped coming soon.</figcaption></figure>
+  <figure><img src="menu-lobby.png"><figcaption><b>menu-lobby</b> · same board in the lobby: Close instead of Resume, no Back to the lobby.</figcaption></figure>
+</div>
+<div class="row" style="margin-top:22px">
+  <figure><img src="menu-720.png"><figcaption><b>menu-720</b> · 1280×720 check: everything fits.</figcaption></figure>
+  <figure><img src="A-entry.png"><figcaption><b>A-entry</b> · the play HUD is unchanged (no report sign, no F8); the H board's new last line reads “Esc · settings &amp; report a bug”.</figcaption></figure>
+</div>
+
+<h2>2 · Report a bug → the note → thanks <small>option A, the pinned paper note</small></h2>
+<div class="row">
+  <figure><img src="A-note.png"><figcaption><b>A-note</b> · picture from the moment Esc was pressed, one text box, optional kind, what gets sent. Esc / Back returns to the menu.</figcaption></figure>
+  <figure><img src="A-thanks.png"><figcaption><b>A-thanks</b> · back on the menu with “Thanks! Report #12 saved” pinned on; it fades after about 3 s.</figcaption></figure>
+</div>
+<div class="row" style="margin-top:22px">
+  <figure><img src="A-error.png"><figcaption><b>A-error</b> · host can't be reached: a red slip, text kept, Send becomes Try again.</figcaption></figure>
+  <figure><img src="A-note-720.png"><figcaption><b>A-note-720</b> · 1280×720 check: everything fits.</figcaption></figure>
+</div>
+
+<h2>3 · Bug inbox (optional, for the owner) <small>?island=reports, on the host Mac only</small></h2>
+<div class="row"><figure><img src="inbox.png"><figcaption><b>inbox</b> · every report as a pinned card; click one for the picture, the data and the last 30 s; tick or “Mark done”.</figcaption></figure>
+  <div class="card" style="align-self:start"><h3>What one report saves</h3><ul>
+      <li>the picture: the 3D view at the moment Esc was pressed (PNG; the signs are DOM, so their numbers go in the data)</li>
+      <li>the text, and the kind if one was picked</li>
+      <li>where: lobby or hole N, par, stroke, club; golfer and ball position; ball state (resting or rolling, speed, surface)</li>
+      <li>the last ~30 s of game events (hits, collisions, holes, joins) and any errors or warnings</li>
+      <li>browser, OS, screen size and pixel ratio, fps, lag (ping, fake lag on or off)</li>
+      <li>player name and colour, party and players, game version, time</li>
+      <li>saved as <code>bug-reports/0012-golfer-687/</code> (report.json + shot.png) on the host Mac; nothing leaves it</li></ul></div></div>
+
+<h2>Decisions for you</h2>
+<div class="cards">
+  <div class="card"><h3>Esc while aiming</h3><span class="h">Today Esc while addressing the ball just cancels the aim. Suggest: the first Esc cancels the aim and opens the menu too (the browser frees the mouse anyway).</span></div>
+  <div class="card"><h3>Back to the lobby</h3><span class="h">The game already has this action (final board). Put it in the menu, with a “Leave this game?” check? Recommended: yes.</span></div>
+  <div class="card"><h3>After Send</h3><span class="h">Back on the menu with the thanks slip (shown), or straight back to play? Recommended: the menu; one Resume click.</span></div>
+  <div class="card"><h3>Kind (categories)?</h3><span class="h">Recommended: yes, optional, one tap.</span></div>
+  <div class="card"><h3>Bug inbox page?</h3><span class="h">Recommended: yes, host Mac only.</span></div>
+  <div class="card"><h3>Settings rows</h3><span class="h">Placeholder only. Mouse sensitivity, camera distance and sound are examples; pick real ones later.</span></div>
+</div>
+
+<h2 style="opacity:.6">Not picked · option B, the wooden clipboard</h2>
+<div class="row" style="opacity:.55"><figure><img src="B-note.png"><figcaption><b>B-note</b> · not picked (round 1).</figcaption></figure>
+  <figure><img src="B-thanks.png"><figcaption><b>B-thanks</b> · not picked.</figcaption></figure></div>
+</body></html>

@@ -1,0 +1,404 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Bug report mock-ups</title>
+<!-- Bug report screens (DESIGN.md decision 32), design round only. Uses the real A2 stylesheet from core/ui/trail.js so the
+     HUD pieces are the game's own. Serve the repo root (python3 -m http.server 9451 --bind 127.0.0.1) and open
+     /art/look-dev/ui/bugreport/mock.html?v=<view>   views: entry, lobby, A-note, A-thanks, A-error, B-note, B-thanks, inbox
+     &ann=0 hides the designer notes (the dark callouts are NOT part of the game UI). -->
+<style>
+  html,body { margin:0; width:100vw; height:100vh; overflow:hidden; background:#120d0a; }
+  #stage { position:relative; width:100vw; height:100vh; overflow:hidden; background:#4a7a2a url(../v2/bg-fairway.png) center/cover; }
+  #hud { position:absolute; inset:0; }
+</style></head>
+<body><div id="stage"><div id="hud"></div></div>
+<script type="module">
+import { useTrail, holeSign, strokeSign, pinSign, helpBoard, kbd, inkSigns, WOOD_URL } from '/core/ui/trail.js';
+const q = new URLSearchParams(location.search);
+const V = q.get('v') || 'entry';
+const ANN = q.get('ann') !== '0';
+const U = (n) => `calc(${n} * var(--tu))`;
+const hud = document.getElementById('hud'), stage = document.getElementById('stage');
+useTrail(hud);
+
+// a tiny ink beetle for the report sign (drawn, not an emoji, so it looks the same everywhere)
+const BUG = (c = '#2b1c12', red = '#c23c26') => `<svg class="bug" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round">
+  <path d="M8 5 6 2M16 5l2-3M5 11H2M22 11h-3M5 16l-3 2M19 16l3 2M6 21l-2 2M18 21l2 2"/></g>
+  <ellipse cx="12" cy="14" rx="7" ry="8" fill="${red}" stroke="${c}" stroke-width="1.6"/><circle cx="12" cy="6.5" r="3.2" fill="${c}"/>
+  <path d="M12 6.5v15.5" stroke="${c}" stroke-width="1.4"/><circle cx="9" cy="12" r="1.3" fill="${c}"/><circle cx="15" cy="16" r="1.3" fill="${c}"/><circle cx="9.3" cy="17.5" r="1" fill="${c}"/></svg>`;
+
+const CSS = `
+  .mp-mini { position:relative; width:21em; font-size:1em; transform:rotate(.8deg); padding:1em 1.1em .7em; }
+  .mp-mini table { font-size:1.2em; } .mp-mini td { height:1.55em; }
+  .tr-club .keys { position:absolute; left:${U(26)}; bottom:${U(18)}; display:flex; gap:${U(8)}; }
+  .tr-club .key { width:${U(36)}; height:${U(36)}; border-radius:${U(7)}; background:rgba(0,0,0,.4); box-shadow:inset 0 2px 3px rgba(0,0,0,.6); text-align:center; line-height:${U(36)}; font-size:${U(18)}; color:rgba(246,234,208,.55); text-shadow:none; }
+  .tr-club .key.on { background:var(--tr-cream); color:var(--tr-ink); box-shadow:0 2px 0 #8a7650; }
+  .tr-pin { display:block; }
+  .tr-tag { display:block; }
+  .tr-prompt kbd, .bp kbd { font:inherit; font-weight:bold; background:var(--tr-cream); color:var(--tr-ink); text-shadow:none; border-radius:.3em; padding:0 .4em; }
+  .bug { width:1.25em; height:1.25em; vertical-align:-.25em; }
+
+  /* top-right column: the mini scorecard, then the report tag pinned just under it (it follows the card's height) */
+  .tr-col { position:absolute; right:${U(34)}; top:${U(30)}; display:flex; flex-direction:column; align-items:flex-end; z-index:3; }
+  .br-tag { position:relative; margin:${U(16)} ${U(10)} 0 0; transform:rotate(-2.2deg); background:var(--tr-paper); color:var(--tr-ink); font-family:var(--tr-hand);
+    font-size:${U(17)}; padding:${U(6)} ${U(14)} ${U(5)} ${U(28)}; border-radius:2px; white-space:nowrap; cursor:pointer; opacity:.92;
+    box-shadow:0 ${U(6)} ${U(12)} rgba(30,15,5,.4), 0 0 0 1px rgba(120,90,50,.25); }
+  .br-tag::before { content:""; position:absolute; left:${U(9)}; top:50%; width:${U(11)}; height:${U(11)}; margin-top:${U(-5.5)}; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ff8a70,#b8321e); box-shadow:0 ${U(2)} ${U(3)} rgba(0,0,0,.45); }
+  .br-tag kbd { font:bold ${U(12)} var(--tr-sign); background:var(--tr-ink); color:var(--tr-paper); border-radius:${U(4)}; padding:${U(1)} ${U(5)}; margin-left:${U(6)}; vertical-align:${U(2)}; }
+  .br-tag .bug { width:${U(18)}; height:${U(18)}; margin-right:${U(4)}; }
+
+  /* help board: the new line, marked with a highlighter swipe in the mock-up only */
+  .tr-help dd.new, .tr-help dt.new { position:relative; }
+  .tr-help dd.new { color:#ffe2a6; }
+  .help-inset .tr-help, .help-inset .tr-help-dim { display:block !important; }
+  .help-inset { position:absolute; left:${U(34)}; top:${U(306)}; width:${U(760)}; height:${U(420)}; transform:scale(.6); transform-origin:0 0; z-index:4; }
+  .help-inset .tr-help { left:0; top:0; transform:none; }
+  .help-inset .tr-help-dim { display:none !important; }
+
+  /* ---------- A: the pinned paper note ---------- */
+  .br-dim { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 50%,rgba(10,6,3,.4),rgba(10,6,3,.72)); z-index:6; }
+  .bn { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-.5deg); width:min(${U(940)}, calc(100vw - 2em)); z-index:7;
+    padding:${U(26)} ${U(34)} ${U(22)}; font-size:${U(15)}; background-image:none; }
+  .bn h2 { font-size:${U(34)}; margin:0; align-items:baseline; }
+  .bn h2 .esc { font:normal ${U(14)} var(--tr-sign); letter-spacing:${U(1.5)}; text-transform:uppercase; opacity:.6; }
+  .bn h2 .esc kbd, .bn .btns kbd, .clip kbd { font:bold ${U(12)} var(--tr-sign); background:var(--tr-ink); color:var(--tr-paper); border-radius:${U(4)}; padding:${U(1)} ${U(6)}; letter-spacing:0; }
+  .bn .lede { font-size:${U(19)}; opacity:.72; margin:${U(2)} 0 ${U(16)}; }
+  .bn .live { font:normal ${U(13)} var(--tr-sign); color:#2f7a2a; letter-spacing:${U(.5)}; margin-left:${U(14)}; opacity:.95; }
+  .bn .live i { display:inline-block; width:${U(8)}; height:${U(8)}; border-radius:50%; background:#3c9a34; margin-right:${U(6)}; box-shadow:0 0 0 ${U(3)} rgba(60,154,52,.22); vertical-align:${U(1)}; }
+  .bn .grid { display:grid; grid-template-columns:${U(318)} 1fr; gap:${U(30)}; align-items:start; }
+  .photo { position:relative; background:#fbf7ec; padding:${U(10)} ${U(10)} ${U(34)}; transform:rotate(-2.4deg); box-shadow:0 ${U(6)} ${U(14)} rgba(30,15,5,.38), 0 0 0 1px rgba(120,90,50,.2); }
+  .photo img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; filter:saturate(1.05) contrast(1.02); }
+  .photo .cap { position:absolute; left:${U(12)}; right:${U(12)}; bottom:${U(6)}; font-size:${U(17)}; text-align:center; }
+  .photo .tape { position:absolute; top:${U(-12)}; left:50%; width:${U(90)}; height:${U(26)}; margin-left:${U(-45)}; transform:rotate(3deg);
+    background:linear-gradient(180deg,rgba(255,246,214,.75),rgba(240,226,186,.75)); box-shadow:0 1px 2px rgba(0,0,0,.15); }
+  .photo-note { font-size:${U(15)}; opacity:.68; margin:${U(14)} ${U(4)} 0; line-height:1.35; }
+  .photo-note u { text-decoration-style:dotted; cursor:pointer; }
+  .lbl { font:bold ${U(19)} var(--tr-sign); margin:0 0 ${U(6)}; display:flex; justify-content:space-between; align-items:baseline; }
+  .lbl small { font:normal ${U(13)} var(--tr-sign); opacity:.55; letter-spacing:${U(.5)}; }
+  .write { position:relative; height:${U(150)}; border-radius:${U(3)}; padding:${U(4)} ${U(12)}; font-size:${U(23)}; line-height:${U(37)}; color:#1d3f7a;
+    background:rgba(255,252,240,.55) repeating-linear-gradient(180deg, transparent 0 ${U(36)}, rgba(80,120,160,.35) ${U(36)} ${U(37)});
+    box-shadow:inset 0 0 0 ${U(2)} #c9a96a, inset 0 ${U(2)} ${U(5)} rgba(80,50,20,.18); }
+  .write.focus { box-shadow:inset 0 0 0 ${U(2)} #b8321e, inset 0 ${U(2)} ${U(5)} rgba(80,50,20,.18), 0 0 0 ${U(4)} rgba(228,80,58,.15); }
+  .write .caret { display:inline-block; width:${U(2)}; height:${U(25)}; background:#1d3f7a; vertical-align:${U(-4)}; margin-left:${U(1)}; }
+  .write .count { position:absolute; right:${U(10)}; bottom:${U(2)}; font:normal ${U(12)} var(--tr-sign); color:var(--tr-ink); opacity:.45; }
+  .write .ph { color:rgba(43,28,18,.38); }
+  .chips { display:flex; flex-wrap:wrap; gap:${U(6)} ${U(8)}; margin-top:${U(4)}; }
+  .chip { position:relative; font-size:${U(19)}; padding:${U(1)} ${U(12)}; border-radius:${U(18)}; border:${U(1.5)} dashed rgba(43,28,18,.35); white-space:nowrap; cursor:pointer; }
+  .chip.on { border:${U(2.5)} solid #c23c26; color:#7c1f12; transform:rotate(-1.5deg); border-radius:50% 46% 52% 48% / 60% 56% 62% 54%; }
+  .sent { margin-top:${U(18)}; padding-top:${U(12)}; border-top:${U(1.5)} dashed rgba(43,28,18,.3); display:flex; gap:${U(20)}; align-items:center; justify-content:space-between; }
+  .sent .what { font:normal ${U(13.5)} var(--tr-sign); line-height:1.45; opacity:.78; max-width:${U(560)}; }
+  .sent .what b { font-weight:bold; }
+  .btns { display:flex; gap:${U(12)}; align-items:center; flex:0 0 auto; }
+  .bn .btns button, .clip .btns button { font-size:${U(21)}; }
+  .ghost, .tr-card .ghost { box-shadow:none; text-shadow:none; font:normal ${U(18)} var(--tr-sign); background:none; border:0; color:var(--tr-ink); opacity:.75; padding:${U(8)} ${U(10)}; cursor:pointer; }
+  .tr-btn small { font-size:.6em; opacity:.75; margin-left:.4em; }
+  /* error slip, pinned over the bottom of the note */
+  .err { position:absolute; left:${U(-18)}; top:100%; margin-top:${U(-16)}; transform:rotate(-2.2deg); background:#ffe3d6; color:#7c1f12; font-family:var(--tr-hand); font-size:${U(21)};
+    padding:${U(10)} ${U(22)} ${U(10)} ${U(40)}; border-radius:2px; box-shadow:0 ${U(8)} ${U(16)} rgba(40,10,5,.4), 0 0 0 1px rgba(150,60,40,.3); max-width:${U(520)}; line-height:1.25; }
+  .err::before { content:""; position:absolute; left:${U(13)}; top:${U(16)}; width:${U(15)}; height:${U(15)}; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ff8a70,#b8321e); box-shadow:0 ${U(3)} ${U(4)} rgba(0,0,0,.45); }
+  .err small { display:block; font:normal ${U(13.5)} var(--tr-sign); color:#7c1f12; opacity:.85; margin-top:${U(3)}; }
+
+  /* thanks slip (A): replaces the report tag under the scorecard for ~3 s, then fades */
+  .thanks { position:relative; margin:${U(18)} ${U(4)} 0 0; transform:rotate(-1.6deg); background:var(--tr-paper); color:var(--tr-ink); font-family:var(--tr-hand);
+    padding:${U(12)} ${U(22)} ${U(10)} ${U(54)}; border-radius:2px; box-shadow:0 ${U(8)} ${U(18)} rgba(30,15,5,.45), 0 0 0 1px rgba(120,90,50,.25); white-space:nowrap; }
+  .thanks::before { content:""; position:absolute; left:50%; top:${U(-8)}; width:${U(15)}; height:${U(15)}; margin-left:${U(-7.5)}; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ff8a70,#b8321e); box-shadow:0 ${U(3)} ${U(4)} rgba(0,0,0,.45); }
+  .thanks .tick { position:absolute; left:${U(14)}; top:${U(12)}; font-size:${U(34)}; color:#2f7a2a; line-height:1; }
+  .thanks b { font-size:${U(26)}; font-weight:normal; display:block; }
+  .thanks small { font:normal ${U(13.5)} var(--tr-sign); opacity:.65; }
+
+  /* ---------- B: the wooden clipboard ---------- */
+  .clip { position:absolute; left:50%; top:52%; transform:translate(-50%,-50%) rotate(-.8deg); width:min(${U(900)}, calc(100vw - 2em)); z-index:7; border-radius:${U(18)};
+    padding:${U(58)} ${U(30)} ${U(24)}; background:var(--tr-wood-bg); box-shadow:var(--tr-bevel), 0 ${U(7)} 0 #2a190d, 0 ${U(18)} ${U(40)} rgba(0,0,0,.55); }
+  .clip .clamp { position:absolute; left:50%; top:${U(-22)}; width:${U(250)}; height:${U(70)}; margin-left:${U(-125)}; border-radius:${U(14)} ${U(14)} ${U(8)} ${U(8)}; z-index:3;
+    background:linear-gradient(180deg,#eadfbe,#b9a678 35%,#8f7c50 70%,#6d5c38); box-shadow:inset 0 ${U(2)} 0 rgba(255,255,255,.6), inset 0 ${U(-3)} 0 rgba(0,0,0,.3), 0 ${U(5)} ${U(8)} rgba(0,0,0,.45); }
+  .clip .clamp::before { content:""; position:absolute; left:50%; top:${U(10)}; width:${U(60)}; height:${U(18)}; margin-left:${U(-30)}; border-radius:${U(9)}; background:#3a2c1a; box-shadow:inset 0 ${U(3)} ${U(4)} rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.5); }
+  .clip .clamp::after { content:"Cozy Woods · Bug log"; position:absolute; left:0; right:0; bottom:${U(9)}; text-align:center; font:bold ${U(12)} var(--tr-sign); letter-spacing:${U(2)}; text-transform:uppercase; color:#4a3a20; text-shadow:0 1px 0 rgba(255,255,255,.4); }
+  .sheet { position:relative; background:#f4ecd6; color:var(--tr-ink); font-family:var(--tr-hand); border-radius:${U(3)}; padding:${U(22)} ${U(30)} ${U(16)} ${U(300)}; min-height:${U(420)};
+    box-shadow:0 ${U(3)} ${U(6)} rgba(0,0,0,.35), 0 0 0 1px rgba(120,90,50,.3);
+    background-image:linear-gradient(90deg, transparent ${U(278)}, rgba(200,70,60,.4) ${U(278)}, rgba(200,70,60,.4) ${U(280)}, transparent ${U(280)}); }
+  .sheet .stamp-title { font:bold ${U(30)} var(--tr-sign); margin:0 0 ${U(10)}; display:flex; justify-content:space-between; align-items:baseline; }
+  .sheet .stamp-title small { font:normal ${U(13)} var(--tr-sign); letter-spacing:${U(1.5)}; text-transform:uppercase; opacity:.55; }
+  .sheet .stamp-title small kbd { font:bold ${U(12)} var(--tr-sign); background:var(--tr-ink); color:var(--tr-paper); border-radius:${U(4)}; padding:${U(1)} ${U(6)}; }
+  .ledger { display:grid; grid-template-columns:${U(84)} 1fr; row-gap:${U(2)}; font-size:${U(20)}; margin-bottom:${U(10)}; }
+  .ledger dt { font:normal ${U(13)} var(--tr-sign); text-transform:uppercase; letter-spacing:${U(1.5)}; opacity:.55; padding-top:${U(6)}; }
+  .ledger dd { margin:0; border-bottom:1px solid rgba(80,120,160,.3); color:#1d3f7a; }
+  .sheet .write { height:${U(118)}; background:repeating-linear-gradient(180deg, transparent 0 ${U(36)}, rgba(80,120,160,.35) ${U(36)} ${U(37)}); box-shadow:none; padding:0 ${U(2)}; }
+  .checks { display:grid; grid-template-columns:repeat(3, auto); gap:${U(2)} ${U(18)}; font-size:${U(19)}; justify-content:start; margin-top:${U(2)}; }
+  .checks span::before { content:""; display:inline-block; width:${U(15)}; height:${U(15)}; border:${U(1.6)} solid rgba(43,28,18,.6); margin-right:${U(7)}; vertical-align:${U(-1)}; border-radius:2px; }
+  .checks span.on { color:#1d3f7a; } .checks span.on::before { background:none; }
+  .checks span { position:relative; }
+  .checks span.on::after { content:"✓"; position:absolute; left:${U(-1)}; top:${U(-12)}; font-size:${U(30)}; color:#c23c26; transform:rotate(-8deg); }
+  .fine { font:normal ${U(12.5)} var(--tr-sign); line-height:1.45; opacity:.7; margin-top:${U(12)}; padding-top:${U(8)}; border-top:1px dashed rgba(43,28,18,.3); }
+  .pol { position:absolute; left:${U(-24)}; top:${U(40)}; width:${U(290)}; transform:rotate(-5deg); background:#fdfbf4; padding:${U(12)} ${U(12)} ${U(48)}; z-index:2;
+    box-shadow:0 ${U(10)} ${U(20)} rgba(20,10,4,.5), 0 0 0 1px rgba(120,90,50,.2); }
+  .pol img { width:100%; aspect-ratio:1/1; object-fit:cover; object-position:48% 50%; display:block; filter:saturate(1.08) sepia(.08); }
+  .pol .cap { position:absolute; left:0; right:0; bottom:${U(10)}; text-align:center; font:${U(21)} var(--tr-hand); color:#1d3f7a; }
+  .pol .tape { position:absolute; top:${U(-14)}; left:${U(90)}; width:${U(100)}; height:${U(28)}; transform:rotate(-4deg); background:linear-gradient(180deg,rgba(255,246,214,.78),rgba(236,220,178,.78)); box-shadow:0 1px 2px rgba(0,0,0,.15); }
+  .pol-note { position:absolute; left:${U(54)}; top:${U(470)}; width:${U(220)}; z-index:2; font:normal ${U(13)} var(--tr-sign); color:#3a2c1a; opacity:.7; line-height:1.4; }
+  .clip .btns { justify-content:flex-end; margin-top:${U(18)}; }
+  .clip .ghost { color:var(--tr-cream); opacity:.85; text-shadow:0 ${U(2)} 0 rgba(0,0,0,.6); }
+  .clip .ghost kbd { margin-left:${U(4)}; }
+  .clip .live { position:absolute; left:${U(32)}; bottom:${U(36)}; font:normal ${U(14)} var(--tr-sign); color:var(--tr-cream-dim); text-shadow:0 1px 0 rgba(0,0,0,.6); }
+  .clip .live i { display:inline-block; width:${U(8)}; height:${U(8)}; border-radius:50%; background:#6fd05f; margin-right:${U(7)}; vertical-align:${U(1)}; box-shadow:0 0 ${U(6)} #6fd05f; }
+  /* B thanks: a small plank under the scorecard with a red FILED stamp on a ticket */
+  .filed { position:relative; margin:${U(18)} ${U(2)} 0 0; transform:rotate(-1.4deg); display:flex; align-items:center; gap:${U(14)}; padding:${U(10)} ${U(18)} ${U(10)} ${U(12)} !important; white-space:nowrap; }
+  .filed .ticket { position:relative; background:#f4ecd6; color:#b23a2b; font:bold ${U(18)} var(--tr-sign); letter-spacing:${U(2)}; padding:${U(6)} ${U(12)}; border-radius:2px; transform:rotate(-4deg); text-shadow:none;
+    box-shadow:0 ${U(3)} ${U(6)} rgba(0,0,0,.4); }
+  .filed .ticket span { display:inline-block; border:${U(2.5)} solid #b23a2b; border-radius:${U(4)}; padding:0 ${U(8)}; opacity:.88; }
+  .filed b { display:block; font-size:${U(22)}; } .filed small { font-size:${U(13)}; color:var(--tr-cream-dim); }
+
+  /* ---------- lobby entry ---------- */
+  .lobby-tag { position:absolute; z-index:3; }
+
+  /* ---------- inbox page (host Mac, ?island=reports) ---------- */
+  .ib { position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.42)), url(${WOOD_URL}) 0 0/${U(700)} ${U(350)}; font-family:var(--tr-sign); color:var(--tr-cream); }
+  .ib::after { content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(180deg, transparent 0 ${U(118)}, rgba(0,0,0,.35) ${U(118)} ${U(121)}, rgba(255,214,160,.08) ${U(121)} ${U(123)}); }
+  .ib-head { position:absolute; left:${U(34)}; top:${U(24)}; right:${U(34)}; height:${U(86)}; display:flex; align-items:center; gap:${U(24)}; z-index:2; }
+  .ib-head .tr-plank { position:relative; }
+  .ib-title { padding:${U(10)} ${U(28)} !important; }
+  .ib-title b { font-size:${U(36)}; display:block; line-height:1.1; } .ib-title span { font-size:${U(13)}; letter-spacing:${U(2)}; text-transform:uppercase; color:var(--tr-cream-dim); }
+  .ib-filters { display:flex; gap:${U(8)}; }
+  .ib-filters .f { font-size:${U(18)}; padding:${U(8)} ${U(18)}; border-radius:${U(8)}; background:rgba(0,0,0,.35); box-shadow:inset 0 2px 4px rgba(0,0,0,.5); color:var(--tr-cream-dim); }
+  .ib-filters .f.on { background:var(--tr-cream); color:var(--tr-ink); box-shadow:0 ${U(3)} 0 #8a7650; }
+  .ib-filters .f i { font-style:normal; opacity:.6; margin-left:${U(4)}; }
+  .ib-head .where { margin-left:auto; font-size:${U(14)}; color:var(--tr-cream-dim); text-align:right; line-height:1.4; text-shadow:0 1px 0 rgba(0,0,0,.6); }
+  .ib-head .where code { font:${U(14)} ui-monospace,Menlo,monospace; color:var(--tr-cream); background:rgba(0,0,0,.35); padding:${U(1)} ${U(6)}; border-radius:${U(4)}; }
+  .ib-grid { position:absolute; left:${U(34)}; top:${U(138)}; width:${U(960)}; display:grid; grid-template-columns:repeat(3, 1fr); gap:${U(30)} ${U(26)}; z-index:2; }
+  .ic { position:relative; background:var(--tr-paper); color:var(--tr-ink); font-family:var(--tr-hand); padding:${U(12)} ${U(12)} ${U(10)}; border-radius:2px;
+    box-shadow:0 ${U(8)} ${U(16)} rgba(20,10,4,.5), 0 0 0 1px rgba(120,90,50,.25); }
+  .ic::before { content:""; position:absolute; left:50%; top:${U(-8)}; width:${U(15)}; height:${U(15)}; margin-left:${U(-7.5)}; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ff8a70,#b8321e); box-shadow:0 ${U(3)} ${U(4)} rgba(0,0,0,.45); z-index:2; }
+  .ic img { width:100%; aspect-ratio:16/8; object-fit:cover; display:block; box-shadow:0 0 0 1px rgba(0,0,0,.15); }
+  .ic .num { position:absolute; left:${U(18)}; top:${U(18)}; font:bold ${U(13)} var(--tr-sign); background:rgba(43,28,18,.82); color:var(--tr-paper); padding:${U(2)} ${U(8)}; border-radius:${U(4)}; }
+  .ic .txt { font-size:${U(18)}; line-height:1.25; margin:${U(8)} 0 ${U(6)}; height:2.5em; overflow:hidden; color:#1d3f7a; }
+  .ic .meta { font:normal ${U(12.5)} var(--tr-sign); opacity:.7; display:flex; justify-content:space-between; gap:${U(6)}; align-items:center; }
+  .ic .cat { font:normal ${U(12)} var(--tr-sign); border:1px solid rgba(43,28,18,.35); border-radius:${U(10)}; padding:0 ${U(7)}; white-space:nowrap; }
+  .ic .done { position:absolute; right:${U(20)}; top:${U(20)}; width:${U(28)}; height:${U(28)}; border:${U(2)} solid rgba(43,28,18,.6); border-radius:${U(5)}; background:rgba(244,236,214,.92); box-shadow:0 1px 3px rgba(0,0,0,.4); }
+  .ic.sel { outline:${U(3)} solid var(--tr-brass); outline-offset:${U(4)}; }
+  .ic.isdone { opacity:.62; filter:saturate(.5); }
+  .ic.isdone .done { border-color:#2f7a2a; }
+  .ic.isdone .done::after { content:"✓"; position:absolute; left:${U(1)}; top:${U(-14)}; font-size:${U(34)}; color:#2f7a2a; }
+  .ic.isdone .txt { text-decoration:line-through; text-decoration-color:rgba(43,28,18,.45); }
+  .ib-detail { position:absolute; right:${U(34)}; top:${U(126)}; width:${U(520)}; z-index:2; transform:rotate(.4deg); padding:${U(18)} ${U(22)} ${U(16)} !important; background-image:none !important; font-size:${U(15)}; }
+  .ib-detail h3 { font-size:${U(22)} !important; margin:0 0 ${U(8)} !important; }
+  .ib-detail h3 small { font:normal ${U(13)} var(--tr-sign); opacity:.6; }
+  .ib-detail img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; box-shadow:0 0 0 1px rgba(0,0,0,.2); }
+  .ib-detail .said { font-size:${U(20)}; color:#1d3f7a; margin:${U(10)} 0 ${U(8)}; line-height:1.3; }
+  .ib-detail dl { display:grid; grid-template-columns:${U(80)} 1fr ${U(70)} 1fr; gap:${U(2)} ${U(8)}; margin:0 0 ${U(10)}; font:normal ${U(13)} var(--tr-sign); }
+  .ib-detail dt { opacity:.55; text-transform:uppercase; letter-spacing:${U(1)}; font-size:${U(11)}; padding-top:${U(2)}; } .ib-detail dd { margin:0; }
+  .log { background:#2b1c12; color:#e9dcc0; font:${U(11.5)}/1.5 ui-monospace,Menlo,monospace; border-radius:${U(4)}; padding:${U(8)} ${U(10)}; height:${U(150)}; overflow:hidden; }
+  .log .t { color:#a89270; } .log .e { color:#ff9c86; } .log .w { color:#ffd27a; }
+  .ib-detail .btns { display:flex; gap:${U(10)}; margin-top:${U(12)}; justify-content:flex-end; }
+  .ib-detail .btns button { font-size:${U(17)}; }
+
+  /* ---------- Esc menu ("Settings"): a free-standing walnut board like the H board ---------- */
+  .mn { left:50%; top:50%; transform:translate(-50%,-50%); width:min(${U(880)}, calc(100vw - 2em)); padding:${U(26)} ${U(34)} ${U(24)}; white-space:normal; z-index:7; }
+  .mn h2 { margin:0 0 ${U(4)}; font-size:${U(36)}; display:flex; justify-content:space-between; align-items:baseline; }
+  .mn h2 kbd, .mbtn kbd { font:bold ${U(14)} var(--tr-sign); background:var(--tr-cream); color:var(--tr-ink); border-radius:${U(5)}; padding:${U(2)} ${U(8)}; box-shadow:0 ${U(2)} 0 #8a7650; text-shadow:none; }
+  .mn .rule { height:${U(2)}; background:linear-gradient(90deg,transparent,rgba(226,180,92,.6),transparent); margin:${U(10)} 0 ${U(18)}; }
+  .mn .cols { display:grid; grid-template-columns:${U(340)} 1fr; gap:${U(34)}; align-items:start; }
+  .mbtn { display:flex; align-items:center; justify-content:space-between; width:100%; margin:0 0 ${U(12)}; padding:${U(13)} ${U(18)}; border:0; border-radius:${U(9)}; cursor:pointer;
+    font:bold ${U(23)} var(--tr-sign); color:var(--tr-cream); text-shadow:0 ${U(2)} 0 rgba(0,0,0,.6); text-align:left;
+    background:rgba(0,0,0,.28); box-shadow:inset 0 ${U(2)} ${U(4)} rgba(0,0,0,.5), 0 1px 0 rgba(255,214,160,.12); }
+  .mbtn .ic2 { display:inline-block; width:${U(30)}; text-align:center; margin-right:${U(10)}; }
+  .mbtn .bug { width:${U(24)}; height:${U(24)}; }
+  .mbtn.primary { background:var(--tr-cream); color:var(--tr-ink); text-shadow:none; box-shadow:0 ${U(4)} 0 #8a7650, 0 ${U(8)} ${U(14)} rgba(0,0,0,.35); }
+  .mbtn.primary kbd { background:var(--tr-ink); color:var(--tr-cream); box-shadow:none; }
+  .mbtn.hover { outline:${U(3)} solid var(--tr-brass); outline-offset:${U(2)}; }
+  .mbtn.quiet { font-size:${U(18)}; font-weight:normal; color:var(--tr-cream-dim); background:none; box-shadow:inset 0 0 0 ${U(2)} rgba(246,234,208,.18); padding:${U(9)} ${U(18)}; }
+  .mn .sep { height:1px; background:rgba(246,234,208,.15); margin:${U(16)} 0 ${U(14)}; }
+  .mn .live { font-size:${U(14)}; color:var(--tr-cream-dim); margin-top:${U(8)}; }
+  .mn .live i { display:inline-block; width:${U(8)}; height:${U(8)}; border-radius:50%; background:#6fd05f; margin-right:${U(7)}; vertical-align:${U(1)}; box-shadow:0 0 ${U(6)} #6fd05f; }
+  .sets { position:relative; transform:rotate(.8deg); font-size:${U(15)}; padding:${U(16)} ${U(22)} ${U(14)}; background-image:none; }
+  .sets h3 { font-size:${U(24)}; margin:0 0 ${U(10)}; align-items:center; }
+  .soon { font:bold ${U(13)} var(--tr-sign); letter-spacing:${U(2)}; text-transform:uppercase; color:#b23a2b; border:${U(2.5)} solid #b23a2b; border-radius:${U(4)}; padding:${U(1)} ${U(8)}; transform:rotate(-4deg); opacity:.85; }
+  .srow { display:grid; grid-template-columns:${U(170)} 1fr ${U(46)}; gap:${U(12)}; align-items:center; padding:${U(9)} 0; border-bottom:1px solid rgba(80,120,160,.22); opacity:.42; filter:grayscale(1); }
+  .srow .nm { font:normal ${U(17)} var(--tr-sign); }
+  .srow .track { position:relative; height:${U(8)}; border-radius:${U(4)}; background:rgba(43,28,18,.25); }
+  .srow .track::after { content:""; position:absolute; left:var(--v); top:50%; width:${U(18)}; height:${U(18)}; margin:${U(-9)} 0 0 ${U(-9)}; border-radius:50%; background:#8a7650; }
+  .srow .val { font:${U(17)} var(--tr-hand); text-align:right; }
+  .sets .hand { font-family:var(--tr-hand); font-size:${U(19)}; color:#1d3f7a; margin-top:${U(12)}; line-height:1.3; }
+  .mn .thanks { position:absolute; left:${U(300)}; bottom:${U(-58)}; margin:0; z-index:3; transform:rotate(-1.8deg); }
+
+  /* ---------- designer notes (not game UI) ---------- */
+  .ann { position:absolute; z-index:20; font:600 ${U(14)}/1.35 -apple-system, "Helvetica Neue", Arial, sans-serif; color:#fff; background:rgba(18,32,48,.9); border:1.5px solid #6fd3ff;
+    border-radius:8px; padding:${U(7)} ${U(11)}; max-width:${U(300)}; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+  .ann b { color:#9fe3ff; }
+  .ann .n { display:inline-block; width:1.5em; height:1.5em; line-height:1.5em; text-align:center; border-radius:50%; background:#6fd3ff; color:#0d2236; margin-right:.4em; font-weight:800; }
+  .ring { position:absolute; z-index:19; border:2.5px dashed #6fd3ff; border-radius:12px; pointer-events:none; }
+  .ann-line { position:absolute; z-index:19; height:2px; background:#6fd3ff; transform-origin:0 50%; }
+  body:not(.ann-on) .ann, body:not(.ann-on) .ring, body:not(.ann-on) .ann-line { display:none; }
+`;
+const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+if (ANN) document.body.classList.add('ann-on');
+
+// ---- the live play HUD (the game's own A2 pieces) ----
+const scoreRows = [['#e4503a', 'Mia', '<span class="tr-circle">3</span> ✓', 3], ['#3b82c4', 'Golfer-687 <span class="you">·you</span>', '1', 0], ['#e8b23a', 'Sam', '2', 0]];
+const mini = `<div class="tr-card mp-mini"><h3><span>Hole 2</span><span>pts</span></h3><table>${scoreRows.map(([c, n, s, p]) =>
+  `<tr><td class="nm"><span class="dot" style="background:${c}"></span>${n}</td><td class="n">${s}</td><td class="p">${p}</td></tr>`).join('')}</table></div>`;
+const reportTag = `<div class="br-tag" id="br-tag">${BUG()}Report a bug<kbd>F8</kbd></div>`;
+function playHud({ tag = true, under = '' } = {}) {
+  hud.insertAdjacentHTML('beforeend', `
+    ${holeSign({ num: 'h-num', label: 'h-lbl', par: 'h-par', len: 'h-len' })}
+    ${strokeSign({ sign: 'h-st', n: 'h-stn' })}
+    ${pinSign('h-pin', 'h-dist')}
+    <div class="tr-col">${mini}${tag ? reportTag : ''}${under}</div>
+    <div class="tr-plank tr-club"><span class="tr-small label">Club</span><div class="name">Chipper</div>
+      <div class="keys"><div class="key">1</div><div class="key on">2</div><div class="key">3</div></div></div>
+    <div class="tr-plank nails tr-prompt" style="left:${U(300)};bottom:${U(52)}">Press <kbd>E</kbd> to address the ball</div>`);
+  document.getElementById('h-num').textContent = '2'; document.getElementById('h-par').textContent = 'Par 4'; document.getElementById('h-len').textContent = '160 m';
+  document.getElementById('h-stn').textContent = '2'; document.getElementById('h-dist').innerHTML = '36 m';
+  const pin = document.getElementById('h-pin'); pin.style.left = '47.2%'; pin.style.top = `calc(84 / 900 * 100vh)`;
+  inkSigns(hud);
+}
+const HELP_ROWS = [
+  [kbd('Click'), 'capture the mouse to look around'],
+  [kbd('W', 'A', 'S', 'D'), `walk · ${kbd('Shift')} run · ${kbd('Space')} jump`],
+  [kbd('E'), 'by your ball: address it (the right club is picked)'],
+  [kbd('1', '2', '3'), 'putter, chipper, driver · scroll zooms'],
+  [kbd('Hold'), 'left button, pull the mouse back, release to hit'],
+  [kbd('V', 'Tab'), 'fly over the hole · hold Tab for the scoreboard'],
+  [kbd('Esc'), 'settings &amp; report a bug (frees the mouse)']];
+
+// designer-note helpers: an annotation box at (x,y) in mock-up pixels (1600x900 frame, scaled with --tu)
+const P = (n) => `calc(${n} * var(--tu))`;
+function ann(x, y, html, { w, n } = {}) { stage.insertAdjacentHTML('beforeend', `<div class="ann" style="left:${P(x)};top:${P(y)};${w ? `max-width:${P(w)};` : ''}">${n ? `<span class="n">${n}</span>` : ''}${html}</div>`); }
+function ring(x, y, w, h) { stage.insertAdjacentHTML('beforeend', `<div class="ring" style="left:${P(x)};top:${P(y)};width:${P(w)};height:${P(h)}"></div>`); }
+function ringEl(el, pad = 8) { const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect(); stage.insertAdjacentHTML('beforeend', `<div class="ring" style="left:${r.left - s.left - pad}px;top:${r.top - s.top - pad}px;width:${r.width + 2 * pad}px;height:${r.height + 2 * pad}px"></div>`); }
+
+const SHOT = '../v2/bg-fairway.png'; // what canvas.toBlob gives at Esc: the 3D view only (the HUD is DOM; its numbers go in the data)
+const SENT = `<b>Sent with it:</b> this picture · hole 2, where you and your ball are, club &amp; strokes · the last 30 s of game events and errors ·
+  browser, screen &amp; lag (24 ms) · your name, <b>Golfer-687</b>. Saved only on the host's Mac; nothing leaves it.`;
+const TEXT = 'Hit a chip off the slope and my ball rolled straight through the rock wall, then dropped under the green';
+const CATS = ['Ball / physics', 'Golfer / controls', 'Camera', 'Looks', 'Multiplayer', 'Other'];
+
+function noteA({ error = false } = {}) {
+  return `<div class="br-dim"></div>
+  <div class="tr-card bn" id="note"><h2><span>Report a bug${BUG()}</span><span class="esc"><kbd>Esc</kbd> back to the menu</span></h2>
+    <div class="lede">Something odd? Say what happened in a sentence or two. <span class="live"><i></i>the game keeps going for the others</span></div>
+    <div class="grid">
+      <div><div class="photo"><div class="tape"></div><img src="${SHOT}" alt=""><div class="cap">hole 2 · just now</div></div>
+        <div class="photo-note">Taken when you pressed Esc.<br><u>Leave the picture out</u></div></div>
+      <div><div class="lbl">What went wrong?<small>${TEXT.length} / 500</small></div>
+        <div class="write ${error ? '' : 'focus'}" id="write">${TEXT}${error ? '' : '<span class="caret"></span>'}</div>
+        <div class="lbl" style="margin-top:${U(16)}">What kind? <small>optional, pick one</small></div>
+        <div class="chips">${CATS.map((c) => `<span class="chip${c === 'Ball / physics' ? ' on' : ''}">${c}</span>`).join('')}</div></div>
+    </div>
+    <div class="sent"><div class="what">${SENT}</div>
+      <div class="btns"><button class="ghost">Back</button><button class="tr-btn" id="send">${error ? 'Try again' : 'Send'}<small>⌘↵</small></button></div></div>
+    ${error ? `<div class="err">Couldn't send: the host isn't answering.<small>Your note is kept. Check the host's game is still running, then press Try again.</small></div>` : ''}
+  </div>`;
+}
+
+function noteB() {
+  return `<div class="br-dim"></div>
+  <div class="clip" id="note"><div class="clamp"></div>
+    <div class="pol"><div class="tape"></div><img src="${SHOT}" alt=""><div class="cap">hole 2 · 14:32</div></div>
+    <div class="sheet">
+      <div class="stamp-title"><span>Bug report</span><small><kbd>Esc</kbd> cancel</small></div>
+      <dl class="ledger"><dt>Who</dt><dd>Golfer-687</dd><dt>Where</dt><dd>Hole 2 · 36 m from the flag · stroke 2</dd></dl>
+      <div class="lbl">What went wrong?<small>${TEXT.length} / 500</small></div>
+      <div class="write focus" style="box-shadow:none">${TEXT}<span class="caret"></span></div>
+      <div class="lbl" style="margin-top:${U(10)}">What kind? <small>optional</small></div>
+      <div class="checks">${CATS.map((c) => `<span class="${c === 'Ball / physics' ? 'on' : ''}">${c}</span>`).join('')}</div>
+      <div class="fine">${SENT}</div>
+    </div>
+    <div class="pol-note">Taken when you pressed F8.<br><u>Leave the picture out</u></div>
+    <div class="live"><i></i>the game keeps going for the others</div>
+    <div class="btns"><button class="ghost">Cancel<kbd>Esc</kbd></button><button class="tr-btn">Send<small>⌘↵</small></button></div>
+  </div>`;
+}
+
+// ---- views ----
+function menu({ lobby = false, hover = '', thanks = false } = {}) {
+  return `<div class="br-dim"></div>
+  <div class="tr-plank nails top mn" id="menu"><h2><span>Settings</span><span class="tr-small"><kbd>Esc</kbd> ${lobby ? 'close' : 'resume'}</span></h2><div class="rule"></div>
+    <div class="cols"><div>
+      <button class="mbtn primary">${lobby ? 'Close' : 'Resume'}<kbd>Esc</kbd></button>
+      <button class="mbtn${hover === 'bug' ? ' hover' : ''}" id="m-bug"><span><span class="ic2">${BUG('#f6ead0', '#e4503a')}</span>Report a bug</span></button>
+      <button class="mbtn"><span><span class="ic2">?</span>How to play</span><kbd>H</kbd></button>
+      ${lobby ? '' : '<div class="sep"></div><button class="mbtn quiet">Back to the lobby</button>'}
+      <div class="live"><i></i>${lobby ? 'your party stays as it is' : 'the game keeps going for the others'}</div></div>
+    <div class="tr-card sets"><h3><span>Your settings</span><span class="soon">coming soon</span></h3>
+      <div class="srow"><span class="nm">Mouse sensitivity</span><span class="track" style="--v:50%"></span><span class="val">1.0</span></div>
+      <div class="srow"><span class="nm">Camera distance</span><span class="track" style="--v:62%"></span><span class="val">6 m</span></div>
+      <div class="srow"><span class="nm">Sound</span><span class="track" style="--v:80%"></span><span class="val">80</span></div>
+      <div class="hand">Nothing here works yet. More settings are coming soon.</div></div></div>
+    ${thanks ? `<div class="thanks"><span class="tick">✓</span><b>Thanks! Report #12 saved</b><small>on the host's Mac · hole 2 · Ball / physics</small></div>` : ''}
+  </div>`;
+}
+if (V === 'entry') {
+  playHud({ tag: false });
+  hud.insertAdjacentHTML('beforeend', `<div class="help-inset">${helpBoard('hb', HELP_ROWS)}</div>`);
+  const rows = hud.querySelectorAll('.help-inset dt, .help-inset dd'); rows[rows.length - 1].classList.add('new'); rows[rows.length - 2].classList.add('new');
+  requestAnimationFrame(() => {
+    const last = hud.querySelectorAll('.help-inset dd'); const l = last[last.length - 1], k = hud.querySelectorAll('.help-inset dt'); const kk = k[k.length - 1];
+    const a = kk.getBoundingClientRect(), b = l.getBoundingClientRect(); const s = stage.getBoundingClientRect();
+    stage.insertAdjacentHTML('beforeend', `<div class="ring" style="left:${a.left - s.left - 6}px;top:${a.top - s.top - 5}px;width:${b.right - a.left + 12}px;height:${b.bottom - a.top + 10}px"></div>`);
+  });
+  ann(34, 556, `<span class="n">1</span><b>H board</b> (shown small here): the first line loses “Esc frees it”; a new last line reads <b>Esc · settings &amp; report a bug</b>.`, { w: 420 });
+  ann(1090, 262, `<span class="n">2</span><b>Nothing new on the HUD</b>: no report sign and no F8. Bug reports live in the Esc menu.`, { w: 330 });
+}
+if (V === 'menu' || V === 'menu-hover') {
+  playHud({ tag: false });
+  hud.insertAdjacentHTML('beforeend', menu({ hover: V === 'menu-hover' ? 'bug' : '' }));
+  ann(16, 300, `<b>Esc</b> frees the mouse (the browser does that) and this board opens on the same frame. The picture for a report is taken right then, before the board covers the view. Esc again or Resume closes it; the next click captures the mouse.`, { w: 300 });
+  ann(1268, 640, `<b>Settings</b> is an honest placeholder: greyed, not clickable, stamped “coming soon”. Rows are examples only.`, { w: 310 });
+  ann(16, 650, `<b>Back to the lobby</b> uses the game's existing leave action (the final board's button). Suggest it asks “Leave this game?” first.`, { w: 300 });
+}
+if (V === 'menu-lobby') {
+  stage.style.background = '#e7c99a url(shots/a2v2-lobby.jpg) center/cover';
+  hud.insertAdjacentHTML('beforeend', menu({ lobby: true }));
+  ann(16, 760, `<b>Lobby</b>: the same board. Close instead of Resume, no Back to the lobby. A report from here is tagged “lobby, party Sunday Cozy Wood, 8 golfers” and the picture is the lobby.`, { w: 420 });
+}
+if (V === 'A-note' || V === 'A-error') {
+  playHud({ tag: false });
+  hud.insertAdjacentHTML('beforeend', noteA({ error: V === 'A-error' }));
+  if (V === 'A-note') {
+    ann(1290, 520, `<b>Typing is safe</b>: the mouse is already free, and while the note is open the game ignores W A S D, E, 1 2 3, H, Tab, V and Space. <b>Esc</b> or <b>Back</b> returns to the menu, <b>⌘/Ctrl + Enter</b> sends.`, { w: 290 });
+    ann(20, 160, `<b>Opened from Esc → Report a bug.</b> Nothing pauses: the others keep playing; your golfer just stands. The picture is from the moment Esc was pressed.`, { w: 290 });
+  } else {
+    ann(1290, 560, `<b>Host can't be reached</b>: the note stays open with the text kept (also in this browser, so a reload keeps it). Send turns into <b>Try again</b>. Esc still goes back to the menu.`, { w: 290 });
+  }
+}
+if (V === 'A-thanks') {
+  playHud({ tag: false });
+  hud.insertAdjacentHTML('beforeend', menu({ thanks: true }));
+  ann(1250, 640, `<b>After Send</b>: the note closes and you are back on the menu with this slip pinned on it; it fades after about 3 s. Resume (or Esc) to play.`, { w: 330 });
+}
+if (V === 'B-note') {
+  playHud({ tag: false });
+  hud.insertAdjacentHTML('beforeend', noteB());
+  ann(1290, 600, `<b>Option B</b>: a walnut clipboard with a brass clip. The picture is a polaroid taped over the sheet's margin; the form reads like a ledger (Who / Where filled in for you).`, { w: 290 });
+}
+if (V === 'B-thanks') {
+  playHud({ tag: false, under: `<div class="tr-plank nails filed"><div class="ticket"><span>FILED</span></div><div><b>Report #12 saved</b><small>on the host's Mac · thanks!</small></div></div>` });
+  ann(1090, 340, `<b>B after Send</b>: a small plank with a red FILED stamp under the scorecard, about 3 s, then it fades. Error state for B: the same pinned red slip as A, on the clipboard.`, { w: 330 });
+}
+if (V === 'inbox') {
+  stage.style.background = '#2a1a0e';
+  const R = [
+    [12, SHOT, TEXT, 'Golfer-687', 2, '14:32', 'Ball / physics', false],
+    [11, 'shots/dev-ui-09-play-flight.jpg', 'Camera went inside the hill when my ball flew over the trees', 'Sam', 1, '14:20', 'Camera', false],
+    [10, 'shots/a2v2-lobby.jpg', 'Ready button did nothing the first time I clicked it', 'Mia', '–', '14:02', 'Multiplayer', false],
+    [9, 'shots/dev-ui-08-play-pull.jpg', 'Power bar jumped to full when I pulled back slowly', 'Jo', 1, '13:51', 'Golfer / controls', false],
+    [8, 'shots/a2v2-golfer.jpg', 'Name tags flicker over Theo when he walks behind the tree', 'Cy', 3, 'Yesterday', 'Looks', true],
+    [7, 'shots/dev-ui-12-play-endcard.jpg', 'Scorecard showed me 2 strokes but I took 3', 'Mia', 4, 'Yesterday', 'Other', true]];
+  hud.insertAdjacentHTML('beforeend', `<div class="ib">
+    <div class="ib-head"><div class="tr-plank nails ib-title"><b>Bug inbox</b><span>Cozy Woods Golf · on this Mac</span></div>
+      <div class="ib-filters"><span class="f">New<i>4</i></span><span class="f">Done<i>8</i></span><span class="f on">All<i>12</i></span></div>
+      <div class="where">Saved in <code>bug-reports/</code> next to the game<br>Only this Mac can open this page</div></div>
+    <div class="ib-grid">${R.map(([n, img, t, who, hole, when, cat, done], i) => `<div class="ic${i === 0 ? ' sel' : ''}${done ? ' isdone' : ''}" style="transform:rotate(${[-1, .8, -.4, .6, -.8, 1][i]}deg)">
+      <img src="${img}" alt=""><span class="num">#${n}</span><div class="txt">${t}</div><div class="done"></div>
+      <div class="meta"><span><b>${who}</b> · hole ${hole} · ${when}</span><span class="cat">${cat}</span></div></div>`).join('')}</div>
+    <div class="tr-card ib-detail"><h3><span>#12 · Golfer-687</span><small>today 14:32 · Ball / physics</small></h3>
+      <img src="${SHOT}" alt=""><div class="said">“${TEXT}”</div>
+      <dl><dt>Hole</dt><dd>2 of 9 · Par 4</dd><dt>Stroke</dt><dd>2 · Chipper</dd>
+        <dt>Golfer</dt><dd>x 12.4 y 3.1 z −40.2</dd><dt>Ball</dt><dd>below ground, 2.8 m/s</dd>
+        <dt>Browser</dt><dd>Chrome 131 · Mac</dd><dt>Screen</dt><dd>1600×900 @2x · 60 fps</dd>
+        <dt>Lag</dt><dd>24 ms · fake lag off</dd><dt>Party</dt><dd>Sunday Cozy Wood · 3</dd></dl>
+      <div class="log"><span class="t">−29.8s</span> hole 2 start, ball on tee<br><span class="t">−14.2s</span> address · club chipper<br><span class="t">−11.0s</span> hit · power 0.62 · aim 184°<br>
+        <span class="t">−10.4s</span> ball contact rock-wall-03<br><span class="w">−10.3s</span> <span class="w">warn: ball speed clamp 31→18 m/s</span><br><span class="e">−9.1s</span> <span class="e">ball y −2.4 below terrain</span><br>
+        <span class="t">−6.0s</span> Mia holed out (3)<br><span class="t">−0.0s</span> Esc · menu, picture taken</div>
+      <div class="btns"><button class="tr-btn" style="font-size:${U(15)};opacity:.8">Open folder</button><button class="tr-btn">Mark done ✓</button></div></div></div>`);
+  ann(1036, 830, `<b>Bug inbox</b> at <b>?island=reports</b>, served only to the host Mac (localhost). Click a card for the details and the last 30 s; the tick or “Mark done” moves it to Done.`, { w: 520 });
+}
+window.ready = true;
+</script></body></html>

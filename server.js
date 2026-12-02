@@ -77,7 +77,7 @@ const wss = new WebSocketServer({ server, path: '/ws' });
 const CHARACTERS = ['rambler', 'puddle', 'pro', 'brock'];
 const cleanChar = (v, old) => (CHARACTERS.includes(v) ? v : old || CHARACTERS[0]);
 const clients = new Map(); // id -> { id, ws, name, color, partyId, ready, rtt, browsing, alive }
-const parties = new Map(); // id -> { id, name, hostId, players: [id], state }
+const parties = new Map(); // id -> { id, name, hostId, hostToken, players: [id], state }
 let nextId = 1;
 // Feature 07: the multiplayer game host (server-authoritative physics + scoring), one game per started party.
 const game = createGameHost({ root: ROOT, send: (c, obj) => send(c, obj), clients, parties });
@@ -114,7 +114,7 @@ function pushParty(p, asker, rid) {
 function sweepParties() {
   for (const p of [...parties.values()]) {
     const live = p.players.filter((id) => clients.has(id) && clients.get(id).partyId === p.id);
-    if (live.length !== p.players.length) { p.players = live; if (live.length && !live.includes(p.hostId)) p.hostId = live[0]; }
+    if (live.length !== p.players.length) { p.players = live; if (live.length && !live.includes(p.hostId)) handOver(p, live[0]); }
     if (!p.players.length && !game.has(p.id)) parties.delete(p.id); // a party in a running game stays (feature 07)
   }
 }
@@ -135,8 +135,20 @@ function freeColor(p, c, want) {
   if (COLORS.includes(want) && !taken.has(want)) return want;
   return COLORS.find((k) => !taken.has(k)) || COLORS[0];
 }
+/** Host hand-over to another member. While a game runs the host is only away (on the play page or back in the lobby
+ *  first), so the host's tab token is kept and that tab takes the host back when it returns (owner bug 2026-12-01). */
+function handOver(p, id) {
+  p.hostId = id;
+  if (!game.has(p.id)) p.hostToken = clients.get(id)?.token;
+}
+/** A connection joining a party: the host's tab (same token) is the host again; a party with no host present gets one. */
+function claimHost(p, c) {
+  if (c.token && c.token === p.hostToken) p.hostId = c.id;
+  else if (!p.players.includes(p.hostId)) { p.hostId = c.id; p.hostToken = c.token; }
+}
 function enterParty(c, p, msg) {
   c.partyId = p.id; c.ready = false;
+  claimHost(p, c);
   c.name = uniqueName(p, c, cleanName(msg.playerName, c.name));
   c.color = freeColor(p, c, msg.color || c.wantColor);
 }
@@ -148,7 +160,7 @@ function leaveParty(c, why) {
   for (const id of p.players) { const o = clients.get(id); if (o) send(o, { t: 'peer_left', id: c.id, name: c.name, why: why || 'left' }); }
   if (p.players.length === 0) { if (!game.has(p.id)) parties.delete(p.id); } // players navigating to the game keep it alive
   else {
-    if (p.hostId === c.id) p.hostId = p.players[0]; // host hand-over: longest-standing member
+    if (p.hostId === c.id) handOver(p, p.players[0]); // host hand-over: longest-standing member
     pushParty(p);
   }
   broadcastList();
@@ -171,7 +183,7 @@ function handle(c, msg) {
     case 'create': {
       leaveParty(c);
       const id = 'p' + (nextId++);
-      const p = { id, name: cleanName(msg.name, c.name + "'s party").slice(0, 24), hostId: c.id, players: [c.id], state: 'lobby' };
+      const p = { id, name: cleanName(msg.name, c.name + "'s party").slice(0, 24), hostId: c.id, hostToken: c.token, players: [c.id], state: 'lobby' };
       parties.set(id, p); enterParty(c, p, msg);
       send(c, withRid({ t: 'party', party: partyView(p), you: c.id }, msg.rid));
       broadcastList();
