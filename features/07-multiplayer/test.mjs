@@ -502,12 +502,17 @@ if (!has('--skip-browser')) {
   async function pullAndRelease(p, px) {
     await p.mouse.down();
     await moveBy(p, 0, px);
-    await p.waitForTimeout(150);
-    // feature 11: push forward to hit (the hit lands on the last move, so the clock starts just before it)
-    const m = mpos.get(p);
-    for (let i = 0; i < 7; i++) { m.y -= 130 / 8; await p.mouse.move(m.x, m.y); await p.waitForTimeout(24); }
-    const t = await p.evaluate(() => performance.now());
-    m.y -= 130 / 8; await p.mouse.move(m.x, m.y);
+    await p.waitForTimeout(400); // at least two frames on a busy 3-tab machine between the backswing and the push
+    // feature 11: push forward to hit, a smooth ~210 ms push (the hit lands on the last move, so the clock starts
+    // just before it). On 3 SwiftShader tabs every awaited synthetic move waits about a frame (~190 ms), which would
+    // make the push "too slow": the moves are sent on a timer instead (the swing reads each move's own time).
+    const m = mpos.get(p), y0 = m.y, origin = await p.evaluate(() => performance.timeOrigin);
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const sent = [];
+    for (let i = 1; i <= 3; i++) { sent.push(p.mouse.move(m.x, y0 - (130 * i) / 4)); await sleep(70); }
+    const t = Date.now() - origin; // the page's performance.now() for this moment
+    sent.push(p.mouse.move(m.x, y0 - 130)); m.y = y0 - 130;
+    await Promise.all(sent);
     await p.waitForTimeout(40);
     await p.mouse.up();
     return t;
@@ -534,6 +539,7 @@ if (!has('--skip-browser')) {
     check('bump', ad.state === 'addressing' && club === 'putter' && Math.abs(wrap(ad.aim - target)) < 0.05, `Ada addressed with real input, putter (${club}), aimed at Ben's ball (aim error ${f2(Math.abs(wrap(ad.aim - target)))} rad)`);
     const tUp = await pullAndRelease(A, 26);
     timingA = await shotTiming(A, tUp);
+    console.log(`     note: Ada's bump putt: ${JSON.stringify(await A.evaluate(() => window.game.play.S.log.filter((e) => e.type === 'swing' || e.type === 'myShot').slice(-2)))}`);
     // wait for a bump event on every tab and all balls at rest
     const got = await Promise.all(tabs.map((p) => until(p, () => window.game.play.S.log.some((e) => e.type === 'bump'), null, 8000)));
     await shot(B, '03-bump-B');

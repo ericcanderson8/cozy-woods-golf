@@ -20,6 +20,7 @@ import { COURSE, holeForSlot, startSpot, yawToCup } from './rules.js';
 import { mountPlayHud } from './play-hud.js';
 import { SWING, createSwing, shotFromSwing, landingWords } from '../11-swing-tempo/swing.js';
 import { createSwingHud } from '../11-swing-tempo/swing-hud.js';
+import { createSwingFeed } from '../11-swing-tempo/swing-input.js';
 
 export const PULL_PX = SWING.pullPx; // pulling the mouse back this many pixels = full power (feature 11's swing, as on the golfer island)
 export const INTERP_MS = 150; // others are drawn this far behind the server clock
@@ -80,6 +81,7 @@ export default async function mount(app) {
   // ---- camera, mouse, clubs (the solo modules)
   const cam = createGolferCamera(camera, (x, z) => (flow ? flow.sim.heightAt(x, z) : 0), { yaw: 0 });
   const look = createMouseLook(app.canvas);
+  const swingFeed = createSwingFeed(look); // feature 11: the swing reads every mouse move, not the frame's sum
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const gc = createGolferClubs(app, {
     canSwitch: () => golfer && golfer.state !== 'swinging',
@@ -349,11 +351,13 @@ export default async function mount(app) {
   look.on('down', (e) => {
     if (!golfer || golfer.state !== 'addressing') return;
     // feature 11: hold, pull back (power), push forward (the hit); right-click / Esc cancel; letting go early is no swing
-    if (e.button === 0) { swing.start(); swingHud.start(); pulling = true; golfer.setPower(0); }
+    if (e.button === 0) { swing.start(); swingFeed.clear(); swingHud.start(); pulling = true; golfer.setPower(0); }
     else if (e.button === 2 && swing.swinging) { cancelSwing(); swingHud.result('Swing cancelled', '', '', 1.5); }
   });
   look.on('up', (e) => {
     if (e.button !== 0 || !swing.swinging) return;
+    // the push may have completed in moves this frame hasn't played yet (slow frame): play them before judging
+    if (golfer.state === 'addressing' && !flyover) { const res = swingFeed.drain(swing); golfer.setPower(swing.power); if (res) { hitSwing(res); return; } if (!swing.swinging) return; }
     cancelSwing(); swingHud.result('No swing', 'keep holding: pull back, then push forward to hit', '', 3);
   });
   function readInput() {
@@ -413,7 +417,7 @@ export default async function mount(app) {
     const m = look.take();
     if (golfer.state === 'addressing' && !flyover) {
       if (swing.swinging) { // feature 11: the aim holds still while you swing
-        const res = swing.move(m.x, m.y, performance.now());
+        const res = swingFeed.drain(swing);
         golfer.setPower(swing.power);
         if (res) hitSwing(res);
       } else golfer.setAim(golfer.aimYaw - m.x * cam.tuning.lookSens * 0.6);
