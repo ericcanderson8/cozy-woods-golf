@@ -713,10 +713,15 @@ if (!has('--skip-browser')) {
     await shot(A, '10-timer-A');
     const ends = await Promise.all(tabs.map((p) => until(p, () => window.game.play.phase === 'scores', null, 60000)));
     const tEnd = L.events.find((e) => e.type === 'holeEnd');
-    await A.waitForTimeout(800);
+    // wait until every tab has drawn the same board (each tab draws it when its own snapshot arrives), up to 10 s
+    const boardText = () => { const t = document.getElementById('mp-board-table'); return t ? t.innerText.replace(/\(you\)/g, '').replace(/\s+/g, ' ') : null; };
+    for (let i = 0; i < 50; i++) { const tx = await Promise.all(tabs.map((p) => p.evaluate(boardText))); if (tx[0] && tx.every((x) => x === tx[0])) break; await A.waitForTimeout(200); }
     const boards = await Promise.all(tabs.map((p) => p.evaluate(() => { const t = document.getElementById('mp-board-table'); const b = document.getElementById('mp-board'); return { text: t ? t.innerText.replace(/\(you\)/g, '').replace(/\s+/g, ' ') : null, shown: b && getComputedStyle(b).display !== 'none' }; })));
     for (let i = 0; i < 3; i++) await shot(tabs[i], `11-hole1-board-${'ABC'[i]}`);
-    check('scoring', ends.every(Boolean) && tEnd && Math.abs(tEnd.st - sunk.timerEnd) < 120, `hole 1 ended ${tEnd ? tEnd.st - sunk.st : '?'} ms after the first finish (the others never finished)`);
+    // the server ends the hole on its first tick after the timer runs out: never early, and under load a tick can be a
+    // few hundred ms late (once 180 ms, 2026-12-01), so allow up to 1 s late
+    const lateMs = tEnd ? tEnd.st - sunk.timerEnd : null;
+    check('scoring', ends.every(Boolean) && tEnd && lateMs >= 0 && lateMs < 1000, `hole 1 ended ${tEnd ? tEnd.st - sunk.st : '?'} ms after the first finish (the others never finished; ${lateMs} ms after the timer, limit 0-1000)`);
     check('scoring', boards.every((b) => b.shown && b.text && b.text === boards[0].text), `scoreboard between holes shown and identical on all 3 tabs (ignoring "(you)"): ${JSON.stringify(boards[0].text)}`);
     if (tEnd) {
       const res = tEnd.result, par = course[0].par;
