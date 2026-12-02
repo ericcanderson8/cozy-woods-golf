@@ -448,7 +448,7 @@ if (!has('--skip-browser')) {
   }
   // free the cursor (Esc), put the mouse back in the middle, click to capture again: lets the next turn start in bounds
   async function recentre(p) {
-    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(150); { const r = p.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */
     await p.mouse.move(VW / 2, VH / 2); mpos.set(p, { x: VW / 2, y: VH / 2 });
     await p.mouse.click(VW / 2, VH / 2); await p.waitForTimeout(250);
   }
