@@ -50,6 +50,7 @@ const ITEMS = {
   cliff: "the golfer can't climb slopes steeper than maxGrade (cliffs, the rock bank); normal hills still walkable",
   det: 'deterministic and runs in Node',
   old: 'tests for 01, 02, 03, 04 and 05 still pass',
+  ring: 'the landing ring is hidden by ground in front of it (a faint ghost still shows it) and lies nearly flat on the rock bank (owner bug 2026-12-01)',
 };
 const notes = [];
 function check(key, ok, note) {
@@ -639,6 +640,34 @@ if (!SKIP_BROWSER) {
   } catch (e) {
     check('full', false, `browser run threw: ${e.stack || e.message}`);
   }
+  // owner bug 2026-12-01: aimed at the rock bank on hole 2, the ring stood upright on the wall and was drawn over the
+  // grass in front of it. Setup moves the ball below the bank (place(), only to get there); the aim and pull are real.
+  try {
+    const rp = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await rp.goto(`http://localhost:${port}/?island=golfer&hole=2`);
+    await rp.waitForFunction(() => window.game && window.game.ready, null, { timeout: 60000 }); await rp.waitForTimeout(1000);
+    await rp.evaluate(() => { const g = window.game.golfer; const x = 128, h = g.heightAt(x, 0); g.flow.place([x, h + 0.06, 0]); Object.assign(g.golfer.position, { x: x - 1.2, y: h + 0.1, z: 0 }); });
+    await rp.waitForTimeout(800); await rp.mouse.click(640, 240); await rp.waitForTimeout(300);
+    await rp.keyboard.press('e'); await rp.waitForTimeout(600); await rp.keyboard.press('2'); await rp.waitForTimeout(200);
+    let onRock = null;
+    for (const pull of [62, 64, 66, 68, 70, 72]) {
+      await rp.mouse.move(640, 144); await rp.mouse.down();
+      for (let k = 1; k <= 10; k++) { await rp.mouse.move(640, 144 + pull * k / 10); await rp.waitForTimeout(12); }
+      await rp.waitForTimeout(300);
+      const pv = await rp.evaluate(() => { const p0 = window.game.golfer.preview; const p = typeof p0 === 'function' ? p0() : p0; const L = p && p.landing; return p && L ? { surface: L.surface, normalY: window.game.golfer.flow.sim.heightfield.normalAt(L.x, L.z).y, tilt: p.ringTiltDeg, depth: p.ringDepth } : null; });
+      await rp.mouse.down({ button: 'right' }); await rp.mouse.up({ button: 'right' }); await rp.mouse.up(); await rp.waitForTimeout(250);
+      if (process.env.RING_DEBUG) console.log('ring aim', pull, JSON.stringify(pv));
+      if (pv && pv.surface === 'rock' && pv.normalY < Math.cos(40 * Math.PI / 180)) { onRock = { pull, ...pv }; break; }
+    }
+    if (!onRock) check('ring', false, 'no chipper aim landed the preview on the steep rock bank');
+    else {
+      const ground = Math.acos(onRock.normalY) * 180 / Math.PI;
+      check('ring', onRock.tilt <= 25.5, `on the rock bank (ground ${ground.toFixed(0)} deg steep) the ring tilts only ${onRock.tilt.toFixed(1)} deg (at most 25), so it lies nearly flat instead of standing on the wall`);
+      check('ring', onRock.depth.solid.every(Boolean) && onRock.depth.ghost.every(([dt, op]) => dt === false && op <= 0.35),
+        `ring, fill, dot and post are depth-tested (ground in front hides them: ${JSON.stringify(onRock.depth.solid)}); faint ghosts without depth show a hidden ring (${JSON.stringify(onRock.depth.ghost)})`);
+    }
+    await rp.close();
+  } catch (e) { check('ring', false, `ring check threw: ${e.message}`); }
   await browser.close();
 
   // replay the browser hole in Node: one flow, the same shots in order
