@@ -13,18 +13,18 @@
  {
   "id": "K2",
   "file": "tree_pine.glb",
-  "label": "Spruce (tiered, round 5)",
-  "tris": 2848,
+  "label": "Spruce (branch-built: fronds in whorls round a dark core, round 6)",
+  "tris": 1988,
   "size_m": [
+   5.41,
    5.16,
-   5.52,
    6.65
   ]
  },
  {
   "id": "K3",
   "file": "tree_autumn.glb",
-  "label": "Autumn tree (v2, clumped crown, birch fork, round 5)",
+  "label": "Autumn tree (v2, clumped crown, painted birch bark, round 6)",
   "tris": 2147,
   "size_m": [
    3.62,

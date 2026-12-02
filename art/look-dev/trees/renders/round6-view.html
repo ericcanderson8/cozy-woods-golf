@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trees round 6 – look-dev</title>
+<style>
+  body { margin: 0; background: #1f2420; color: #efe7d8; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #b9b2a3; margin: 0 0 32px; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p, li { color: #d6cfc0; max-width: 80ch; }
+  p { margin: 0 0 12px; }
+  ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  figure { margin: 0; }
+  figcaption { font-size: 14px; color: #b9b2a3; margin-top: 6px; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td, th { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid #3a413b; }
+  th { color: #b9b2a3; font-weight: 500; }
+  a { color: #9fd0a0; }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; }
+  dialog img { max-height: 94vh; width: auto; max-width: 96vw; cursor: zoom-out; }
+  dialog::backdrop { background: rgba(0,0,0,.85); }
+  @media (max-width: 800px) { .pair, .three { grid-template-columns: 1fr; } }
+</style></head>
+<body><main>
+  <h1>Trees, round 6</h1>
+  <p class="sub">Branch poc/tree-v2. Click any picture to enlarge. Live: <a href="http://localhost:8750/?island=golfer&hole=2">hole 2 (toon)</a> and <a href="http://localhost:8750/?island=golfer&hole=2&toon=0">&amp;toon=0</a>. The round trees are unchanged from round 5. Earlier: <a href="round5-view.html">round 5</a>.</p>
+
+  <h2>What changed</h2>
+  <ol>
+    <li><b>Spruce built from branches.</b> One branch mesh: a flat tapered frond, widest a little before the middle, with a pointed tip. It droops, then curves back up at the end, has a slight fold along the midrib and a gently scalloped (not sawtooth) edge. It is 38 triangles.</li>
+    <li><b>Whorls.</b> 6 whorls of 7/7/7/6/6/5 branches, each turned against the one below, getting shorter toward the top (2.75 m down to 0.85 m), with random spin, size, tilt and droop. A small top whorl and a slim leader finish the top. That's 38 branches in all, fewer and bigger than the first spruce.</li>
+    <li><b>Dark inner cone.</b> A slim dark-green cone sits inside the branches, so you can't see through the gaps. The trunk still shows at the base.</li>
+    <li><b>Shading.</b> Branch normals point out from the trunk axis, so the tree lights like one soft cone. Colour follows the height gradient, and each branch is lighter toward its tip and darker near the trunk. The underside of each branch is drawn darker in the game, so the layers read even though the trees don't receive shadows.</li>
+    <li><b>Birch bark.</b> A small painted texture replaces the grey rectangles: a warm off-white base with many thin near-black horizontal dashes of different lengths, scattered unevenly in clusters; two dark V-shaped branch scars below the fork; and darker, rougher grey-brown patches at the foot. The forked trunk from round 5 is kept.</li>
+  </ol>
+  <p><b>Why a texture and not vertex colours:</b> the dashes are 1–4 cm tall. Painting them with vertex colours would need a ring of vertices every couple of centimetres up the trunk (thousands of extra triangles). The texture costs no triangles. It is a 256×1024 PNG (about 130 KB in the glb) and the autumn tree is still one draw call. Its leaves sample a white corner of the texture, so they look exactly as in round 5. kit.js now passes the texture through, with a little anisotropic filtering.</p>
+
+  <h2>Spruce in the game, near</h2>
+  <div class="three">
+    <figure><img src="r6-ingame-near-pine-r5.png" alt="Spruce near, round 5"><figcaption>Round 5</figcaption></figure>
+    <figure><img src="r6-ingame-near-pine-toon.png" alt="Spruce near, round 6 toon"><figcaption>Round 6, toon (default)</figcaption></figure>
+    <figure><img src="r6-ingame-near-pine-soft.png" alt="Spruce near, round 6 soft"><figcaption>Round 6, soft (&amp;toon=0)</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="r6-ingame-low-pine-r5.png" alt="Spruce, Round 5, golfer height"><figcaption>Round 5, golfer height</figcaption></figure>
+    <figure><img src="r6-ingame-low-pine-toon.png" alt="Spruce, Round 6, golfer height"><figcaption>Round 6, golfer height</figcaption></figure>
+  </div>
+
+  <h2>Spruce in the game, sun-side three-quarter view</h2>
+  <div class="three">
+    <figure><img src="r6-canopy-pine-r5.png" alt="Spruce sun side, round 5"><figcaption>Round 5</figcaption></figure>
+    <figure><img src="r6-canopy-pine-toon.png" alt="Spruce sun side, round 6 toon"><figcaption>Round 6, toon (default)</figcaption></figure>
+    <figure><img src="r6-canopy-pine-soft.png" alt="Spruce sun side, round 6 soft"><figcaption>Round 6, soft (&amp;toon=0)</figcaption></figure>
+  </div>
+
+  <h2>Spruce in Blender</h2>
+  <div class="pair">
+    <figure><img src="r5-spruce-compare.png" alt="Spruce, Round 5 (original pine on the left)"><figcaption>Round 5 (original pine on the left)</figcaption></figure>
+    <figure><img src="r6-spruce-compare.png" alt="Spruce, Round 6"><figcaption>Round 6</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="r5-spruce-side-golfer.png" alt="Spruce side, Round 5, golfer height"><figcaption>Round 5, golfer height</figcaption></figure>
+    <figure><img src="r6-spruce-side-golfer.png" alt="Spruce side, Round 6, golfer height"><figcaption>Round 6, golfer height</figcaption></figure>
+  </div>
+
+  <h2>Birch bark in the game, close</h2>
+  <div class="three">
+    <figure><img src="r6-ingame-birch-r5.png" alt="Birch close, round 5"><figcaption>Round 5</figcaption></figure>
+    <figure><img src="r6-ingame-birch-toon.png" alt="Birch close, round 6 toon"><figcaption>Round 6, toon (default)</figcaption></figure>
+    <figure><img src="r6-ingame-birch-soft.png" alt="Birch close, round 6 soft"><figcaption>Round 6, soft (&amp;toon=0)</figcaption></figure>
+  </div>
+
+  <h2>Birch in Blender</h2>
+  <div class="pair">
+    <figure><img src="r5-bark-closeup.png" alt="Bark, Round 5 trunks"><figcaption>Round 5 trunks</figcaption></figure>
+    <figure><img src="r6-bark-closeup.png" alt="Bark, Round 6 (birch, third from left)"><figcaption>Round 6 (birch, third from left)</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="r5-v2-closeup.png" alt="Round and autumn, Round 5"><figcaption>Round 5</figcaption></figure>
+    <figure><img src="r6-v2-closeup.png" alt="Round and autumn, Round 6 (only the bark changed)"><figcaption>Round 6 (only the bark changed)</figcaption></figure>
+  </div>
+
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="r6-birch-bark-texture.png" alt="The painted birch bark texture" style="max-width:256px"><figcaption>The bark texture (the plain top strip is what the leaves sample)</figcaption></figure>
+    <figure><img src="r6-ingame-near-autumn-toon.png" alt="Autumn birches in the game"><figcaption>Autumn birches in the game</figcaption></figure>
+  </div>
+
+  <h2>From the tee</h2>
+  <div class="three">
+    <figure><img src="r6-ingame-tee-r5.png" alt="Tee view, round 5"><figcaption>Round 5</figcaption></figure>
+    <figure><img src="r6-ingame-tee-toon.png" alt="Tee view, round 6 toon"><figcaption>Round 6, toon (default)</figcaption></figure>
+    <figure><img src="r6-ingame-tee-soft.png" alt="Tee view, round 6 soft"><figcaption>Round 6, soft (&amp;toon=0)</figcaption></figure>
+  </div>
+
+  <h2>Cost</h2>
+  <table>
+    <tr><th>Tree</th><th>Round 5</th><th>Round 6</th></tr>
+    <tr><td>Spruce</td><td>2,848</td><td>1,988 triangles (38 branches, inner cone, trunk)</td></tr>
+    <tr><td>Autumn (birch)</td><td>2,147</td><td>2,147 triangles + one 256×1024 bark texture</td></tr>
+    <tr><td>Round</td><td>2,962</td><td>2,962 triangles (unchanged, same file)</td></tr>
+  </table>
+  <p style="margin-top:12px">Hole 2 draws about 513,000 triangles per frame (530,000 in round 5). It holds 60 fps with both materials, with frames at about 3.6 to 6.2 ms (noisy, another suite is running on this Mac).</p>
+</main>
+<dialog id="d"><img id="di" alt=""></dialog>
+<script>
+  const d = document.getElementById('d'), di = document.getElementById('di');
+  document.querySelectorAll('main img').forEach(i => i.onclick = () => { di.src = i.src; di.alt = i.alt; d.showModal(); });
+  d.onclick = () => d.close();
+</script>
+</body></html>

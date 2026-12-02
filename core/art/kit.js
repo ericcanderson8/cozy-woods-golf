@@ -57,11 +57,14 @@ export function kitParts(name) {
       // *smooth* (tree v2) keep the exported normals: their leaves carry the crown's custom normals so the canopy
       // lights as one soft shape; they are two-sided, and the back of a leaf keeps the same (outward) normal
       const smooth = /smooth/.test(o.material.name);
-      const opts = { color: o.material.color, vertexColors: !!geometry.attributes.color, name: o.material.name };
+      // map: the birch bark texture (tree v2 autumn); its leaves sample a white corner of it
+      const opts = { color: o.material.color, vertexColors: !!geometry.attributes.color, name: o.material.name, map: o.material.map || null };
+      if (opts.map) opts.map.anisotropy = 4;   // bark dashes stay crisp on the slanted trunk
       const material = smooth && TOON ? new THREE.MeshToonMaterial({ ...opts, gradientMap: ramp || (ramp = toonRamp()) })
         : new THREE.MeshLambertMaterial({ ...opts, flatShading: !smooth });
       if (smooth) {
         const twoSided = o.material.side === THREE.DoubleSide;
+        const backdark = /backdark/.test(o.material.name);
         if (twoSided) material.side = THREE.DoubleSide;
         const h = (geometry.computeBoundingBox(), Math.max(1, geometry.boundingBox.max.y));
         material.onBeforeCompile = (sh) => {
@@ -87,8 +90,11 @@ export function kitParts(name) {
   transformed += (wLoc * wSw + wSide * 0.25 * sin(uWTime * 1.1 + wPh * 1.3)) * (uWStr * 0.22 * wK);
   transformed += vec3(sin(uWTime * 4.1 + position.x * 2.3 + wPh), 0.0, cos(uWTime * 3.7 + position.z * 2.1 + wPh)) * (uWStr * 0.025 * wK);`);
           if (twoSided) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif');
+          // *backdark* (spruce branches): the underside of each branch is darker than its top (same normal both
+          // sides, so the tree still lights as one cone, but the layers separate)
+          if (backdark) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= gl_FrontFacing ? 1.0 : 0.55;');
         };
-        material.customProgramCacheKey = () => `kit-smooth-${TOON ? 't' : 'l'}${twoSided ? 2 : 1}-${h.toFixed(2)}`;
+        material.customProgramCacheKey = () => `kit-smooth-${TOON ? 't' : 'l'}${twoSided ? 2 : 1}${backdark ? 'b' : ''}-${h.toFixed(2)}`;
       }
       out.push({ geometry, material });
     });

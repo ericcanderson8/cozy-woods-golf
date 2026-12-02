@@ -412,8 +412,9 @@ def bark_colours(me, P, rng, vals):
             g = gl.data[vi].value if gl else 0.5
             n = noise.noise(v * 1.4 + off)
             if kind == 'birch':
-                c = mix(base, light, 0.3 * (1 - g))
-                c = mix(c, dark, min(0.8, 0.12 * g + (0.55 if streak else 0) + max(0, 0.4 - v.z) * 1.6 * g))
+                # round 6: the bark is a painted texture (birch_bark_image); the vertex colour only adds a soft
+                # furrow shade so the trunk's plates still read
+                c = tuple(1.0 - 0.1 * g for _ in range(3))
             else:
                 c = mix(base, dark, 0.95 * g ** 0.8)                # furrows
                 c = mix(c, light, 0.65 * (1 - g) ** 1.5)            # ridge tops
@@ -424,10 +425,10 @@ def bark_colours(me, P, rng, vals):
                     c = mix(c, moss, min(0.75, max(0.0, 1.1 - v.z * 0.9) * side * (0.6 + 0.4 * n) * (0.5 + 0.5 * (1 - g))))
             vals[li * 4:li * 4 + 4] = (*c, 1)
 
-def vcol_material():
-    m = bpy.data.materials.get('tree_v2_smooth')
+def vcol_material(name='tree_v2_smooth'):
+    m = bpy.data.materials.get(name)
     if m: return m
-    m = bpy.data.materials.new('tree_v2_smooth'); m.use_nodes = True
+    m = bpy.data.materials.new(name); m.use_nodes = True
     nt = m.node_tree; b = nt.nodes['Principled BSDF']
     a = nt.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Col'
     nt.links.new(a.outputs['Color'], b.inputs['Base Color'])
@@ -472,6 +473,7 @@ def build(variant='round', seed=None, name=None):
     facet_normals(tr); colour(tr, P, 'trunk', rng)
     norms = corner_normals(tr) + clump_shading(bl, P, cl, z0, z1, 'blob') + clump_shading(lv, P, cl, z0, z1, 'leaves')
     parts = [tr, bl, lv]
+    n_trunk = len(tr.data.polygons)
     bpy.data.objects.remove(lf, do_unlink=True)
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts: o.select_set(True)
@@ -481,18 +483,24 @@ def build(variant='round', seed=None, name=None):
     ob.name = name or f'tree_v2_{variant}'; ob.data.name = ob.name
     for p in ob.data.polygons: p.use_smooth = True
     ob.data.normals_split_custom_set(norms)
-    ob.data.materials.clear(); ob.data.materials.append(vcol_material())
+    ob.data.materials.clear()
+    if P['trunk'] == 'birch':
+        birch_uvs(ob, P['height'], set(range(n_trunk)))
+        ob.data.materials.append(birch_material(bpy.data.images.get('birch_bark') or birch_bark_image()))
+    else:
+        ob.data.materials.append(vcol_material())
     for a in [a.name for a in ob.data.attributes if a.name in ('groove', 'leaf_rand', 'sk', 'sr', 'st')]:
         ob.data.attributes.remove(ob.data.attributes[a])
     return ob
 
 # ───────── spruce: many feathery sprays round a tapered trunk ─────────
 SPRUCE = {
-    # tiered spruce: tiers (rim height, top height, rim radius) from the bottom; grad = bottom -> middle -> top of tree
-    'spruce':   dict(seed=11, height=6.6, trunk='spruce', grad=('#24564A', '#3E8556', '#A6CB60'), under='#24483C',
-                     tiers=[(0.95, 2.75, 2.3), (2.25, 3.95, 1.8), (3.4, 4.95, 1.4), (4.45, 5.75, 0.95), (5.3, 6.6, 0.55)]),
-    'spruce_b': dict(seed=31, height=6.3, trunk='spruce', grad=('#24564A', '#3E8556', '#A6CB60'), under='#24483C',
-                     tiers=[(1.0, 2.85, 2.15), (2.4, 4.05, 1.6), (3.65, 5.15, 1.1), (4.75, 6.3, 0.62)]),
+    # branch-built spruce (round 6): whorls of one frond mesh round a dark inner cone. grad = bottom -> middle -> top
+    # of the tree; under = the inner cone / shade near the trunk
+    'spruce':   dict(seed=11, height=6.6, trunk='spruce', grad=('#24564A', '#3E8556', '#A6CB60'), under='#183A30',
+                     whorls=6, z0=1.75, len0=2.75, len1=0.85),
+    'spruce_b': dict(seed=31, height=6.2, trunk='spruce', grad=('#24564A', '#3E8556', '#A6CB60'), under='#183A30',
+                     whorls=5, z0=1.7, len0=2.6, len1=0.85),
 }
 
 def _strip(bm, A, B, flip):
@@ -609,13 +617,13 @@ def spruce_trunk(P, rng):
     n = 7
     for i in range(n + 1):
         t = i / n
-        path.append(Vector((lean.x * t, lean.y * t, -0.05 + t * (H - 0.15))))
+        path.append(Vector((lean.x * t, lean.y * t, -0.05 + t * (H - 0.7))))
         radii.append(0.24 * (1 - t) + 0.02 * t + 0.12 * max(0, 1 - t * 7) ** 2)
     _tube(bm, path, radii, 12, rng, ridge=0.14, twist=0.04, nz=0.06)
     # the core is just wood: a few short bare twig stubs on the trunk inside the crown (3-sided, 6 tris each)
     r2 = random.Random(P['seed'] * 7 + 1)
     for j in range(10):
-        t = r2.uniform(0.2, 0.8); z = -0.05 + t * (H - 0.15); a = r2.uniform(0, 6.3)
+        t = r2.uniform(0.25, 0.65); z = -0.05 + t * (H - 0.15); a = r2.uniform(0, 6.3)
         rt = 0.24 * (1 - t) + 0.02 * t
         d = Vector((math.cos(a), math.sin(a), r2.uniform(-0.5, -0.1))).normalized()
         base = Vector((lean.x * t, lean.y * t, z))
@@ -712,57 +720,112 @@ def spruce_tier(bm, L, P, rng, zr, zt, R, last, sides=22, ti=0):
         for f in ((bl, br, sr, sl), (sl, sr, nt), (sl, nt, tl), (nt, sr, tr_)):
             bm.faces.new(f)
 
+def frond(bm, M, L, layers, rng, droop=0.24, curl=0.16, stations=10, nsc=4, wk=1.0):
+    """One spruce branch: a flat tapered frond along +X (widest a little before the middle, pointed tip), drooping
+    then curving back up at the end, a slight fold along the midrib, gently scalloped edges. Built straight into
+    bm through the matrix M. Layers: t (0 base .. 1 tip), e (0 midrib .. 1 edge), kind (0 frond)."""
+    tl, el, kl = layers
+    W = 0.42 * L * wk
+    def pt(t, side):
+        w = W * (math.sin(math.pi * t ** 0.85) ** 0.9 + 0.1 * (1 - t))
+        w *= 1 - 0.09 * (0.5 - 0.5 * math.cos(2 * math.pi * nsc * t))        # gentle scallops (not teeth)
+        z = L * (-droop * math.sin(0.75 * math.pi * t) + curl * t ** 4) - 0.38 * w * abs(side)   # folded along the midrib
+        return Vector((t * L, side * w, z))
+    def new(co, t, e):
+        v = bm.verts.new(M @ co); v[tl] = t; v[el] = e; v[kl] = 0
+        return v
+    rows = []
+    for i in range(stations):
+        t = i / stations
+        rows.append((new(pt(t, -1), t, 1), new(pt(t, 0), t, 0), new(pt(t, 1), t, 1)))
+    tip = new(pt(1.0, 0), 1.0, 0)
+    for (l0, m0, r0), (l1, m1, r1) in zip(rows, rows[1:]):
+        bm.faces.new((l1, m1, m0, l0)); bm.faces.new((m1, r1, r0, m0))
+    l0, m0, r0 = rows[-1]
+    bm.faces.new((tip, m0, l0)); bm.faces.new((r0, m0, tip))
+
+def inner_cone(bm, layers, P, lens, zs, sides=14):
+    """Slim dark cone inside the branches (blocks the view through the gaps); kind 1."""
+    tl, el, kl = layers
+    H = P['height']
+    prof = [(zs[0] - 0.35, 0.02)] + [(z - 0.3, l * 0.34) for z, l in zip(zs, lens)] + [(H - 0.5, 0.05)]
+    prof[1] = (prof[1][0], prof[1][1] * 0.9)
+    rings = []
+    for z, r in prof:
+        ring = []
+        for k in range(sides):
+            a = 2 * math.pi * k / sides
+            v = bm.verts.new(Vector((math.cos(a) * r, math.sin(a) * r, z))); v[tl] = 0; v[el] = 0; v[kl] = 1
+            ring.append(v)
+        rings.append(ring)
+    for A, B in zip(rings, rings[1:]):
+        for k in range(sides):
+            bm.faces.new((A[k], A[(k + 1) % sides], B[(k + 1) % sides], B[k]))
+
 def build_spruce(variant='spruce', seed=None, name=None):
-    """Tiered spruce: a few big drooping cone tiers (lighter tops, dark undersides) with a fringe of needle points and
-    a few needle cards at each rim, round a barked trunk that shows at the base and is the wooden core."""
+    """Spruce from branches: one frond mesh copied into 5-6 whorls of 5-7 round a barked trunk, shrinking toward the
+    top, rotated between whorls, a leader at the top, and a slim dark inner cone so the gaps don't show through.
+    Normals point out from the trunk axis (the tree lights like one soft cone); vertex colours carry the height
+    gradient, lighter branch tips, darker near the trunk (the game darkens the branches' undersides: material
+    name *backdark*)."""
     P = dict(SPRUCE[variant]); seed = P['seed'] if seed is None else seed
     rng = random.Random(seed)
+    H = P['height']
     tr = spruce_trunk(P, rng)
     bm = bmesh.new()
-    L = tuple(bm.verts.layers.float.new(k) for k in ('kind', 'u', 'nx', 'ny', 'nz'))
-    for k in ('sk', 'sr', 'st', 'ti'): bm.verts.layers.float.new(k)
-    tiers = [(zr + rng.uniform(-0.05, 0.05), zt, R * rng.uniform(0.95, 1.05)) for zr, zt, R in P['tiers']]
-    for i, (zr, zt, R) in enumerate(tiers):
-        spruce_tier(bm, L, P, rng, zr, zt, R, i == len(tiers) - 1, ti=i)
-    me = bpy.data.meshes.new('tiers'); bm.to_mesh(me); bm.free()
+    layers = tuple(bm.verts.layers.float.new(k) for k in ('t', 'e', 'kind'))
+    nw = P['whorls']; z0, z1 = P['z0'], H - 1.05
+    zs, lens = [], []
+    yaw0 = rng.uniform(0, 6.3)
+    nb_total = 0
+    for i in range(nw):
+        h = i / (nw - 1)
+        z = z0 + (z1 - z0) * h ** 0.92 + rng.uniform(-0.06, 0.06)
+        Lw = P['len1'] + (P['len0'] - P['len1']) * (1 - h)
+        zs.append(z); lens.append(Lw)
+        n = 7 if i < 3 else 6 if i < nw - 1 else 5
+        yaw0 += math.pi / n + rng.uniform(-0.2, 0.2)
+        for j in range(n):
+            yaw = yaw0 + 2 * math.pi * j / n + rng.uniform(-0.18, 0.18)
+            L = Lw * rng.uniform(0.88, 1.08)
+            pitch = math.radians(rng.uniform(6, 14) + 4 * h)                # base tilts down a little
+            roll = math.radians(rng.uniform(-22, 22))
+            M = (Matrix.Translation((math.cos(yaw) * 0.08, math.sin(yaw) * 0.08, z + rng.uniform(-0.08, 0.08)))
+                 @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(pitch, 4, 'Y') @ Matrix.Rotation(roll, 4, 'X'))
+            frond(bm, M, L, layers, rng, droop=rng.uniform(0.17, 0.24) + 0.06 * h, curl=rng.uniform(0.12, 0.2))
+            nb_total += 1
+    # top: a small whorl tilted up, and the leader
+    zt = H - 0.62
+    for j in range(4):
+        yaw = yaw0 + 0.4 + 2 * math.pi * j / 4
+        M = Matrix.Translation((0, 0, zt)) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(math.radians(12), 4, 'Y')
+        frond(bm, M, 0.75, layers, rng, droop=0.12, curl=0.1, stations=6, nsc=2)
+    M = Matrix.Translation((0, 0, H - 0.9)) @ Matrix.Rotation(yaw0, 4, 'Z') @ Matrix.Rotation(math.radians(-86), 4, 'Y')
+    frond(bm, M, 0.9, layers, rng, droop=0.0, curl=0.0, stations=6, nsc=2, wk=0.4)
+    inner_cone(bm, layers, P, lens, zs)
+    me = bpy.data.meshes.new('branches'); bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = True
-    sp = bpy.data.objects.new('tiers', me); bpy.context.scene.collection.objects.link(sp)
-    # colours: whole-tree gradient by height, each tier lighter on top and darker toward the rim; inner skin dark
-    H = P['height']; under = lin(P['under'])
+    sp = bpy.data.objects.new('branches', me); bpy.context.scene.collection.objects.link(sp)
+    # colours
+    under = lin(P['under']); light = lin(P['grad'][2])
     attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); vals = [0.0] * (len(me.loops) * 4)
-    A = me.attributes; kind, uu, tia = A['kind'].data, A['u'].data, A['ti'].data
-    for li, lp in enumerate(me.loops):
-        vi = lp.vertex_index; v = me.vertices[vi].co; k = kind[vi].value; u = uu[vi].value
-        c = grad3(P['grad'], v.z / H)
-        ti = int(round(tia[vi].value))
-        if k > 1.5 and k < 2.5:   # under the tier (lighter right at the rim: no ink line)
-            c = tuple(x * (0.8 + 0.25 * min(1.0, max(0.0, u - 0.85) / 0.15)) for x in mix(c, under, 0.6))
-        else:
-            # the band of each tier the sun reaches (below the tier above's rim) is lighter and warmer; the part
-            # tucked under the tier above is in its shadow (baked: the trees don't receive live shadows);
-            # a little darker again toward the rim and down the cards
-            sh = 0.0
-            if ti + 1 < len(tiers):
-                zr2, zt2, R2 = tiers[ti + 1]
-                sh = min(1.0, max(0.0, (R2 * 1.02 + 0.5 - v.xy.length) / 0.35)) * (1.0 if v.z < zr2 + 0.4 else 0.0)   # reaches past the rim above, like a sun shadow
-            lift = max(0.0, 1.0 - abs(u - 0.8) / 0.3) * 0.5 if ti + 1 < len(tiers) else max(0.0, 1.0 - u) * 0.45
-            c = mix(c, lin(P['grad'][2]), lift * (1 - sh))
-            c = mix(c, tuple(x * 0.7 for x in under), sh * 0.75)
-            c = mix(c, under, min(0.4, max(0.0, u - 0.92) * 1.2))
-        vals[li * 4:li * 4 + 4] = (*c, 1)
-    attr.data.foreach_set('color', vals); me.color_attributes.active_color = attr
-    # normals: each tier's smooth cone normal, blended 25% with the whole tree's cone so the tiers still read but
-    # the tree as a whole lights softly; fringe and cards take their tier's normal
+    A = me.attributes; ta, ea, ka = A['t'].data, A['e'].data, A['kind'].data
     norms = []
-    nxa, nya, nza = A['nx'].data, A['ny'].data, A['nz'].data
-    for lp in me.loops:
-        vi = lp.vertex_index; v = me.vertices[vi].co
-        n = Vector((nxa[vi].value, nya[vi].value, nza[vi].value))
-        if kind[vi].value < 1.5 or kind[vi].value > 2.5:
-            env = (Vector((v.x, v.y, 0)).normalized() * 0.8 + Vector((0, 0, 0.6))).normalized() if v.xy.length > 1e-4 else Vector((0, 0, 1))
-            n = (n * 0.8 + env * 0.2 + Vector((0, 0, 0.15))).normalized()
+    for li, lp in enumerate(me.loops):
+        vi = lp.vertex_index; v = me.vertices[vi].co; t = ta[vi].value; k = ka[vi].value
+        c = grad3(P['grad'], v.z / H)
+        if k > 0.5:
+            c = mix(c, under, 0.8)
+        else:
+            c = mix(c, light, 0.42 * t ** 1.6)                        # lighter toward the tip
+            c = mix(c, under, 0.6 * (1 - t) ** 2.2)                   # darker toward the trunk
+            c = tuple(x * (1.0 - 0.06 * ea[vi].value) for x in c)     # edges a touch darker than the midrib
+        vals[li * 4:li * 4 + 4] = (*c, 1)
+        rad = Vector((v.x, v.y, 0))
+        n = (rad.normalized() * 0.82 + Vector((0, 0, 0.58))).normalized() if rad.length > 1e-4 else Vector((0, 0, 1))
         norms.append(tuple(n))
-    print('PARTS', variant, 'trunk', tris(tr), 'tiers', tris(sp))
+    attr.data.foreach_set('color', vals); me.color_attributes.active_color = attr
+    print('PARTS', variant, 'trunk', tris(tr), 'branches', nb_total, 'crown tris', tris(sp))
     facet_normals(tr); _trunk_colour(tr, P, rng)
     norms = corner_normals(tr) + norms
     bpy.ops.object.select_all(action='DESELECT')
@@ -772,10 +835,110 @@ def build_spruce(variant='spruce', seed=None, name=None):
     ob.name = name or f'tree_v2_{variant}'; ob.data.name = ob.name
     for p in ob.data.polygons: p.use_smooth = True
     ob.data.normals_split_custom_set(norms)
-    ob.data.materials.clear(); ob.data.materials.append(vcol_material())
-    for a in [a.name for a in ob.data.attributes if a.name in ('groove', 'sk', 'sr', 'st', 'kind', 'u', 'nx', 'ny', 'nz', 'ti')]:
+    ob.data.materials.clear(); ob.data.materials.append(vcol_material('tree_v2_smooth_backdark'))
+    for a in [a.name for a in ob.data.attributes if a.name in ('groove', 't', 'e', 'kind')]:
         ob.data.attributes.remove(ob.data.attributes[a])
     return ob
+
+# ───────── birch bark: a small painted texture (round 6) ─────────
+BARK_V = 0.88      # trunk/limbs use v 0..BARK_V of the texture (by height); above that it is plain white (the
+                   # crown samples it, so the vertex colours show unchanged)
+def birch_bark_image(seed=7, w=256, h=1024):
+    """Paint the birch bark: warm off-white with a little mottling, many thin near-black horizontal dashes
+    (lenticels) of varying length, clustered, some wrapping a good way round; one or two dark V branch scars; a
+    darker, rougher grey-brown foot. Returns a packed bpy image."""
+    import numpy as np
+    from mathutils import noise
+    rng = random.Random(seed)
+    img = np.ones((h, w, 3), dtype=np.float32)
+    base = np.array(lin('#F2E4CB'), dtype=np.float32)
+    warm = np.array(lin('#E4CFAE'), dtype=np.float32)
+    ink = np.array(lin('#211B18'), dtype=np.float32)
+    foot = np.array(lin('#5A4D40'), dtype=np.float32)
+    top = int(h * BARK_V)
+    off = Vector((rng.uniform(0, 50), rng.uniform(0, 50), 0))
+    for y in range(top):
+        for x in range(w):
+            u, v = x / w, y / top
+            # tileable round the trunk: sample noise on a circle
+            p = Vector((math.cos(u * 6.2832) * 1.3, math.sin(u * 6.2832) * 1.3, v * 14)) + off
+            n = noise.noise(p) * 0.5 + 0.5
+            c = base * (1 - 0.35 * n) + warm * (0.35 * n)
+            # darker, rougher patches near the foot (patchy, fading out by ~15% of the height)
+            f = max(0.0, 1 - v / 0.15) ** 1.2
+            if f > 0:
+                r = noise.noise(p * 3.1 + Vector((7, 3, 1))) * 0.5 + 0.5
+                k = min(1.0, f * (0.55 + 0.9 * r))
+                c = c * (1 - k) + foot * k
+            img[y, x] = c
+    def dash(cx, cy, L, th, dark=1.0):
+        for dy in range(th):
+            yy = cy + dy
+            if yy < 0 or yy >= top: continue
+            for dx in range(-L // 2, L // 2 + 1):
+                xx = (cx + dx) % w
+                e = abs(dx) / (L / 2 + 1e-6)
+                a = dark * (1.0 if e < 0.75 else 1 - (e - 0.75) / 0.25) * (0.75 if dy in (0, th - 1) and th > 2 else 1)
+                img[yy, xx] = img[yy, xx] * (1 - a) + ink * a
+    # lenticels: clustered dashes, wider than tall
+    centres = [(rng.uniform(0, w), rng.uniform(top * 0.1, top * 0.98)) for _ in range(34)]
+    for _ in range(540):
+        if rng.random() < 0.7:
+            cx, cy = rng.choice(centres); cx += rng.gauss(0, 22); cy += rng.gauss(0, 26)
+        else:
+            cx, cy = rng.uniform(0, w), rng.uniform(top * 0.08, top)
+        L = int(rng.choice((rng.uniform(6, 18), rng.uniform(6, 18), rng.uniform(18, 46), rng.uniform(40, 90))))
+        dash(int(cx), int(cy), L, rng.choice((2, 2, 3, 3, 4)), rng.uniform(0.8, 1.0))
+    # V-shaped branch scars (point down), one or two
+    for _ in range(rng.choice((1, 2))):
+        cx, cy = rng.uniform(0, w), rng.uniform(top * 0.2, top * 0.32)   # on the main trunk, below the fork
+        arm = rng.uniform(26, 38)
+        for i in range(int(arm)):
+            for sgn in (-1, 1):
+                x = cx + sgn * i * 0.9; y = cy + i * 0.9
+                for t in range(7):
+                    yy = int(y) + t - 1 + (1 if i < 3 else 0)
+                    if 0 <= yy < top: img[yy, int(x) % w] = ink
+    im = bpy.data.images.new('birch_bark', w, h, alpha=False)
+    px = np.ones((h, w, 4), dtype=np.float32); px[:, :, :3] = img
+    # Blender images are stored linear for float -> keep as sRGB byte image: write gamma-encoded values
+    srgb = np.where(px[:, :, :3] <= 0.0031308, px[:, :, :3] * 12.92, 1.055 * np.power(np.clip(px[:, :, :3], 0, 1), 1 / 2.4) - 0.055)
+    px[:, :, :3] = srgb
+    im.pixels.foreach_set(px.ravel())
+    path = os.path.join(EXPORTS, 'birch_bark.png')
+    im.filepath_raw = path; im.file_format = 'PNG'; im.save()
+    im.pack()
+    return im
+
+def birch_material(img):
+    m = bpy.data.materials.get('tree_v2_smooth_birch')
+    if m: return m
+    m = bpy.data.materials.new('tree_v2_smooth_birch'); m.use_nodes = True
+    nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = img; tx.interpolation = 'Linear'
+    a = nt.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Col'
+    mul = nt.nodes.new('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'; mul.inputs['Factor'].default_value = 1.0
+    nt.links.new(tx.outputs['Color'], mul.inputs[6]); nt.links.new(a.outputs['Color'], mul.inputs[7])
+    nt.links.new(mul.outputs[2], b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = 0.95
+    try: b.inputs['Specular IOR Level'].default_value = 0.1
+    except Exception: pass
+    m.use_backface_culling = False
+    return m
+
+def birch_uvs(ob, H, trunk_polys):
+    """UV: u = angle round the trunk axis (seam fixed per face), v = height; every other face -> the white corner."""
+    me = ob.data
+    uv = me.uv_layers.new(name='UVMap')
+    for p in me.polygons:
+        if p.index in trunk_polys:
+            us = [(math.atan2(me.vertices[me.loops[li].vertex_index].co.y, me.vertices[me.loops[li].vertex_index].co.x) / (2 * math.pi)) % 1.0 for li in p.loop_indices]
+            if max(us) - min(us) > 0.5: us = [u + 1.0 if u < 0.5 else u for u in us]
+            for li, u in zip(p.loop_indices, us):
+                z = me.vertices[me.loops[li].vertex_index].co.z
+                uv.data[li].uv = (u * 2.0, min(BARK_V - 0.004, max(0.002, z / H * BARK_V)))
+        else:
+            for li in p.loop_indices: uv.data[li].uv = (0.5, 0.95)
 
 def facet_normals(ob, k=0.6):
     """Corner normals = mix of the smooth vertex normal and the face normal (k = face share): the trunk's ridges
@@ -901,5 +1064,9 @@ if __name__ == '__main__':
             rng = random.Random(seed)
             if v == 'spruce': P = dict(SPRUCE[v]); o = spruce_trunk(P, rng)
             else: P = dict(VARIANTS[v]); o, _, _ = trunk(P, rng)
-            facet_normals(o); _trunk_colour(o, P, rng); o.data.materials.append(vcol_material()); o.location = (x, 0, 0)
+            facet_normals(o); _trunk_colour(o, P, rng); o.location = (x, 0, 0)
+            if P['trunk'] == 'birch':
+                birch_uvs(o, P['height'], set(range(len(o.data.polygons))))
+                o.data.materials.append(birch_material(bpy.data.images.get('birch_bark') or birch_bark_image()))
+            else: o.data.materials.append(vcol_material())
         render(os.path.join(RENDERS, 'bark-closeup.png'), (0.0, -5.2, 1.4), (0.0, 0.0, 1.3), 32, samples)
