@@ -2,12 +2,12 @@
  {
   "id": "K1",
   "file": "tree_round.glb",
-  "label": "Broadleaf tree",
-  "tris": 352,
+  "label": "Broadleaf tree (v2 leafy)",
+  "tris": 4954,
   "size_m": [
-   3.65,
-   2.9,
-   5.58
+   4.2,
+   3.78,
+   5.68
   ]
  },
  {
@@ -24,12 +24,12 @@
  {
   "id": "K3",
   "file": "tree_autumn.glb",
-  "label": "Golden birch",
-  "tris": 428,
+  "label": "Autumn tree (v2 leafy, birch trunk)",
+  "tris": 4136,
   "size_m": [
-   2.86,
-   2.71,
-   6.27
+   3.75,
+   3.5,
+   6.06
   ]
  },
  {

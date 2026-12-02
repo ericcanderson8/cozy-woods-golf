@@ -30,8 +30,16 @@ export function kitParts(name) {
     g.scene.traverse((o) => {
       if (!o.isMesh) return;
       const geometry = o.geometry.clone().applyMatrix4(o.matrixWorld);
-      // Lambert, flat shaded: the kit is matte low-poly, and it is drawn many times
-      const material = new THREE.MeshLambertMaterial({ color: o.material.color, vertexColors: !!geometry.attributes.color, flatShading: true, name: o.material.name });
+      // Lambert, flat shaded: the kit is matte low-poly, and it is drawn many times. Exception: materials named
+      // *smooth* (tree v2) keep the exported normals: their leaves carry the crown's custom normals so the canopy
+      // lights as one soft shape; they are two-sided, and the back of a leaf keeps the same (outward) normal
+      const smooth = /smooth/.test(o.material.name);
+      const material = new THREE.MeshLambertMaterial({ color: o.material.color, vertexColors: !!geometry.attributes.color, flatShading: !smooth, name: o.material.name });
+      if (smooth && o.material.side === THREE.DoubleSide) {
+        material.side = THREE.DoubleSide;
+        material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif'); };
+        material.customProgramCacheKey = () => 'kit-smooth-2s';
+      }
       out.push({ geometry, material });
     });
     return out;
