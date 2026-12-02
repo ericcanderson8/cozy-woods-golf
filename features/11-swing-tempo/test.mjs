@@ -394,6 +394,38 @@ if (!has('--skip-golfer')) {
     const hud = await G(page, () => document.getElementById('gf-fps').textContent);
     check('fps', 1000 / avg >= 55, `golfer island at 1280x720 on the GPU over the whole run: average ${f1(1000 / avg)} fps (${dts.length} frames, 95th percentile frame ${f1(p95)} ms), HUD says "${hud}"`);
   });
+
+  // loop 2: a slow machine (CPU throttled 8x) must not eat the backswing, and a push that ends inside a slow frame
+  // (button let go right after the last move) must still hit. Real mouse moves only; runs after the fps sample.
+  await step('works', async () => {
+    const cdp = await ctx.newCDPSession(page);
+    const runs = [];
+    for (const [k, quickUp] of [[0, false], [1, false], [2, true]]) {
+      const st = await addressFresh(page); await page.keyboard.press('1'); await page.waitForTimeout(200);
+      const n0 = await G(page, () => window.game.golfer.log.filter((e) => e.type === 'swing').length);
+      const s0 = await G(page, () => window.game.golfer.strokes);
+      await G(page, () => { window.__qa.slow = []; window.__qa.slowOn = true; const f = () => { if (!window.__qa.slowOn) return; const n = performance.now(); window.__qa.slow.push(n); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+      const x = VW / 2; let y = 200;
+      await page.mouse.move(x, y); await page.waitForTimeout(100);
+      await page.mouse.down();
+      for (let i = 1; i <= 2; i++) { await page.mouse.move(x, y + 39 * i); await page.waitForTimeout(20); } y += 78; // pull 78 px
+      await page.waitForTimeout(250);
+      for (let i = 0; i < 8; i++) { y -= 130 / 8; await page.mouse.move(x, y); if (i < 7) await page.waitForTimeout(24); }
+      if (!quickUp) await page.waitForTimeout(60);
+      await page.mouse.up();
+      await page.waitForTimeout(1500);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      const r = await G(page, (n) => { const g = window.game.golfer; const sw = g.log.filter((e) => e.type === 'swing'); window.__qa.slowOn = false; const t = window.__qa.slow; const fps = t.length > 1 ? `${((t.length - 1) * 1000 / (t[t.length - 1] - t[0])).toFixed(0)} fps while throttled` : '?'; return { fps, sw: sw.length > n ? sw[sw.length - 1] : null, strokes: g.strokes, plank: g.swingResult }; }, n0);
+      runs.push({ k, quickUp, st, s0, ...r });
+      await waitRest(page, 15000);
+    }
+    const want = 78 / SWING.pullPx;
+    const pwOf = (r) => (r.sw && typeof r.sw.power === 'number' ? r.sw.power : NaN);
+    const desc = runs.map((r) => `${r.quickUp ? 'up at once' : 'normal'}: ${r.fps}, power ${f2(pwOf(r))}, push ${r.sw && Math.round(r.sw.ms)} ms, strokes ${r.s0}->${r.strokes}, "${r.plank}"`).join(' | ');
+    check('works', runs.every((r) => r.st === 'addressing' && r.strokes === r.s0 + 1 && Math.abs(pwOf(r) - want) < 0.03),
+      `slow machine (CPU 20x throttled, putter, 78 px pull): every swing hit with its full backswing (power ~${f2(want)}), including letting go in the same frame as the push: ${desc}`);
+  });
   await ctx.close();
 }
 
