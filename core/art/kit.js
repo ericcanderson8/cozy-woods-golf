@@ -83,6 +83,7 @@ export function kitParts(name) {
   vec3 wOrg = vec3(0.0); vec3 wLoc = vec3(uWDir.x, 0.0, uWDir.y);
   #endif
   float wPh = dot(wOrg.xz, vec2(0.37, 0.61));
+  wPh += 6.2832 * fract(sin(dot(wOrg.xz, vec2(12.9898, 78.233))) * 43758.5453);   // + a per-tree offset (fixed by its seeded spot)
   float wH = clamp(transformed.y / uWH, 0.0, 1.2); float wK = wH * wH;
   float wGust = 0.55 + 0.45 * sin(uWTime * 0.9 + wPh * 0.5);
   float wSw = (0.5 + 0.5 * sin(uWTime * 1.4 + wPh)) * wGust + 0.25 * sin(uWTime * 2.3 + wPh * 1.7);
@@ -104,7 +105,7 @@ export function kitParts(name) {
 }
 
 // one InstancedMesh per primitive of a kit piece, for a list of matrices
-export async function instanced(name, matrices, { shadows = true } = {}) {
+export async function instanced(name, matrices, { shadows = true, colors = null } = {}) {
   const parts = await kitParts(name);
   const g = new THREE.Group();
   g.name = `kit-${name}`;
@@ -112,6 +113,8 @@ export async function instanced(name, matrices, { shadows = true } = {}) {
     const im = new THREE.InstancedMesh(geometry, material, matrices.length);
     matrices.forEach((m, i) => im.setMatrixAt(i, m));
     im.instanceMatrix.needsUpdate = true;
+    // per-instance tint: three multiplies instanceColor into the vertex colours (toon and Lambert alike)
+    if (colors) colors.forEach((c, i) => im.setColorAt(i, c));
     im.computeBoundingSphere();
     // tree v2 pieces don't receive shadows: each leaf card shadowing the cards under it broke the soft canopy into
     // confetti, and on the spruce the shadow map buried the lit tier tops. Their shade is baked into the normals

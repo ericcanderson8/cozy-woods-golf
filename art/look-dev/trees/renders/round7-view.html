@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trees round 7 – look-dev</title>
+<style>
+  body { margin: 0; background: #1f2420; color: #efe7d8; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #b9b2a3; margin: 0 0 32px; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p, li { color: #d6cfc0; max-width: 80ch; }
+  p { margin: 0 0 12px; }
+  ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  figure { margin: 0; }
+  figcaption { font-size: 14px; color: #b9b2a3; margin-top: 6px; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td, th { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid #3a413b; }
+  th { color: #b9b2a3; font-weight: 500; }
+  a { color: #9fd0a0; }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; }
+  dialog img { max-height: 94vh; width: auto; max-width: 96vw; cursor: zoom-out; }
+  dialog::backdrop { background: rgba(0,0,0,.85); }
+  @media (max-width: 800px) { .pair, .three { grid-template-columns: 1fr; } }
+  .labels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 6px 0 0; font-size: 14px; color: #b9b2a3; text-align: center; }
+  .labels b { color: #efe7d8; font-weight: 600; }
+  .row { margin-bottom: 24px; }
+</style></head>
+<body><main>
+  <h1>Trees, round 7: variation</h1>
+  <p class="sub">Branch poc/tree-v2. Click any picture to enlarge. Live: <a href="http://localhost:8750/?island=golfer&hole=2">hole 2 (toon)</a> and <a href="http://localhost:8750/?island=golfer&hole=2&toon=0">&amp;toon=0</a>. Earlier: <a href="round6-view.html">round 6</a>.</p>
+
+  <h2>What changed</h2>
+  <ol>
+    <li><b>Blender: 5 seeded variants per type.</b> tree_v2.py builds each variant from a seed. The seed sets height, crown width and height, the number of puffs (3 to 5), and where they sit. It also sets the trunk lean and sideways curve, the fork height and which way the limbs run. Each variant also gets one of four crown layouts: dome, spread (wide and flat), tall (puffs stacked) and lopsided (puffs to one side). Style and colours are the same as round 5. Round green v0 is the round-5 tree itself.</li>
+    <li><b>Round autumn</b> is new: the brown bark trunk of the round tree with a gold and rust crown. <b>Birch</b> keeps the round-6 painted bark with a lighter, fresh-green crown. The bark differs per variant at no cost: each seed shifts and mirrors the bark around the trunk (UV offset), so the dashes never line up the same way.</li>
+    <li><b>Spruce</b> already takes a seed (build_spruce). As asked, no spruce variants are shipped: the game still uses the one round-6 spruce.</li>
+    <li><b>In the game</b>, every tree gets a full turn, a size of 0.8 to 1.2 with width and height varied a few percent apart, and a tilt of up to 3°. It also gets a tint (brightness 0.9 to 1.08 plus a small warm/cool shift) through instanceColor, which three.js multiplies into the vertex colours. That works with toon and with &amp;toon=0. The sway phase now adds a per-tree random offset (hashed from its seeded spot), so neighbours don't move in step.</li>
+    <li><b>Mapping:</b> tree_round picks one of the 5 green variants. tree_autumn becomes a 50/50 mix of round autumn and birch. tree_pine stays the spruce. There is one InstancedMesh per variant, and per-tree variety comes from its own seeded random stream, so positions are exactly where they were before.</li>
+  </ol>
+
+  <h2>The variants</h2>
+  <div class="row"><h3 style="margin:16px 0 6px;font-size:16px">Round green</h3>
+    <img src="lineup-round.png" alt="Round green: 5 variants">
+    <div class="labels"><div><b>v0</b> · seed 4 · 2,962 tris<br>dome (round 5 tree)</div><div><b>v1</b> · seed 112 · 2,025 tris<br>spread</div><div><b>v2</b> · seed 131 · 2,397 tris<br>tall</div><div><b>v3</b> · seed 147 · 2,393 tris<br>lopsided</div><div><b>v4</b> · seed 158 · 2,845 tris<br>dome</div></div></div>
+  <div class="row"><h3 style="margin:16px 0 6px;font-size:16px">Round autumn (new)</h3>
+    <img src="lineup-autumn.png" alt="Round autumn (new): 5 variants">
+    <div class="labels"><div><b>v0</b> · seed 203 · 2,671 tris<br>spread</div><div><b>v1</b> · seed 214 · 2,150 tris<br>tall</div><div><b>v2</b> · seed 226 · 2,694 tris<br>dome</div><div><b>v3</b> · seed 237 · 2,620 tris<br>lopsided</div><div><b>v4</b> · seed 249 · 2,506 tris<br>spread</div></div></div>
+  <div class="row"><h3 style="margin:16px 0 6px;font-size:16px">Birch</h3>
+    <img src="lineup-birch.png" alt="Birch: 5 variants">
+    <div class="labels"><div><b>v0</b> · seed 305 · 1,950 tris<br>dome</div><div><b>v1</b> · seed 316 · 1,710 tris<br>tall</div><div><b>v2</b> · seed 327 · 1,438 tris<br>lopsided</div><div><b>v3</b> · seed 338 · 1,603 tris<br>tall</div><div><b>v4</b> · seed 349 · 1,516 tris<br>dome</div></div></div>
+
+  <h2>In the game: from the tee</h2>
+  <div class="pair">
+    <figure><img src="r7-before-tee.png" alt="Tee, before"><figcaption>Before (round 6: 3 meshes, copies)</figcaption></figure>
+    <figure><img src="r7-after-tee.png" alt="Tee, after"><figcaption>After (variants + jitter), same positions</figcaption></figure>
+  </div>
+  <h2>In the game: near</h2>
+  <div class="pair">
+    <figure><img src="r7-before-low-tree_round.png" alt="Near, before"><figcaption>Before</figcaption></figure>
+    <figure><img src="r7-after-low-tree_round_v3.png" alt="Near, after"><figcaption>After, toon (default)</figcaption></figure>
+  </div>
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="r7-lambert-low-tree_round_v3.png" alt="Near, after, soft"><figcaption>After, &amp;toon=0 (the tint works with both materials)</figcaption></figure>
+    <figure><img src="r7-after-low-tree_birch_v1.png" alt="A tall birch variant"><figcaption>A tall birch variant next to two green ones</figcaption></figure>
+  </div>
+
+  <h2>Same course on every load</h2>
+  <p>Placement uses a seeded random generator (scenery.js rng(seed), seed 11). Check: hole 2 was loaded twice in fresh pages. Every tree's matrix and tint hashes the same (md5 24be2cca…). A scenery-only still from a fixed camera, with the wind frozen, is also identical to the byte (0 differing pixels). Only the game's wind changes between loads; it is random per load and is not part of the layout. Script: playtest/dev-tree-determinism.mjs.</p>
+  <div class="pair">
+    <figure><img src="r7-det-load1.png" alt="Load 1"><figcaption>Load 1</figcaption></figure>
+    <figure><img src="r7-det-load2.png" alt="Load 2"><figcaption>Load 2 (identical)</figcaption></figure>
+  </div>
+
+  <h2>Cost</h2>
+  <table>
+    <tr><th>Hole 2</th><th>Before</th><th>After</th></tr>
+    <tr><td>Draw calls</td><td>215</td><td>229 (+14: one InstancedMesh per variant in use, plus its shadow pass)</td></tr>
+    <tr><td>Triangles</td><td>513,000</td><td>476,000 (birches and the new variants are lighter)</td></tr>
+    <tr><td>Frame rate</td><td>60 fps, 3.4 ms</td><td>60 fps, 3.4 to 4.2 ms (noisy: another suite is running on this Mac)</td></tr>
+    <tr><td>Tree meshes</td><td>3</td><td>16 (15 variants + spruce); 11 are used on hole 2</td></tr>
+  </table>
+  <p style="margin-top:12px">Per tree: green 2,025 to 2,962 triangles, autumn 2,150 to 2,694, birch 1,438 to 1,950. All birches share one 256×1024 bark texture.</p>
+</main>
+<dialog id="d"><img id="di" alt=""></dialog>
+<script>
+  const d = document.getElementById('d'), di = document.getElementById('di');
+  document.querySelectorAll('main img').forEach(i => i.onclick = () => { di.src = i.src; di.alt = i.alt; d.showModal(); });
+  d.onclick = () => d.close();
+</script>
+</body></html>

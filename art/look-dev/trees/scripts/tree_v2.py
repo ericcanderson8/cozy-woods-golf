@@ -43,6 +43,51 @@ VARIANTS = {
                            (245, 0.95, 2.9, 0.8, 0.7)]),
 }
 
+# ───────── seeded variants (round 7): 5 per type, shape varies with the seed ─────────
+TYPES = {
+    # h: tree height range; cw / ch: crown width / height factor ranges; n: puff counts to pick from; size: puff
+    # size; fork: fork height (fraction of the height); lean: max trunk lean at the fork (m)
+    'round':  dict(trunk='bark', grad=('#336B58', '#4A9258', '#B2CC55'), h=(5.3, 6.4), cw=(0.85, 1.25), ch=(0.9, 1.15),
+                   n=(3, 4, 4, 5), size=1.0, styles=('dome', 'spread', 'tall', 'lopsided', 'dome'), fork=(0.3, 0.42), lean=0.4),
+    'autumn': dict(trunk='bark', grad=('#A0583A', '#DA8234', '#F6D062'), h=(5.0, 6.2), cw=(0.85, 1.25), ch=(0.9, 1.15),
+                   n=(3, 4, 4, 5), size=0.95, styles=('spread', 'tall', 'dome', 'lopsided', 'spread'), fork=(0.3, 0.42), lean=0.4),
+    'birch':  dict(trunk='birch', grad=('#3E7E52', '#6EAE55', '#CDE27C'), h=(6.0, 7.0), cw=(0.72, 0.98), ch=(1.0, 1.25),
+                   n=(3, 4, 4), size=0.85, fork=(0.34, 0.46), lean=0.55, styles=('dome', 'tall', 'lopsided', 'tall', 'dome')),
+}
+SEEDS = {'round': (4, 112, 131, 147, 158), 'autumn': (203, 214, 226, 237, 249), 'birch': (305, 316, 327, 338, 349)}
+
+def tree_params(kind, seed):
+    """Parameters for one variant. round seed 4 is the round-5 tree, kept as variant 0."""
+    if kind == 'round' and seed == 4: return dict(VARIANTS['round'])
+    T = TYPES[kind]; rng = random.Random(seed * 7 + 3)
+    H = rng.uniform(*T['h']); cw = rng.uniform(*T['cw']); ch = rng.uniform(*T['ch'])
+    n = rng.choice(T['n'])
+    # crown style: dome (puffs round a top puff), spread (wide and flat), tall (puffs stacked up the crown),
+    # lopsided (puffs to one side)
+    style = T.get('styles', ('dome', 'spread', 'tall', 'lopsided'))[seed % len(T.get('styles', 'abcd'))]
+    if style == 'spread': cw *= 1.2; ch *= 0.85
+    if style == 'tall': cw *= 0.82; H += 0.4
+    sw = T['size'] * (0.85 + 0.15 * cw)
+    top_d = rng.uniform(0.0, 0.3) + (0.45 if style == 'lopsided' else 0)
+    clumps = [(None if style != 'lopsided' else 0, top_d, (1.35 if style == 'spread' else 1.15) * ch,
+               rng.uniform(1.0, 1.2) * sw, rng.uniform(0.85, 0.95) * sw * (0.85 if style == 'spread' else 1))]
+    for j in range(n - 1):
+        rxy = rng.uniform(0.85, 1.1) * sw
+        below = rng.uniform(2.0, 2.8) * ch
+        d = rng.uniform(0.95, 1.3) * cw * T['size']
+        ang = j * 360 / (n - 1) + rng.uniform(-25, 25)
+        flat = rng.uniform(0.78, 0.9)
+        if style == 'spread': d *= 1.12; below = rng.uniform(2.0, 2.4) * ch; flat *= 0.85
+        if style == 'tall': below = min(1.75 + 0.75 * j, 3.1) * ch; d *= 0.8; ang = j * 137.5 + rng.uniform(-15, 15)
+        if style == 'lopsided': ang = -100 + j * 200 / max(1, n - 2) + rng.uniform(-15, 15)
+        if style == 'dome' and n >= 4 and j == n - 2 and rng.random() < 0.6:   # a smaller puff higher up the side
+            rxy *= 0.8; below = rng.uniform(1.6, 1.9) * ch
+        clumps.append((ang, d, below, rxy, rxy * flat))
+    low = max(b + rz * 1.12 for _, _, b, _, rz in clumps[1:])  # bottom of the lowest puff, below the top
+    fork = min(rng.uniform(*T['fork']), (H - low - 0.35) / H)
+    return dict(seed=seed, style=style, height=H, crown_w=cw, trunk=T['trunk'], fork=max(0.22, fork), grad=T['grad'],
+                clumps=clumps, lean=rng.uniform(0.05, T['lean']), curve=rng.uniform(-0.2, 0.2), uv_seed=seed)
+
 def grad3(stops, h):
     """Colour on a 3-stop gradient (linear colours), h in 0..1, middle stop at 0.5."""
     a, b, c = (lin(x) for x in stops)
@@ -93,12 +138,17 @@ def trunk(P, rng, targets=None):
     birch = P['trunk'] == 'birch'
     Hs = P['height'] * P.get('fork', 0.5 if birch else 0.4)   # where the trunk forks
     lean = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)).normalized()
+    if 'lean_vec' in P: lean = P['lean_vec'].normalized() if P['lean_vec'].length > 1e-6 else lean
+    side = Vector((-lean.y, lean.x, 0))
     path, radii = [], []
     n = 10 if birch else 6
     r0, r1 = (0.24, 0.15) if birch else (0.36, 0.25)
     for i in range(n + 1):
         t = i / n
-        bend = lean * (0.14 * math.sin(t * math.pi * 0.9) + 0.04 * math.sin(t * 7 + 1))
+        if 'lean_vec' in P:   # seeded variants: lean grows up the trunk, plus a sideways curve
+            bend = P['lean_vec'] * t ** 1.4 + side * (P['curve'] * math.sin(t * math.pi)) + lean * 0.03 * math.sin(t * 7 + 1)
+        else:
+            bend = lean * (0.14 * math.sin(t * math.pi * 0.9) + 0.04 * math.sin(t * 7 + 1))
         path.append(Vector((bend.x, bend.y, -0.05 + t * Hs)))
         flare = (0.14 if birch else 0.3) * max(0, 1 - t * 4) ** 2
         radii.append(r0 * (1 - t) + r1 * t + flare)
@@ -458,9 +508,18 @@ def corner_normals(ob):
 
 def build(variant='round', seed=None, name=None):
     if variant.startswith('spruce'): return build_spruce(variant, seed, name)
-    P = dict(VARIANTS[variant]); seed = P['seed'] if seed is None else seed
+    if '_v' in variant:
+        kind, i = variant.rsplit('_v', 1); P = tree_params(kind, SEEDS[kind][int(i)])
+    else:
+        P = dict(VARIANTS[variant])
+    seed = P['seed'] if seed is None else seed
     rng = random.Random(seed)
     cl = clump_layout(P, rng)
+    if 'lean' in P:      # the crown sits over the leaning trunk
+        a = rng.uniform(0, 2 * math.pi)
+        P['lean_vec'] = Vector((math.cos(a), math.sin(a), 0)) * P['lean']
+        sh = P['lean_vec'] * 1.15
+        cl = [(c + sh, r) for c, r in cl]
     # limbs run from the fork into the centre of each lower puff
     lows = sorted(cl[1:], key=lambda x: x[0].z)[:3]
     tr, top, tips = trunk(P, rng, targets=[c.lerp(Vector((0, 0, c.z)), 0.25) for c, r in lows])
@@ -485,7 +544,7 @@ def build(variant='round', seed=None, name=None):
     ob.data.normals_split_custom_set(norms)
     ob.data.materials.clear()
     if P['trunk'] == 'birch':
-        birch_uvs(ob, P['height'], set(range(n_trunk)))
+        birch_uvs(ob, P['height'], set(range(n_trunk)), P.get('uv_seed', 0))
         ob.data.materials.append(birch_material(bpy.data.images.get('birch_bark') or birch_bark_image()))
     else:
         ob.data.materials.append(vcol_material())
@@ -926,17 +985,18 @@ def birch_material(img):
     m.use_backface_culling = False
     return m
 
-def birch_uvs(ob, H, trunk_polys):
+def birch_uvs(ob, H, trunk_polys, uv_seed=0):
     """UV: u = angle round the trunk axis (seam fixed per face), v = height; every other face -> the white corner."""
     me = ob.data
     uv = me.uv_layers.new(name='UVMap')
+    r_ = random.Random(uv_seed); u_off = r_.random(); u_sgn = r_.choice((-1, 1))   # per-variant bark: shift/mirror round the trunk
     for p in me.polygons:
         if p.index in trunk_polys:
             us = [(math.atan2(me.vertices[me.loops[li].vertex_index].co.y, me.vertices[me.loops[li].vertex_index].co.x) / (2 * math.pi)) % 1.0 for li in p.loop_indices]
             if max(us) - min(us) > 0.5: us = [u + 1.0 if u < 0.5 else u for u in us]
             for li, u in zip(p.loop_indices, us):
                 z = me.vertices[me.loops[li].vertex_index].co.z
-                uv.data[li].uv = (u * 2.0, min(BARK_V - 0.004, max(0.002, z / H * BARK_V)))
+                uv.data[li].uv = (u_off + u_sgn * u * 2.0, min(BARK_V - 0.004, max(0.002, z / H * BARK_V)))
         else:
             for li in p.loop_indices: uv.data[li].uv = (0.5, 0.95)
 
@@ -1021,13 +1081,24 @@ if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     stats = {}
     if 'export' in argv:
-        for v in ('round', 'autumn', 'round_b', 'spruce', 'spruce_b'):
+        names = [f'{k}_v{i}' for k in ('round', 'autumn', 'birch') for i in range(5)] + ['spruce', 'spruce_b']
+        for v in names:
             ob = build(v)
             p = os.path.join(EXPORTS, f'tree_v2_{v}.glb'); export(ob, p)
             stats[v] = dict(tris=tris(ob), verts=len(ob.data.vertices), size_m=bbox(ob), glb_kb=round(os.path.getsize(p) / 1024))
+            if '_v' in v: k_, i_ = v.rsplit('_v', 1); stats[v]['seed'] = SEEDS[k_][int(i_)]
             print('TREE', v, json.dumps(stats[v]))
             bpy.data.objects.remove(ob, do_unlink=True)
         json.dump(stats, open(os.path.join(TREES, 'stats_v2.json'), 'w'), indent=1)
+    if 'lineup' in argv:
+        # one row per type: the 5 variants side by side (labels: seed + tris, in the viewer page)
+        for k in ('round', 'autumn', 'birch'):
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            ground_and_light(samples)
+            obs = []
+            for i in range(5):
+                o = build(f'{k}_v{i}'); o.location = ((i - 2) * 6.2, 0, 0); o.rotation_euler = (0, 0, 0.5); obs.append(o)
+            render(os.path.join(RENDERS, f'lineup-{k}.png'), (0.0, -38.0, 4.0), (0.0, 0.0, 3.2), 34, samples, res=(2000, 640))
     if 'closeup' in argv or 'compare' in argv:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         ground_and_light(samples)
