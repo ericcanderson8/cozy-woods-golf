@@ -6,10 +6,12 @@
 //   node playtest/regress.mjs [port]                   every "✅ approved" / "🔀 merged" feature in FEATURES.md
 //   node playtest/regress.mjs [port] --only 04,05b     just these (quick checks for the features a change touched)
 //   node playtest/regress.mjs [port] --also 07,A1      approved ones plus these (e.g. the feature being built)
+// Only one run at a time on the Mac: a second run waits for the first (lock in the temp folder).
 // Exit code 0 when every test passed. Lines a --skip-old run always fails ("earlier tests still pass") and
 // "(backlog" notes are not counted as failures.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
@@ -27,6 +29,31 @@ if (!ids) {
 }
 const order = (id) => { const m = /^(\d+)([a-z]?)$/.exec(id); return m ? Number(m[1]) * 10 + (m[2] ? m[2].charCodeAt(0) - 96 : 0) : 1e6; };
 ids.sort((a, b) => order(a) - order(b));
+
+// One test run at a time on this Mac (owner, 2026-12-01): two builds testing at once ran about 2x slower and gave
+// false alarms. Every regress run (all worktrees) takes this lock and waits its turn. A lock whose process is gone
+// is stale and taken over. GOLF_NO_LOCK=1 skips it.
+const LOCK = path.join(os.tmpdir(), 'golf-game-regress.lock');
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+async function takeLock() {
+  if (process.env.GOLF_NO_LOCK === '1') return;
+  let said = false;
+  for (;;) {
+    try { fs.mkdirSync(LOCK); fs.writeFileSync(path.join(LOCK, 'owner.json'), JSON.stringify({ pid: process.pid, root: ROOT, ids, at: new Date().toISOString() })); break; }
+    catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      let o = null; try { o = JSON.parse(fs.readFileSync(path.join(LOCK, 'owner.json'), 'utf8')); } catch { /* being written */ }
+      if (o && !alive(o.pid)) { fs.rmSync(LOCK, { recursive: true, force: true }); continue; }
+      if (!said && o) { console.log(`waiting: another test run is using the Mac (pid ${o.pid}, ${path.basename(o.root)}: ${(o.ids || []).join(',')}, since ${o.at})`); said = true; }
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
+  const free = () => { try { const o = JSON.parse(fs.readFileSync(path.join(LOCK, 'owner.json'), 'utf8')); if (o.pid === process.pid) fs.rmSync(LOCK, { recursive: true, force: true }); } catch { /* gone */ } };
+  process.on('exit', free);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { free(); process.exit(130); });
+  if (said) console.log('lock taken, starting');
+}
+await takeLock();
 
 // a fresh server per test: multiplayer tests leave parties and games behind that the next test would see
 let server = null;
