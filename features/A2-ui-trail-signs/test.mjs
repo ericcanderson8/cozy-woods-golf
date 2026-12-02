@@ -367,10 +367,11 @@ await A.mouse.move(900, 600); await A.waitForTimeout(1000);
 const lobby = await A.evaluate(() => {
   const chars = [...document.querySelectorAll('#pl-chars .ch')].map((c) => { const i = c.querySelector('img'); const b = c.getBoundingClientRect(); return { k: c.dataset.char, img: i && i.complete && i.naturalWidth > 0, ih: i ? Math.round(i.getBoundingClientRect().height) : 0, w: Math.round(b.width), h: Math.round(b.height), sel: c.classList.contains('sel') }; });
   const sw = document.querySelectorAll('#pl-colors .sw').length;
-  const card = document.querySelector('#pl .pl-card'); const rows = document.querySelectorAll('#pl-members tr');
+  // A3: the members' paper card became name planks over the golfers (owner-approved lobby mock-up A); each plank is a #pl-members row
+  const card = document.querySelector('#pl-members tr'); const rows = document.querySelectorAll('#pl-members tr');
   const ticks = [...document.querySelectorAll('#pl-members .pl-ready .ok')].map((e) => getComputedStyle(e, '::before').content);
   const cr = card.getBoundingClientRect();
-  const spill = [...document.querySelectorAll('#pl-members td')].filter((td) => td.getBoundingClientRect().right > cr.right + 1).length;
+  const spill = [...document.querySelectorAll('#pl-members td')].filter((td) => td.getBoundingClientRect().right > td.closest('tr').getBoundingClientRect().right + 1).length;
   const clipped = [...document.querySelectorAll('#pl-members td:nth-child(2)')].filter((td) => td.scrollWidth > td.clientWidth + 1).map((td) => td.textContent.trim());
   const pl = document.getElementById('pl'); const pr = pl.getBoundingClientRect();
   const btn = (id) => { const e = document.getElementById(id); if (!e) return null; const b = e.getBoundingClientRect(); return b.bottom <= innerHeight && b.top >= 0; };
@@ -380,11 +381,11 @@ const lobby = await A.evaluate(() => {
 await shot(A, 'lobby-8');
 for (const [k, P] of Object.entries(others)) await shot(P, `lobby-8-${k}`);
 fs.copyFileSync(path.join(SHOTS, 'qa-A2-lobby-8-B.png'), path.join(SHOTS, 'a2v2-lobby.png'));
-const lobbyWood = await A.evaluate(() => /wood-walnut-mid/.test(getComputedStyle(document.getElementById('pl')).backgroundImage));
+const lobbyWood = await A.evaluate(() => /wood-walnut-mid/.test(getComputedStyle(document.querySelector('#pl .modeboard')).backgroundImage)); // A3: the lobby's boards
 check('lobby-walnut', lobbyWood, `the lobby board uses the same walnut texture as the signs: ${lobbyWood}`);
 // inside a full party at 720p the cards shrink (loop 2: so 8 members + the latency test fit); before a party they are big
-check('lobby-redone', pickCards.length === 4 && pickCards.every((c) => c.w > 80 && c.h > 80 && c.img > 55) && lobby.chars.length === 4 && lobby.chars.every((c) => c.img && c.w > 60 && c.h > 60 && c.ih > 30) && lobby.sw >= 8 && lobby.rows === 8 && isHand(lobby.cardFont) && lobby.ticks.length === 8 && lobby.ticks.every((t) => /✔/.test(t)),
-  `character cards before a party ${JSON.stringify(pickCards)}; in an 8-player party ${JSON.stringify(lobby.chars)}; ${lobby.sw} colour swatches; member paper card (${lobby.cardFont.split(',')[0]}, ${lobby.cardBg}) with ${lobby.rows} rows, ready ticks ${lobby.ticks.join(' ')}`);
+check('lobby-redone', pickCards.length === 4 && pickCards.every((c) => c.w > 80 && c.h > 80 && c.img > 55) && lobby.chars.length === 4 && lobby.chars.every((c) => c.img && c.w > 60 && c.h > 60 && c.ih > 30) && lobby.sw >= 8 && lobby.rows === 8 && lobby.ticks.length === 8 && lobby.ticks.every((t) => /✔/.test(t)),
+  `character cards before a party ${JSON.stringify(pickCards)}; in an 8-player party ${JSON.stringify(lobby.chars)}; ${lobby.sw} colour swatches; member name planks (${lobby.cardFont.split(',')[0]}) with ${lobby.rows} rows, ready ticks ${lobby.ticks.join(' ')}`);
 check('lobby-fits-720', lobby.readyVisible && lobby.startVisible && lobby.startEnabled, `panel ${JSON.stringify(lobby.panel)} (scrolls: ${lobby.scroll}); Ready on screen ${lobby.readyVisible}, Start on screen ${lobby.startVisible} and enabled ${lobby.startEnabled}`);
 note(`lobby rough edges: ${lobby.spill} member-card cells stick out past the card's right edge; clipped name cells: ${JSON.stringify(lobby.clipped)}`);
 
@@ -491,7 +492,7 @@ for (const k of ['A', 'B']) check(`play-overlap-${k}-timer`, clean(timerM[k]), f
     if (!s.active) { await A.mouse.click(640, 360); mx = 640; await A.waitForTimeout(200); continue; }
     let err = s.want - s.yaw; while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
     if (Math.abs(err) > 0.06) { mx += Math.max(-150, Math.min(150, -err / 0.0032)); await A.mouse.move(mx, my); }
-    if (mx < 80 || mx > 1200) { await A.keyboard.press('Escape'); mx = 640; await A.mouse.move(mx, my); await A.mouse.click(mx, my); await A.waitForTimeout(200); }
+    if (mx < 80 || mx > 1200) { await A.keyboard.press('Escape'); await A.waitForTimeout(150); { const r = A.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */ mx = 640; await A.mouse.move(mx, my); await A.mouse.click(mx, my); await A.waitForTimeout(200); }
     await A.waitForTimeout(100);
   }
   await A.keyboard.up('w'); await A.keyboard.up('Shift');

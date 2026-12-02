@@ -317,7 +317,7 @@ if (!has('--skip-browser')) {
     page.label = label;
     page.on('console', (m) => { if (m.type() === 'error' && !/GPU stall|ReadPixels/.test(m.text())) errors.push(`[${label}] ${m.text()}`); });
     page.on('pageerror', (e) => errors.push(`[${label} pageerror] ${e.message}`));
-    await page.goto(`${BASE}?island=party`);
+    await page.goto(`${BASE}?island=party&dev=1`); // A3: the latency test only shows with ?dev=1
     await page.waitForFunction(() => window.game && window.game.party && window.game.party.state.connected && window.game.party.state.colors.length, null, { timeout: 30000 });
     return page;
   }
@@ -475,7 +475,7 @@ if (!has('--skip-browser')) {
   }
   // free the cursor (Esc), put the mouse back in the middle, click to capture again: lets the next turn start in bounds
   async function recentre(p) {
-    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(150); { const r = p.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume, then the click recaptures */
     await p.mouse.move(VW / 2, VH / 2); mpos.set(p, { x: VW / 2, y: VH / 2 });
     await p.mouse.click(VW / 2, VH / 2); await p.waitForTimeout(250);
   }

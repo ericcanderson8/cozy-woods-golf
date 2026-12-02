@@ -8,3 +8,4 @@ PAUSE
 *.log
 .DS_Store
 art/golfers/cache/
+bug-reports/

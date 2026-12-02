@@ -86,7 +86,11 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
   function freeSlot(game) { const used = new Set(live(game).map((p) => p.slot)); for (let s = 0; s < RULES.maxPlayers; s++) if (!used.has(s)) return s; return -1; }
   function lateJoin(party, c) {
     const game = games.get(party.id);
-    if (!game || game.phase === 'final' || live(game).length >= RULES.maxPlayers) return false;
+    if (!game) return false;
+    // this tab is already in the game (held while away): it comes back as the same player, never a second one
+    const mine = findByToken(c.token);
+    if (mine && mine.game === game) return true;
+    if (game.phase === 'final' || live(game).length >= RULES.maxPlayers) return false;
     const slot = freeSlot(game);
     if (slot < 0) return false;
     const p = makePlayer(game, c, slot);
@@ -163,6 +167,17 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
     }
   }
 
+  /** The player chose to leave mid-game (Esc menu > Back to the lobby): gone at once, no place held (owner bug
+   *  2026-12-01: they used to come straight back as a duplicate). True if this connection was in a game. */
+  function release(c) {
+    const f = findByConn(c);
+    if (!f) return false;
+    const { game, p } = f;
+    p.conn = null; p.away = false; p.released = true;
+    event(game, { type: 'released', id: p.id, name: p.name });
+    game.board = board(game);
+    return true;
+  }
   function drop(c) {
     const f = findByConn(c);
     if (!f) return;
@@ -267,7 +282,7 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
   }
 
   return {
-    start, lateJoin, handle, drop, stop,
+    start, lateJoin, handle, drop, release, stop,
     has: (id) => games.has(id),
     get games() { return games; },
     course,
