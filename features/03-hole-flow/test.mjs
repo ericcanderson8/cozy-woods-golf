@@ -164,7 +164,7 @@ for (const hole of HOLES) {
           // a slow ball whose centre runs well over the cup (not just grazing the edge) must drop
           if (res.status !== 'sunk' && res.arrive < 1.0 && res.minD < 0.09) slowMiss.push(`${hole.name} from ${appr}deg off ${off} arrive ${f2(res.arrive)} m/s, closest ${f3(res.minD)} m`);
           if (res.status !== 'sunk' && res.arrive < 1.0) slowGraze.push(`${f2(res.arrive)} m/s closest ${f3(res.minD)} m`);
-          if (res.status === 'sunk' && res.arrive > 2.6) fastIn.push(`${hole.name} off ${off} arrive ${f2(res.arrive)}`);
+          if (res.status === 'sunk' && res.arrive > 3.3) fastIn.push(`${hole.name} off ${off} arrive ${f2(res.arrive)}`);
           if (res.status !== 'sunk' && !res.lip) noLipEvent.push(`${hole.name} ${appr} off ${off} ${f2(res.arrive)}`);
         }
       }
@@ -172,7 +172,7 @@ for (const hole of HOLES) {
   }
   const nIn = results2.filter((x) => x.status === 'sunk').length, nOut = results2.length - nIn;
   check('cup', slowMiss.length === 0, `slow balls drop in: every run whose centre passed within 0.09 m of the cup centre at under 1.0 m/s dropped in (4 holes x 4 sides x 4 lines, ${results2.filter((x) => x.arrive < 1.0).length} slow runs); ${slowMiss.length} stayed out${slowMiss.length ? ': ' + slowMiss.slice(0, 4).join('; ') : ''}. Slow balls that only grazed the rim (centre 0.09-0.125 m out) and lipped: ${slowGraze.length}${slowGraze.length ? ' (' + slowGraze.slice(0, 3).join(', ') + ')' : ''}`);
-  check('cup', fastIn.length === 0 && minLipCentre > 1.5, `fast balls lip out: none of ${results2.length} runs dropped in above 2.6 m/s (${fastIn.length}); fastest drop ${f2(maxIn)} m/s; slowest lip-out through the middle (within 0.03 m) ${f2(minLipCentre)} m/s, slowest rim graze ${f2(minLip)} m/s (${nIn} in, ${nOut} out)`);
+  check('cup', fastIn.length === 0 && minLipCentre > 2.0, `fast balls lip out (owner 2026-12-01: a bit more forgiving): none of ${results2.length} runs dropped in above 3.3 m/s (${fastIn.length}); fastest drop ${f2(maxIn)} m/s; slowest lip-out through the middle (within 0.03 m) ${f2(minLipCentre)} m/s, slowest rim graze ${f2(minLip)} m/s (${nIn} in, ${nOut} out)`);
   check('cup', noLipEvent.length === 0, `every ball that crossed the cup and stayed out raised a lipOut event (${noLipEvent.length} without${noLipEvent.length ? ': ' + noLipEvent.slice(0, 3).join('; ') : ''})`);
   // straight through the middle on the flat QA green: the speed limit
   const f = nodeFlow(QA_HOLE), c = f.cup;
@@ -181,9 +181,9 @@ for (const hole of HOLES) {
     const res = simShot(QA_HOLE, { x: c.x - 2, y: f.sim.heightAt(c.x - 2, 0) + r, z: 0 }, { x: 1, z: 0 }, p);
     if (res.arrive !== null && res.status === 'sunk') lim = Math.max(lim, res.arrive);
   }
-  check('cup', lim > 1.0 && lim < 3.0, `flat green, dead centre: the fastest ball that still drops arrives at ${f2(lim)} m/s (a firm putt drops, a hard one does not)`);
+  check('cup', lim > 2.8 && lim < 3.5, `flat green, dead centre (owner 2026-12-01: was about 2.5, now about 3.2): the fastest ball that still drops arrives at ${f2(lim)} m/s (a firm putt drops, a hard one does not)`);
   // a lip-out turns the ball and slows it; the ball is still in play afterwards
-  const lipRun = results2.find((x) => x.hole === 'QA hole 3' && x.off === 0.06 && x.lip && x.arrive > 2.5);
+  const lipRun = results2.find((x) => x.hole === 'QA hole 3' && x.off === 0.06 && x.lip && x.arrive > 3.2);
   if (lipRun) check('cup', lipRun.status === 'playing' && lipRun.d > HOLE_TUNING.cupRadius, `lip-out on the QA green at ${f2(lipRun.arrive)} m/s: ball comes out and stops ${f2(lipRun.d)} m from the cup, still in play`);
   else check('cup', false, 'no lip-out run found on the QA green at 0.06 m off');
   // owner 2026-12-01: "is it possible to make the ball in the hole with a chipper or drive because i haven't been able to".
@@ -480,7 +480,7 @@ await step('hole 1', async () => {
   const toastsBefore = await G(() => window.__qaToasts.length);
   const lip = await playPutt('h1 hard putt over the cup', (hole, s0) => {
     const head = Math.atan2(hole.cup[1] - s0.p.z, hole.cup[0] - s0.p.x);
-    return planShot(hole, s0.p, head, (res) => (res.lip && res.status === 'playing' && !res.oob && res.arrive > 2.6 && res.minD < 0.06 ? Math.abs(res.arrive - 3.2) + res.d * 0.1 : null), { spread: 1.5, dA: 0.25 });
+    return planShot(hole, s0.p, head, (res) => (res.lip && res.status === 'playing' && !res.oob && res.arrive > 3.4 && res.minD < 0.06 ? Math.abs(res.arrive - 3.9) + res.d * 0.1 : null), { spread: 1.5, dA: 0.25 });
   });
   if (lip.none) check('cup', false, 'browser: no lip-out putt available from where the ball stopped');
   else {

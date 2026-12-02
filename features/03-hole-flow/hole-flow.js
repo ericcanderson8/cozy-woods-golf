@@ -36,8 +36,9 @@ export { FIXED_DT, BALL_RADIUS };
 export const HOLE_TUNING = {
   cupRadius: 0.125,  // m (DESIGN.md: cup diameter 0.25 m)
   cupDepth: 0.12,    // m (drawn only)
-  sinkDrop: 1.0,     // the ball drops in once it has fallen this many ball radii while over the cup
-  tipSpeed: 0.45,    // m/s: slower than this with its centre over the cup, it just tips in
+  sinkDrop: 0.6,     // the ball drops in once it has fallen this many ball radii while over the cup
+                     // (owner 2026-12-01: putts lipped out too often; was 1.0: dead-centre limit 2.5 -> 3.2 m/s)
+  tipSpeed: 0.6,     // m/s: slower than this with its centre over the cup, it just tips in (was 0.45)
   dunkSpeed: 7,      // m/s: a ball coming down from the air onto the cup slower than this (along the ground) drops in;
                      // faster ones hit the back of the cup and bounce on (owner 2026-12-01: chips and drives could never go in)
   nearGround: 0.03,  // m: the ball counts as "on the green" (not flying over the cup) within this
