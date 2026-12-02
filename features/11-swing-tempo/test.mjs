@@ -289,6 +289,7 @@ if (!has('--skip-golfer')) {
     await mo.by(0, -130, 8, 25); await page.mouse.up(); await page.waitForTimeout(600);
     const ec = await G(page, () => ({ sw: window.game.golfer.swing.phase, state: window.game.golfer.state, strokes: window.game.golfer.strokes, cancel: window.game.golfer.log.filter((e) => e.type === 'swingCancel').map((e) => e.why) }));
     check('works', ec.sw === 'idle' && ec.strokes === s0 && ec.cancel.includes('esc'), `Esc mid-swing cancels the swing (state ${ec.state}, strokes ${ec.strokes}, cancels logged: ${ec.cancel.join(',')})`);
+    { const r = page.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume closes it */ 
     await mo.to(VW / 2, VH / 2); await page.mouse.click(VW / 2, VH / 2); await page.waitForTimeout(300);
     st = await addressFresh(page);
     await mo.to(VW / 2, Math.round(VH * 0.12)); await page.mouse.down(); await mo.by(0, 150, 8, 14); await page.mouse.up(); await page.waitForTimeout(500);
@@ -580,6 +581,7 @@ if (!has('--skip-play')) {
     await mo.by(0, -130, 8, 25); await A.mouse.up(); await A.waitForTimeout(500);
     r = await P(A, () => ({ phase: window.game.play.swing.phase, strokes: window.game.play.strokes, state: window.game.play.golfer.state }));
     check('works', r.phase === 'idle' && r.strokes === s.strokes, `play page: Esc mid-swing cancels (state ${r.state}, strokes ${r.strokes})`);
+    { const r = A.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume closes it */ 
     await mo.to(VW / 2, VH / 2); await A.mouse.click(VW / 2, VH / 2); await A.waitForTimeout(300);
     if ((await P(A, () => window.game.play.golfer.state)) !== 'addressing') { await A.keyboard.press('e'); await A.waitForTimeout(500); }
     // an air club for a curved shot
@@ -609,7 +611,7 @@ if (!has('--skip-play')) {
     check('plank', /landed|rolled/.test(plank), `play page: result plank after the shot: "${plank}"`);
     await snap(A, 'mp-rest-A'); await snap(B, 'mp-rest-B');
     // the sign check once on the play page too
-    await A.keyboard.press('Escape'); await A.waitForTimeout(150);
+    await A.keyboard.press('Escape'); await A.waitForTimeout(150); { const r = A.locator('#br-resume'); if (await r.isVisible()) await r.click(); } /* B1: Esc opens Settings; Resume closes it */ 
     await mo.to(VW / 2, VH / 2); await A.mouse.click(VW / 2, VH / 2); await A.waitForTimeout(300);
   });
   for (const p of tabs) await p.context().close();
