@@ -123,7 +123,7 @@ export function createGameHost({ root, send, clients, parties, now = () => Date.
         p.conn = c; p.away = false; p.awayUntil = 0;
         // keep the party alive with this connection in it (late joins find it in the list)
         const party = parties.get(game.id);
-        if (party) { c.partyId = party.id; if (!party.players.includes(c.id)) party.players.push(c.id); if (!party.players.includes(party.hostId)) party.hostId = c.id; }
+        if (party) { c.partyId = party.id; if (!party.players.includes(c.id)) party.players.push(c.id); if ((c.token && c.token === party.hostToken) || !party.players.includes(party.hostId)) party.hostId = c.id; }
         c.name = p.name; c.color = p.color; c.character = p.character;
         send(c, welcome(game, p));
         if (wasAway) event(game, { type: 'back', id: p.id, name: p.name });
