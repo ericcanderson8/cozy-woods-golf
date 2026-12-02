@@ -339,5 +339,60 @@
    2.92,
    6.07
   ]
+ },
+ {
+  "id": "K-spruce-v0",
+  "file": "tree_spruce_v0.glb",
+  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 0 (seed 411, round 8)",
+  "tris": 1979,
+  "size_m": [
+   4.3,
+   4.4,
+   7.71
+  ]
+ },
+ {
+  "id": "K-spruce-v1",
+  "file": "tree_spruce_v1.glb",
+  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 1 (seed 422, round 8)",
+  "tris": 1759,
+  "size_m": [
+   4.23,
+   3.84,
+   8.15
+  ]
+ },
+ {
+  "id": "K-spruce-v2",
+  "file": "tree_spruce_v2.glb",
+  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 2 (seed 433, round 8)",
+  "tris": 1883,
+  "size_m": [
+   3.32,
+   3.3,
+   7.08
+  ]
+ },
+ {
+  "id": "K-spruce-v3",
+  "file": "tree_spruce_v3.glb",
+  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 3 (seed 444, round 8)",
+  "tris": 1607,
+  "size_m": [
+   3.84,
+   3.64,
+   7.61
+  ]
+ },
+ {
+  "id": "K-spruce-v4",
+  "file": "tree_spruce_v4.glb",
+  "label": "Spruce v3, tiers of brush-stroke clumps (alpha-tested strand texture), variant 4 (seed 455, round 8)",
+  "tris": 1607,
+  "size_m": [
+   3.1,
+   2.99,
+   7.01
+  ]
  }
 ]

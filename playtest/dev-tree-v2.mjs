@@ -48,6 +48,8 @@ await page.evaluate((kind) => {
   // second pose: golfer eye height (1.6 m), 10 m away, side-on (closer and the camera-clearance code hides the tree)
   window.game.low = { eye: best.clone().addScaledVector(dir, 10).add(new THREE.Vector3(0, 1.6, 0)), look: best.clone().add(new THREE.Vector3(0, 2.4, 0)) };
 }, kind);
+// optional debug hook: EVAL="<js>" runs in the page (THREE, scene in scope) before the close shots
+if (process.env.EVAL) await page.evaluate((src) => { const { scene, THREE } = window.game.app; new Function('scene', 'THREE', src)(scene, THREE); }, process.env.EVAL);
 await page.waitForTimeout(1200);
 await page.screenshot({ path: `${out}tree-v2-${tag}-close-${kind}.png` });
 for (let f = 0; f < 3; f++) { await page.waitForTimeout(450); await page.screenshot({ path: `${out}tree-v2-${tag}-sway${f}-${kind}.png`, clip: { x: 340, y: 120, width: 600, height: 480 } }); }
