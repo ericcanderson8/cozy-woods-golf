@@ -32,36 +32,46 @@ GRAD = ('#336B58', '#4A9258', '#B2CC55')   # the round trees' greens (bottom -> 
 # centre (x, y, z), half extents (ex, ey), thickness of the puffs (rz), number of ring puffs, droop (m the ring puffs
 # hang below the centre), puff size. +X is the long side (reaches ~2 m further than -X).
 SHELVES = [
-    dict(c=(4.3, -0.4, 6.45), ex=3.6, ey=3.3, rz=1.3, n=7, droop=0.95, rxy=1.6, hang=3),     # low, the long side
-    dict(c=(-3.4, -1.5, 7.2), ex=3.0, ey=3.2, rz=1.25, n=6, droop=0.9, rxy=1.55, hang=2),    # low-mid, the short side
-    dict(c=(-0.4, 3.1, 8.45), ex=3.5, ey=2.7, rz=1.25, n=6, droop=0.85, rxy=1.55, hang=2),   # mid, the back
-    dict(c=(0.8, -0.7, 10.0), ex=3.9, ey=3.5, rz=1.3, n=7, droop=1.0, rxy=1.65, hang=3),     # top
+    # round 3: a clump hierarchy (a few big masses + smaller fill clumps, not a ring of equal puffs), a wider lopsided
+    # spread (the long side reaches ~10 m out, the short side ~7.5 m), and the two low shelves sit out toward their
+    # edges, so the middle above the fork stays open and the main limbs show through windows of sky.
+    # big: [(u, v, size)] in the shelf's ellipse (u = x / ex, v = y / ey), size x rxy; fill: smaller clumps between them
+    dict(c=(5.3, -0.3, 6.45), ex=4.5, ey=2.9, rz=1.15, droop=0.85, rxy=1.6, fill=6, hang=2,
+         big=[(-0.18, 0.12, 1.22), (0.55, -0.2, 1.0), (0.2, 0.55, 0.72)]),                       # low, the long side
+    dict(c=(-4.1, -1.0, 7.15), ex=3.3, ey=2.8, rz=1.1, droop=0.8, rxy=1.5, fill=5, hang=1,
+         big=[(0.1, -0.1, 1.15), (-0.55, 0.3, 0.8)]),                                              # low-mid, short side
+    dict(c=(-0.5, 3.3, 8.55), ex=3.0, ey=2.2, rz=1.05, droop=0.7, rxy=1.45, fill=3, hang=1,
+         big=[(0.0, 0.15, 1.05)]),                                                                 # mid, the back (small)
+    dict(c=(1.1, -0.8, 10.05), ex=4.4, ey=3.1, rz=1.1, droop=0.9, rxy=1.6, fill=6, hang=2,
+         big=[(-0.35, 0.05, 1.2), (0.42, -0.1, 1.08), (0.0, 0.6, 0.7)]),                            # top
 ]
 
 def shelf_puffs(S, rng):
-    """[(centre, radii)] for one shelf: a big centre puff and a ring of puffs round it hanging lower toward the edge
-    (the drooping edge)."""
+    """[(centre, radii)] for one shelf: a few big rounded masses (domed: a crown puff sits on each), smaller fill
+    clumps between and round them that hang lower toward the shelf edge (the drooping edge), and a couple of small
+    clumps under the shelf so the underside is not a flat lid."""
     cx, cy, cz = S['c']; ex, ey = S['ex'], S['ey']; out = []
     k = 1.12
-    out.append((Vector((cx, cy, cz + 0.15)), Vector((S['rxy'] * 1.25, S['rxy'] * 1.15, S['rz'] * 1.08)) * k))
+    for (u, v, sz) in S['big']:
+        r = S['rxy'] * sz * 1.12
+        p = Vector((cx + u * ex, cy + v * ey, cz + 0.1 * sz))
+        out.append((p, Vector((r * 1.08, r * rng.uniform(0.92, 1.02), S['rz'] * sz * 1.08)) * k))
+        out.append((p + Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), S['rz'] * sz * 0.55)),
+                    Vector((r * 0.72, r * 0.66, S['rz'] * sz * 0.62)) * k))                    # its domed top
     a0 = rng.uniform(0, 6.28)
-    for j in range(S['n']):
-        a = a0 + 2 * math.pi * j / S['n'] + rng.uniform(-0.22, 0.22)
-        d = rng.uniform(0.62, 0.8)
-        p = Vector((cx + math.cos(a) * ex * d, cy + math.sin(a) * ey * d, cz - S['droop'] * rng.uniform(0.6, 0.9)))
-        r = S['rxy'] * rng.uniform(0.8, 0.98)
-        out.append((p, Vector((r, r * rng.uniform(0.85, 1.0), S['rz'] * rng.uniform(0.82, 0.96))) * k))
-    # round 2 (owner: not flat plates): a domed crown puff on top, so each shelf is a full rounded mass
-    out.append((Vector((cx + rng.uniform(-0.4, 0.4), cy + rng.uniform(-0.4, 0.4), cz + S['rz'] * 0.62)),
-                Vector((S['rxy'] * 1.05, S['rxy'] * 0.95, S['rz'] * 0.8)) * k))
-    # ...and a few smaller clumps hanging under the shelf, so the undersides are not flat lids
+    for j in range(S['fill']):
+        a = a0 + 2 * math.pi * j / S['fill'] + rng.uniform(-0.35, 0.35)
+        d = rng.uniform(0.6, 0.85)
+        p = Vector((cx + math.cos(a) * ex * d, cy + math.sin(a) * ey * d, cz - S['droop'] * d * rng.uniform(0.7, 1.0)))
+        r = S['rxy'] * rng.uniform(0.55, 0.78)
+        out.append((p, Vector((r, r * rng.uniform(0.85, 1.0), S['rz'] * rng.uniform(0.6, 0.78))) * k))
     a1 = rng.uniform(0, 6.28)
     for j in range(S['hang']):
         a = a1 + 2 * math.pi * j / S['hang'] + rng.uniform(-0.4, 0.4)
-        d = rng.uniform(0.3, 0.55)
-        p = Vector((cx + math.cos(a) * ex * d, cy + math.sin(a) * ey * d, cz - S['droop'] - S['rz'] * rng.uniform(0.22, 0.36)))
-        r = S['rxy'] * rng.uniform(0.55, 0.68)
-        out.append((p, Vector((r, r * rng.uniform(0.85, 1.0), r * rng.uniform(0.75, 0.9))) * k))
+        d = rng.uniform(0.25, 0.5)
+        p = Vector((cx + math.cos(a) * ex * d, cy + math.sin(a) * ey * d, cz - S['droop'] - S['rz'] * rng.uniform(0.2, 0.32)))
+        r = S['rxy'] * rng.uniform(0.48, 0.6)
+        out.append((p, Vector((r, r * rng.uniform(0.85, 1.0), r * rng.uniform(0.72, 0.86))) * k))
     return out
 
 # ───────── trunk with root buttresses ─────────
@@ -152,9 +162,9 @@ def limbs(bm, rng):
     # (shelf, azimuth deg, out at the bend, height at the bend, how far out the limb ends, end height above the
     #  fork base, base radius, forks [(at, azimuth offset deg, length factor, rise)])
     plan = [
-        (0, -4, 1.4, 1.35, 4.6, 1.55, 0.44, [(0.55, 38, 0.8, 0.2), (0.75, -42, 0.75, 0.1)]),
+        (0, -4, 1.6, 1.35, 5.6, 1.6, 0.44, [(0.55, 38, 0.8, 0.2), (0.75, -42, 0.75, 0.1)]),
         (0, -62, 1.1, 1.6, 3.6, 1.75, 0.36, [(0.6, -35, 0.85, 0.15)]),
-        (1, 196, 1.2, 1.6, 3.5, 2.3, 0.42, [(0.55, 40, 0.8, 0.2), (0.75, -38, 0.7, 0.1)]),
+        (1, 196, 1.3, 1.6, 4.2, 2.35, 0.42, [(0.55, 40, 0.8, 0.2), (0.75, -38, 0.7, 0.1)]),
         (2, 98, 1.05, 2.0, 3.1, 3.35, 0.38, [(0.6, -40, 0.8, 0.25)]),
         (3, 28, 0.75, 2.6, 1.6, 5.2, 0.37, [(0.5, 120, 1.6, 0.6), (0.7, -100, 1.5, 0.4)]),
     ]
@@ -162,7 +172,7 @@ def limbs(bm, rng):
         a = math.radians(az + rng.uniform(-6, 6))
         ctrl = limb_ctrl(top, a, o1, z1, ed, ez)
         path = gnarl(curve_pts(ctrl, 9), rng, 0.09)
-        radii = tube(bm, path, rb, rb * 0.5, 10, rng, k=1.6)
+        radii = tube(bm, path, rb, rb * 0.38, 10, rng, k=1.5)
         # collider: the limb out to ~2/3 as two capsules (a little slimmer than drawn; the rest is in the leaves)
         caps.append((path[2], path[4], radii[3] * 0.92)); caps.append((path[4], path[6], radii[5] * 0.92))
         for (at, da, lf, rise) in forks:
@@ -180,8 +190,8 @@ def limbs(bm, rng):
             tube(bm, [t0, t0.lerp(t3, 0.5) + Vector((0, 0, 0.08)), t3], r2[4] * 0.8, 0.03, 5, rng)
         # past the bend the limb carries on as a thinner branch up into its shelf
         e = path[-1]; sc = Vector(SHELVES[si]['c'])
-        tip = e.lerp(Vector((sc.x, sc.y, e.z)), 0.35) + Vector((0, 0, 0.55))
-        tube(bm, [e, e.lerp(tip, 0.5) + Vector((0, 0, 0.12)), tip], radii[-1], 0.07, 6, rng, k=1.3)
+        tip = e.lerp(Vector((sc.x, sc.y, e.z)), 0.5) + Vector((0, 0, 0.75))
+        tube(bm, [e, e.lerp(tip, 0.5) + Vector((0, 0, 0.12)), tip], radii[-1], 0.05, 6, rng, k=0.9)
     # the trunk itself for the colliders: the root flare and the bole
     b = trunk_axis(0.0)
     caps.insert(0, (trunk_axis(-0.3), trunk_axis(0.35), 0.98))
@@ -292,7 +302,7 @@ def build_shelf(si, S, rng, leaf, zlo, zhi, spacing, cl, others):
     zone = dict(c=[round(x, 2) for x in (lo + hi) / 2], r=[round(x * 0.5 * 0.92, 2) for x in (hi - lo)])
     return ob, nleaf, cl, zone
 
-def build(spacing=0.28):
+def build(spacing=0.24):
     rng = random.Random(SEED)
     tr, top, caps = build_trunk(rng)
     P = dict(trunk='bark', height=H)
@@ -340,7 +350,7 @@ def trunk_clearance(tr, shelves):
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['export']
     samples = next((int(a.split('=')[1]) for a in argv if a.startswith('samples=')), 16)
-    spacing = next((float(a.split('=')[1]) for a in argv if a.startswith('spacing=')), 0.28)
+    spacing = next((float(a.split('=')[1]) for a in argv if a.startswith("spacing=")), 0.24)   # round 3: 0.24 (round trees 0.21; rounds 1-2 0.28)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if 'export' in argv:
         tr, shelves, cols, nleaf = build(spacing)
