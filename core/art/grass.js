@@ -56,7 +56,7 @@ function tuftMeanColour(kinds, share) {
 // band 2 clump: a few short, broad flat blades (one triangle each) - a different grass from the kit tufts, but
 // drawn the same way (double-sided, normals mostly sideways like the tufts' blades) and coloured so its mean
 // colour per area equals the tufts' mean colour: darker at the base, lighter at the tip, averaging to `target`.
-export const CLUMP = { blades: 5, h: [0.24, 0.42], halfW: [0.07, 0.1], lean: [0.05, 0.13], spread: 0.16, base: 0.75, tip: 1.5, up: 0.35, gain: 1, sat: 1.2 };
+export const CLUMP = { blades: 5, h: [0.24, 0.42], halfW: [0.07, 0.1], lean: [0.05, 0.13], spread: 0.16, base: 0.75, tip: 1.5, up: 0.35, gain: 1.03, sat: 1.2 };  // gain 1.03: re-matched after seed stalks went 10% -> 3% (A4)
 function bladeClump(target, seed = 11) {
   const R = rng(seed), C = CLUMP, rr = ([lo, hi]) => lo + R() * (hi - lo);
   const pos = [], nor = [], col = [];
