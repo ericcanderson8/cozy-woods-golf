@@ -50,6 +50,8 @@ export function kitParts(name) {
   if (!partsCache.has(name)) partsCache.set(name, loadKit(name).then((g) => {
     g.scene.updateMatrixWorld(true);
     const out = [];
+    // sway height: the whole piece's height (the oak is several meshes; one-mesh trees: the same as their own box)
+    const sceneH = Math.max(1, new THREE.Box3().setFromObject(g.scene).max.y);
     g.scene.traverse((o) => {
       if (!o.isMesh) return;
       const geometry = o.geometry.clone().applyMatrix4(o.matrixWorld);
@@ -65,16 +67,24 @@ export function kitParts(name) {
       if (smooth) {
         const twoSided = o.material.side === THREE.DoubleSide;
         const backdark = /backdark/.test(o.material.name);
+        // the landmark oak (POC poc/oak): slower, heavier sway that grows toward the shelf edges (the trunk stays
+        // still), and a per-instance fade (aFade, dithered) so core/art/fixed-trees.js can thin out just the shelf
+        // between the camera and the golfer
+        const oak = /^oak_/.test(o.material.name);
         if (twoSided) material.side = THREE.DoubleSide;
-        const h = (geometry.computeBoundingBox(), Math.max(1, geometry.boundingBox.max.y));
+        const h = sceneH;
+        if (oak) material.defines = { ...(material.defines || {}), OAK_TREE: 1 };
         material.onBeforeCompile = (sh) => {
           sh.uniforms.uWTime = treeWind.time; sh.uniforms.uWDir = treeWind.dir; sh.uniforms.uWStr = treeWind.strength;
           sh.uniforms.uWH = { value: h };
           // wind sway (visual only): bend grows with height (none at the base, most at the crown top and branch
           // tips), leans with the game wind, plus a per-instance phase and a small faster flutter
           sh.vertexShader = sh.vertexShader
-            .replace('#include <common>', '#include <common>\nuniform float uWTime;\nuniform vec2 uWDir;\nuniform float uWStr;\nuniform float uWH;')
+            .replace('#include <common>', '#include <common>\nuniform float uWTime;\nuniform vec2 uWDir;\nuniform float uWStr;\nuniform float uWH;\n#ifdef OAK_TREE\nattribute float aFade;\nvarying float vFade;\n#endif')
             .replace('#include <begin_vertex>', `#include <begin_vertex>
+  #ifdef OAK_TREE
+  vFade = aFade;
+  #endif
   #ifdef USE_INSTANCING
   vec3 wOrg = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   vec3 wLoc = transpose(mat3(instanceMatrix)) * vec3(uWDir.x, 0.0, uWDir.y);
@@ -85,17 +95,39 @@ export function kitParts(name) {
   float wPh = dot(wOrg.xz, vec2(0.37, 0.61));
   wPh += 6.2832 * fract(sin(dot(wOrg.xz, vec2(12.9898, 78.233))) * 43758.5453);   // + a per-tree offset (fixed by its seeded spot)
   float wH = clamp(transformed.y / uWH, 0.0, 1.2); float wK = wH * wH;
-  float wGust = 0.55 + 0.45 * sin(uWTime * 0.9 + wPh * 0.5);
-  float wSw = (0.5 + 0.5 * sin(uWTime * 1.4 + wPh)) * wGust + 0.25 * sin(uWTime * 2.3 + wPh * 1.7);
+  float wT = uWTime;
+  #ifdef OAK_TREE
+  // big and heavy: about half the speed; the bend grows out along the limbs (shelf edges move most, the trunk and
+  // the fork stay still) and a little more amplitude at the far tips; the leaf flutter is gentler
+  wT *= 0.55;
+  float wR = clamp(length(transformed.xz) / 7.0, 0.0, 1.0);
+  wK = clamp((transformed.y - 3.5) / (uWH - 3.5), 0.0, 1.0) * (0.25 + 0.75 * wR) * 1.25;
+  #endif
+  float wGust = 0.55 + 0.45 * sin(wT * 0.9 + wPh * 0.5);
+  float wSw = (0.5 + 0.5 * sin(wT * 1.4 + wPh)) * wGust + 0.25 * sin(wT * 2.3 + wPh * 1.7);
   vec3 wSide = vec3(-wLoc.z, 0.0, wLoc.x);
-  transformed += (wLoc * wSw + wSide * 0.25 * sin(uWTime * 1.1 + wPh * 1.3)) * (uWStr * 0.22 * wK);
+  transformed += (wLoc * wSw + wSide * 0.25 * sin(wT * 1.1 + wPh * 1.3)) * (uWStr * 0.22 * wK);
+  #ifdef OAK_TREE
+  wK *= 0.6;
+  #endif
   transformed += vec3(sin(uWTime * 4.1 + position.x * 2.3 + wPh), 0.0, cos(uWTime * 3.7 + position.z * 2.1 + wPh)) * (uWStr * 0.025 * wK);`);
+          // oak shelves fading out of the camera's way: an ordered 4x4 dither, no blending (leaves need no sorting)
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\n#ifdef OAK_TREE\nvarying float vFade;\n#endif')
+            .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  #ifdef OAK_TREE
+  if (vFade < 0.999) {
+    vec2 bp = mod(floor(gl_FragCoord.xy), 4.0), b0 = mod(bp, 2.0), b1 = floor(bp / 2.0);
+    float bayer = (4.0 * mod(2.0 * b0.x + 3.0 * b0.y, 4.0) + mod(2.0 * b1.x + 3.0 * b1.y, 4.0) + 0.5) / 16.0;
+    if (bayer > vFade) discard;
+  }
+  #endif`);
           if (twoSided) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif');
           // *backdark* (spruce branches): the underside of each branch is darker than its top (same normal both
           // sides, so the tree still lights as one cone, but the layers separate)
           if (backdark) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= gl_FrontFacing ? 1.0 : 0.55;');
         };
-        material.customProgramCacheKey = () => `kit-smooth-${TOON ? 't' : 'l'}${twoSided ? 2 : 1}${backdark ? 'b' : ''}-${h.toFixed(2)}`;
+        material.customProgramCacheKey = () => `kit-smooth-${TOON ? 't' : 'l'}${twoSided ? 2 : 1}${backdark ? 'b' : ''}${oak ? 'o' : ''}-${h.toFixed(2)}`;
       }
       out.push({ geometry, material });
     });

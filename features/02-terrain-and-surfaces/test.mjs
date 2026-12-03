@@ -126,11 +126,13 @@ console.log('\nPART A: shared terrain physics in Node');
 {
   const strip = (f) => fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
   const banned = ['window', 'document', 'navigator', 'requestAnimationFrame', 'performance', 'process', 'require', 'globalThis', 'Date', 'Math.random', 'three', 'fetch'];
-  const src = strip(path.join(HERE, 'terrain-physics.js'));
+  // terrain-physics.js plus the pure tree colliders it uses (poc/oak): both are scanned, and those are its only imports
+  const src = strip(path.join(HERE, 'terrain-physics.js')) + '\n' + strip(path.join(HERE, 'tree-colliders.js')).replace(/^\s*export\s/mg, '');
   const found = banned.filter((w) => new RegExp(`\\b${w.replace('.', '\\.')}\\b`).test(src));
-  const imports = [...src.matchAll(/^\s*import\s[\s\S]*?from\s+['"]([^'"]+)['"]/mg)].map((m) => m[1]);
-  check('determ', found.length === 0 && imports.length === 1 && imports[0] === '../01-ball-and-putt/physics.js',
-    `terrain-physics.js has no browser/Node/clock/random APIs (found: ${found.join(',') || 'none'}); its only import is ${imports.join(', ')} (feature 01's pure physics)`);
+  const imports = [...strip(path.join(HERE, 'terrain-physics.js')).matchAll(/^\s*import\s[\s\S]*?from\s+['"]([^'"]+)['"]/mg)].map((m) => m[1]);
+  const treeImports = [...strip(path.join(HERE, 'tree-colliders.js')).matchAll(/^\s*import\s[\s\S]*?from\s+['"]([^'"]+)['"]/mg)].map((m) => m[1]);
+  check('determ', found.length === 0 && imports.join() === '../01-ball-and-putt/physics.js,./tree-colliders.js' && treeImports.length === 0,
+    `terrain-physics.js + tree-colliders.js have no browser/Node/clock/random APIs (found: ${found.join(',') || 'none'}); imports are ${imports.join(', ')} (feature 01's pure physics + the pure tree colliders, which import nothing)`);
   check('determ', typeof window === 'undefined', 'this test imports and runs terrain-physics.js in plain Node (no window/document)');
 }
 

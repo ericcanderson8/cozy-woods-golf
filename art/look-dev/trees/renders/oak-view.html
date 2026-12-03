@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Landmark oak – look-dev</title>
+<style>
+  body { margin: 0; background: #1f2420; color: #efe7d8; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #b9b2a3; margin: 0 0 32px; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p, li { color: #d6cfc0; max-width: 80ch; }
+  p { margin: 0 0 12px; }
+  ol, ul { margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .pair + .pair, .three + .three, .pair + .three, .three + .pair { margin-top: 16px; }
+  figure { margin: 0; }
+  figcaption { font-size: 14px; color: #b9b2a3; margin-top: 6px; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td, th { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid #3a413b; vertical-align: top; }
+  th { color: #b9b2a3; font-weight: 500; }
+  a { color: #9fd0a0; }
+  code { font-size: 14px; color: #e8dcc0; }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; }
+  dialog img { max-height: 94vh; width: auto; max-width: 96vw; cursor: zoom-out; }
+  dialog::backdrop { background: rgba(0,0,0,.85); }
+  @media (max-width: 800px) { main { padding: 24px 16px 48px; } .pair, .three { grid-template-columns: 1fr; } table { font-size: 14px; } }
+</style></head>
+<body><main>
+  <h1>Landmark oak on hole 2</h1>
+  <p class="sub">Branch poc/oak. Click any picture to enlarge. Live: <a href="http://localhost:8770/?island=golfer&hole=2">hole 2 on port 8770</a>. Earlier: <a href="round7-view.html">trees round 7</a>.</p>
+
+  <h2>Round 2: reads as an oak</h2>
+  <p>Owner's notes on round 1: it read more like an acacia or a bonsai. The shelves were flat and thin like plates, the limbs were thin sticks, and the canopy was too dark and heavy. The size, placement, trunk and gaps were to stay the same.</p>
+  <ol>
+    <li><b>Fuller shelves.</b> Every shelf has a domed crown puff on top, and its ring puffs are 25–30% thicker. Each shelf also has 2 or 3 smaller clumps hanging under it, so the undersides are no longer flat lids. The drooping edges hang a little lower. Each shelf is now about 3.9 m deep instead of 2.8 m. They stay at different heights with gaps between them.</li>
+    <li><b>Thicker limbs with a gradual taper.</b> The limb bases are 20–30% thicker. The taper curve was changed from narrowing early to staying thick through the first half and narrowing toward the tips. Forks start thicker and end at 7 cm instead of 4–6 cm. The long left limb is no longer a stick.</li>
+    <li><b>Brighter tops.</b> Every upward-facing leaf on every shelf blends half-way to the round trees' bright top green. The colour follows each shelf's own height more, so each layer has its own light top. The undersides are a little less dark.</li>
+    <li><b>Same leaf cards</b> (size and spacing). The extra volume costs 18,903 tris (was 17,776) and 2,559 leaves (was 2,380). The tree is 12.1 m to the top leaf (was 11.6) and 15.3 m wide (was 14.9). The lowest leaves are 4.1 m up (was 4.85) and the lowest limb 4.9 m.</li>
+    <li><b>Colliders follow the new shapes.</b> The canopy soft zones are 1.9–2.0 m half-height (were 1.3–1.5). The limb capsules are thicker, 0.27–0.37 m (were 0.16–0.25). The determinism check and the physics tests were rerun.</li>
+  </ol>
+  <h3 style="margin:16px 0 6px;font-size:16px">From the tee side</h3>
+  <div class="pair">
+    <figure><img src="oak-game-fairway-prev1.png" alt="Round 1 from the fairway"><figcaption>Before (round 1), 30 m back on the fairway</figcaption></figure>
+    <figure><img src="oak-game-fairway.png" alt="Round 2 from the fairway"><figcaption>After (round 2)</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="oak-game-approach-prev1.png" alt="Round 1 approach"><figcaption>Before, at eye height 18 m away</figcaption></figure>
+    <figure><img src="oak-game-approach.png" alt="Round 2 approach"><figcaption>After</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="oak-game-tee-prev1.png" alt="Round 1 tee"><figcaption>Before, the tee camera (oak on the right, 60 m out)</figcaption></figure>
+    <figure><img src="oak-game-tee.png" alt="Round 2 tee"><figcaption>After</figcaption></figure>
+  </div>
+  <h3 style="margin:16px 0 6px;font-size:16px">From underneath</h3>
+  <div class="pair">
+    <figure><img src="oak-game-under-prev1.png" alt="Round 1 under"><figcaption>Before, in the game looking up</figcaption></figure>
+    <figure><img src="oak-game-under.png" alt="Round 2 under"><figcaption>After: thicker limbs, hanging clumps</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="oak-under-prev1.png" alt="Round 1 under, Blender"><figcaption>Before (Blender)</figcaption></figure>
+    <figure><img src="oak-under.png" alt="Round 2 under, Blender"><figcaption>After (Blender)</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="oak-limbs-prev1.png" alt="Round 1 limbs"><figcaption>Before: limbs without the shelves</figcaption></figure>
+    <figure><img src="oak-limbs.png" alt="Round 2 limbs"><figcaption>After: thick for the first half, tapering to the tips</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="oak-scale-prev1.png" alt="Round 1 scale"><figcaption>Before, beside a round tree and the golfer</figcaption></figure>
+    <figure><img src="oak-scale.png" alt="Round 2 scale"><figcaption>After</figcaption></figure>
+  </div>
+
+  <h2>What was built (round 1, numbers updated for round 2)</h2>
+  <ol>
+    <li><b>The model</b> (Blender, <code>art/look-dev/trees/scripts/oak.py</code>). It is 12.1 m tall and 15.3 m wide. The canopy is lopsided: it reaches 8.4 m on its long side and 6.9 m on the other. The trunk is twisted, with 5 root buttresses. It splits at 4.35 m (about 37% of the height) into 5 gnarled limbs, and each limb forks once or twice. The canopy is 4 layered shelves with drooping edges and gaps between them. The leaves are the same cards, size and greens as the round trees. The lowest leaves are 4.1 m up and the lowest limb is 4.9 m up.</li>
+    <li><b>Cost:</b> 18,903 triangles (trunk 2,687; shelves 4,844 / 3,824 / 3,300 / 4,248) and 2,559 leaf cards. The glb is 1,049 KB. It is drawn as 5 InstancedMeshes: the trunk plus one per shelf.</li>
+    <li><b>Sway</b> is slower and heavier than the round trees. The time scale is 0.55, the flutter is 0.6×, and the wood below 3.5 m does not move. Movement grows with height and with distance from the trunk, so the long shelf tips move most.</li>
+    <li><b>Placement:</b> a fixed spot in the hole data (<code>terrain.trees</code>). It stands at (60, 15) in the left rough, 60 m from the tee. Its long side hangs over the left half of the fairway, and the right half and the pond side stay clear. Seeded scenery that would overlap it is dropped after the placement draws, so every other tree, bush and rock is still exactly where it was.</li>
+    <li><b>Camera:</b> only a shelf that sits between the camera and the golfer fades out, with a dither so there are no sorting problems. It fades back in afterwards. The trunk and the other shelves always stay.</li>
+  </ol>
+
+  <h2>Scale: beside a round tree and the golfer</h2>
+  <figure><img src="oak-scale.png" alt="Oak beside a round tree and the golfer"><figcaption>The oak (12.1 m) beside round tree v0 (about 6 m) and the golfer (1.8 m)</figcaption></figure>
+  <div class="three" style="margin-top:16px">
+    <figure><img src="oak-side.png" alt="Side view"><figcaption>Side: the 4 shelves and the gaps between them</figcaption></figure>
+    <figure><img src="oak-limbs.png" alt="Limbs only"><figcaption>Shelves hidden: the S-curved trunk, the 5 limbs and their forks</figcaption></figure>
+    <figure><img src="oak-under.png" alt="From under"><figcaption>From under the canopy</figcaption></figure>
+  </div>
+  <div class="pair" style="margin-top:16px">
+    <figure><img src="oak-roots.png" alt="Roots"><figcaption>The twisted bole and root buttresses</figcaption></figure>
+    <figure><img src="oak-game-trunk.png" alt="Trunk in game"><figcaption>The same in the game (toon)</figcaption></figure>
+  </div>
+
+  <h2>In the game: hole 2</h2>
+  <div class="pair">
+    <figure><img src="oak-game-tee.png" alt="From the tee"><figcaption>From the tee: the oak is on the right, 60 m out</figcaption></figure>
+    <figure><img src="oak-game-fairway.png" alt="From the fairway"><figcaption>From the fairway, 30 m back</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="oak-game-approach.png" alt="Approach"><figcaption>At eye height, 18 m away</figcaption></figure>
+    <figure><img src="oak-game-back.png" alt="From behind"><figcaption>From behind (the rough side)</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="oak-game-near-golfer.png" alt="Golfer near the oak"><figcaption>The game's own camera with the golfer on the fairway beside it</figcaption></figure>
+    <figure><img src="oak-game-near-under.png" alt="Golfer under the oak"><figcaption>The golfer standing at the trunk</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="oak-game-under.png" alt="Under the canopy"><figcaption>Looking up from under the canopy</figcaption></figure>
+    <figure><img src="oak-game-sway0.png" alt="Sway"><figcaption>Sway (more frames: oak-game-sway2.png)</figcaption></figure>
+  </div>
+
+  <h2>Camera: only the blocking shelf fades</h2>
+  <p>The test uses the shelf's collider ellipsoid grown by 18%. It checks the segment from the camera to 7.5 m ahead, so the fade only happens when the camera is up in the canopy.</p>
+  <div class="pair">
+    <figure><img src="oak-game-fade-zoomed.png" alt="Fade, zoomed out"><figcaption>Zoomed out to 14 m with a high camera behind the golfer under the tree: the shelves in the way fade, and the limbs stay. The golfer and the fairway stay in view.</figcaption></figure>
+    <figure><img src="oak-game-fade-mid.png" alt="Fade, mid zoom"><figcaption>At 9 m the camera is under the shelves, so nothing fades. The limb overhead stays.</figcaption></figure>
+  </div>
+
+  <h2>Shadow</h2>
+  <p>The oak casts a shadow like every tree piece and receives none, as in kit.js. Shadow map: 2048², a ±22 m frustum that follows the golfer. Near the tree the shadow is clean and readable, and the shelves read as separate patches. It is drawn only within about 22 m of the golfer, so from the tee (60 m away) the oak has no shadow on the ground. The round trees have the same limit. No fix was made: a bigger frustum softens every shadow on the hole, and a baked ground decal would be a separate pass. See the open questions.</p>
+  <div class="pair">
+    <figure><img src="oak-game-shadow-high.png" alt="Shadow from above"><figcaption>From above with the golfer nearby: the full canopy shadow over the fairway edge</figcaption></figure>
+    <figure><img src="oak-game-near-shadow.png" alt="Shadow at ground level"><figcaption>The game camera: the trunk and canopy shadow on the rough and fairway</figcaption></figure>
+  </div>
+
+  <h2>Collision</h2>
+  <p>The colliders are in the shared physics (<code>features/02-terrain-and-surfaces/tree-colliders.js</code>). The server and the client's prediction run the same code at 120 Hz. There is no <code>Math.random</code>, no clock and no <code>Math.sin</code>/<code>cos</code>/<code>exp</code>; yaw uses the file's own series sin/cos.</p>
+  <ul>
+    <li><b>Trunk and limbs:</b> 12 capsules (the root flare, the bole, and 2 per limb). Restitution 0.25 and friction 0.6. A ball landing on top of a limb slides off instead of resting. A ball wedged in a fork for 1/3 s drops through.</li>
+    <li><b>Canopy:</b> 4 soft ellipsoids, one per shelf. A rising or flat ball meets strong drag (1.3 per metre). A falling ball meets only light drag, so balls drop out instead of floating. On entry, a hash of the shot's origin, the entry point and the shelf picks a sideways rattle, so the same shot always ends in the same place. Of 45 test shots, 27 rattled left and 18 right.</li>
+  </ul>
+  <div class="three">
+    <figure><img src="oak-game-drive-trunk-1.png" alt="Low drive, flight"><figcaption>A low driver from 30 m on the fairway…</figcaption></figure>
+    <figure><img src="oak-game-drive-trunk-2.png" alt="Low drive, hit"><figcaption>…hits the bole at 3.2 m and drops straight down (1 bark hit)…</figcaption></figure>
+    <figure><img src="oak-game-drive-trunk-rest.png" alt="Low drive, rest"><figcaption>…and stops at the foot, about 0.6 m back from where it hit</figcaption></figure>
+  </div>
+  <div class="three">
+    <figure><img src="oak-game-drive-canopy-1.png" alt="Drive into canopy"><figcaption>A drive from the tee enters the top shelf at 9.8 m…</figcaption></figure>
+    <figure><img src="oak-game-drive-canopy-4.png" alt="Drop out of canopy"><figcaption>…is stopped dead and falls through the lower shelf, glancing off a limb…</figcaption></figure>
+    <figure><img src="oak-game-drive-canopy-rest.png" alt="Canopy rest"><figcaption>…and comes to rest under the tree (2 canopy hits, 2 limb hits)</figcaption></figure>
+  </div>
+  <p><b>Determinism</b> (<code>node playtest/oak-determinism.mjs</code>, using the real game server on a fake clock): every check passed. Six shots into the oak gave bit-identical results on the server and in the client's replay, with equal tree hits: through two shelves, a hook (curve −2.2), a slice (+2.2), a low drive into the trunk, a chip, and a 15 km/h wind drive. A putt into the root flare stops 0.36 m short of where it stops with no oak. 1,200 balls were dropped over the tree and none stayed up; all were at rest within 6.2 s. A hole without trees builds no colliders, and a drive away from the oak ends at the same spot with or without it.</p>
+  <p><b>Adding other trees:</b> add a template to <code>TREE_KINDS</code> in tree-colliders.js: its model, its capsules and its canopy ellipsoids, measured in Blender. oak.py writes <code>tree_oak_colliders.json</code> as an example. Then list the trees in the hole's <code>terrain.trees</code> as <code>{kind, pos, yaw, scale}</code>. The seeded scenery trees do not collide yet. To make them collide, their placement must come from the hole data, or from a pure module that both the server and the client import, because the server never loads the art.</p>
+
+  <h2>Cost</h2>
+  <table>
+    <tr><th>Hole 2, tee view</th><th>Round 7 (no oak)</th><th>With the oak</th></tr>
+    <tr><td>Draw calls</td><td>229</td><td>234 (+5: trunk and 4 shelves)</td></tr>
+    <tr><td>Triangles drawn</td><td>476,000</td><td>495,000 (the oak adds 18,903)</td></tr>
+    <tr><td>Frame rate</td><td>60 fps, 3.4 to 4.2 ms</td><td>60 fps, 4.5 to 6.6 ms GPU frame (noisy; 60 fps in every view, including under the canopy and during shots)</td></tr>
+    <tr><td>Oak model</td><td></td><td>18,903 tris, 22,751 verts, 2,559 leaf cards, 1,049 KB glb</td></tr>
+    <tr><td>Physics</td><td></td><td>12 capsules and 4 ellipsoids, tested only near the tree (a bounding check first)</td></tr>
+  </table>
+
+  <h2>Open questions</h2>
+  <ol>
+    <li><b>Which hole 2?</b> It was placed on the hole played as hole 2 here: <code>long-hole.json</code>, the second course hole in multiplayer. That hole is straight, with no dogleg; dogleg holes exist only on the long-courses branch. The spot is one line in <code>tools/make-long-hole.mjs</code> if it should move to a dogleg corner.</li>
+    <li><b>The golfer walks through the trunk.</b> Only the ball collides. Should the golfer bump into the trunk?</li>
+    <li><b>Leaf density:</b> leaf spacing is 0.28, against 0.21 on the round trees, to stay near the 18k budget. The cards are the same size. Round 2 is 18,903 tris, just over the budget. At 0.21 there would be about 1.8× as many leaves, well over budget.</li>
+    <li><b>The far shadow:</b> the oak has no ground shadow when the golfer is more than about 22 m away (the same as every tree). A cheap baked shadow decal under the oak would fix that for one draw call. Should we do it?</li>
+  </ol>
+</main>
+<dialog id="d"><img id="di" alt=""></dialog>
+<script>
+  const d = document.getElementById('d'), di = document.getElementById('di');
+  document.querySelectorAll('main img').forEach(i => i.onclick = () => { di.src = i.src; di.alt = i.alt; d.showModal(); });
+  d.onclick = () => d.close();
+</script>
+</body></html>

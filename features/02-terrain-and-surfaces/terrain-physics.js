@@ -15,9 +15,13 @@
 //   sim.launch(velocity, { airLanding })   (optional, after shoot) set the launch velocity yourself (clubs, 05);
 //                            airLanding: true (or a rule like AIR_LANDING) arms the air-shot first-landing rule
 //   sim.airShot              { club, landed, landing, inFlight } for the current launched shot (null if none)
+//   terrain.trees            (optional, POC poc/oak) trees with colliders: [{ kind, pos:[x,z], yaw, scale }] (see
+//                            tree-colliders.js): trunks/limbs bounce the ball, leafy shelves slow it and drop it.
+//                            sim.trees = their world colliders (null if none); sim.treeHits = { canopy, solid } this shot
 //
 // Units: metres, seconds, +y up. Fixed step FIXED_DT; sub-steps depend only on the state.
 import { FIXED_DT, BALL_RADIUS, TUNING as BALL_TUNING, pieceAxes } from '../01-ball-and-putt/physics.js';
+import { buildTreeColliders, createTreePhysics } from './tree-colliders.js';
 
 export { FIXED_DT, BALL_RADIUS };
 
@@ -189,7 +193,10 @@ export function createTerrainSim(terrain, tuning = {}) {
     ground: null, groundSurface: null, wall: false, rising: 0, lastLow: 0, slopeY: 1, plane: null, low: 0, lowPeak: 0,
     from: { ...ball.position }, steps: 0, lastHits: [], events: [], lastShot: null,
     air: null, // the armed air-shot landing rule for the current shot (see AIR_LANDING)
+    treeZone: -1, treeSide: 0, treeAng: 0, treeHits: { canopy: 0, solid: 0 }, treeLow: 0, treeGhost: -1, // trees (tree-colliders.js)
   };
+  const treeCol = buildTreeColliders(terrain.trees, hf.heightAt);
+  const trees = treeCol ? createTreePhysics(treeCol, terrain.treeTuning) : null;
   const listeners = {};
   const c = { nx: 0, ny: 0, nz: 0, pen: 0, px: 0, py: 1, pz: 0 };
   const q = { x: 0, y: 0, z: 0, face: false };
@@ -318,6 +325,7 @@ export function createTerrainSim(terrain, tuning = {}) {
     } else {
       v.y -= G * h;
     }
+    if (trees) trees.canopy(p, v, h, st.from, st);   // inside a leafy shelf: drag and a small sideways push
     p.x += v.x * h; p.y += v.y * h; p.z += v.z * h;
 
     let gx = 0, gy = 0, gz = 0, grounded = false, gsurf = null, sx = 0, sy = 0, sz = 0;
@@ -349,6 +357,8 @@ export function createTerrainSim(terrain, tuning = {}) {
       });
       if (!touched) break;
     }
+    // trunks and limbs: solid, a soft bounce (counts as a wall for the rest rule)
+    if (trees && trees.solids(p, v, r, st)) st.wall = true;
     // last-resort guard: the centre must never end up under the terrain surface
     // (only on walkable ground: on a cliff face the contacts above are the right answer)
     const th = hf.heightAt(p.x, p.z);
@@ -507,6 +517,7 @@ export function createTerrainSim(terrain, tuning = {}) {
     st.low = 0;
     st.lastShot = { power: pw, surface: surf, powerKept: kept, speed: sp };
     st.air = null;
+    st.treeZone = -1; st.treeHits = { canopy: 0, solid: 0 }; st.treeLow = 0; st.treeGhost = -1;
     ball.atRest = false;
     return true;
   }
@@ -526,6 +537,7 @@ export function createTerrainSim(terrain, tuning = {}) {
     ball.velocity.x = 0; ball.velocity.y = 0; ball.velocity.z = 0;
     ball.atRest = true;
     st.low = 0;
+    st.treeZone = -1; st.treeLow = 0; st.treeGhost = -1;
     const steepY = settleGround();
     if (!st.ground) ball.atRest = false; // placed in the air: let it drop and settle
     // Touching any face too steep for the grip: let the physics decide (it rolls away, or settles
@@ -542,7 +554,8 @@ export function createTerrainSim(terrain, tuning = {}) {
   settleGround();
   return {
     ball, shoot, launch, step, place, runUntilRest,
-    tuning: T, surfaces, boxes, zones, heightfield: hf,
+    tuning: T, surfaces, boxes, zones, heightfield: hf, trees: treeCol,
+    get treeHits() { return { ...st.treeHits }; },
     heightAt: hf.heightAt, surfaceAt: hf.surfaceAt,
     on(type, fn) { (listeners[type] ||= []).push(fn); return () => { listeners[type] = listeners[type].filter((f) => f !== fn); }; },
     get events() { return st.events; },
