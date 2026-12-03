@@ -147,7 +147,9 @@ function runShot(mods, hole, from, yaw, power, club, newRaw = false) {
 if (OLD) {
   const NEW = { flow: { createHoleFlow }, clubs: { createClubs } };
   const holes = [
-    { name: 'long hole', hole: LONG },
+    // the pre-05b code knows no trees: compare the landing rule on the long hole without its oak (poc/oak; the oak's
+    // own collisions are checked server-vs-client in playtest/oak-determinism.mjs)
+    { name: 'long hole', hole: { ...LONG, terrain: { ...LONG.terrain, trees: undefined } } },
     { name: '95 m hole', hole: HOLE95 },
     { name: 'range (05)', hole: RANGE },
     { name: 'flat', hole: { name: 'flat', par: 3, tee: [-35, 0], cup: [70, 0], terrain: makeTerrain({}) } },
